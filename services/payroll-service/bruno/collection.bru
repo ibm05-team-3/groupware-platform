@@ -1,0 +1,45 @@
+docs {
+  # payroll-service Bruno 컬렉션
+
+  다른 서비스와 연동되기 전에 payroll-service API를 단독으로 테스트한다.
+  요청 하나 = API 하나, 폴더 = Jira 이슈 (예: `GP-35-elements/`).
+
+  ## 두 가지 모드 (환경 선택)
+  | 환경 | authMode | 경로 | 필요한 것 |
+  |---|---|---|---|
+  | local-direct | dev | payroll-service(8085)로 바로 | dev 키 + 서비스를 `dev-auth` 프로필로 실행 |
+  | local-gateway | gateway | api-gateway(8081) 경유 | user-service 로그인 → 세션 쿠키 (Bruno 쿠키 저장 사용) |
+
+  ## dev 모드 준비 (처음 1번)
+  1. 📁 services/payroll-service/bruno · Git Bash → `npm install` 후 `bash scripts/dev-jwt-key.sh`
+  2. Bruno 앱 설정에서 스크립트 Developer Mode 켜기 (fs·npm 모듈 사용)
+  3. payroll-service를 `SPRING_PROFILES_ACTIVE=local,dev-auth`, `DEV_JWT_PUBLIC_KEY=<공개 키 경로>`로 실행
+
+  ## 권한 바꿔 테스트
+  환경 변수 `permissions`(쉼표 구분)를 바꾸면 403 테스트를 할 수 있다. 다른 테넌트 테스트는 `otherTenantId`로.
+}
+
+script:pre-request {
+  // ── 인증 헤더 붙이기 ─────────────────────────────────────────────
+  // dev     : 로컬 dev 키로 user-service와 같은 모양의 JWT를 만들어 Authorization에 붙인다
+  //           (클레임: iss=user-service, sub=userId, context=tenant, tenant_id, permissions)
+  // gateway : 아무것도 붙이지 않는다 → 세션 쿠키를 Gateway가 JWT로 바꿔 준다
+  // 요청마다 tenantOverride 변수를 주면 그 테넌트로 서명 (테넌트 격리 테스트용)
+  const mode = bru.getEnvVar("authMode");
+  if (mode === "dev") {
+    const fs = require("fs");
+    const path = require("path");
+    const jwt = require("jsonwebtoken");
+    const keyPath = path.join(bru.cwd(), ".dev-keys", "jwt-dev-private.pem");
+    const privateKey = fs.readFileSync(keyPath, "utf8");
+    const tenantId = bru.getVar("tenantOverride") || bru.getEnvVar("tenantId");
+    const permissions = (bru.getVar("permissionsOverride") ?? bru.getEnvVar("permissions") ?? "")
+      .split(",").map((p) => p.trim()).filter(Boolean);
+    const token = jwt.sign(
+      { context: "tenant", tenant_id: tenantId, permissions },
+      privateKey,
+      { algorithm: "ES256", issuer: "user-service", subject: bru.getEnvVar("userId"), expiresIn: "10m" }
+    );
+    req.setHeader("Authorization", "Bearer " + token);
+  }
+}
