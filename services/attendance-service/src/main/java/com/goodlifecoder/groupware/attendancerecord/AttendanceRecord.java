@@ -3,6 +3,7 @@ package com.goodlifecoder.groupware.attendancerecord;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -11,6 +12,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+@Getter
 @Entity
 @Table(name = "attendance_record")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -25,6 +27,8 @@ public class AttendanceRecord {
 
     @Column(nullable = false)
     private  Long empId;
+
+
 
     @Column(nullable = false)
     private LocalDate workDate;
@@ -91,6 +95,38 @@ public class AttendanceRecord {
     @Column
     private  Integer lateMinutes;
 
-
-
+    public AttendanceRecord(UUID tenantId, Long empId, LocalDate workDate,
+                            ClockOutSource clockOutSource, Integer workedMinutes,
+                            Integer regularMinutes, Integer overtimeMinutes, Integer restDayMinutes,
+                            Integer holidayMinutes, Long workTypeId, OffsetDateTime scheduledInAt,
+                            OffsetDateTime scheduledOutAt, Integer lateGraceMinutes, Status status,
+                            Integer lateMinutes, OffsetDateTime clockInAt) {
+        this.tenantId = tenantId;
+        this.empId = empId;
+        this.workDate = workDate;
+        this.clockOutSource = clockOutSource;
+        this.workedMinutes = workedMinutes;
+        this.regularMinutes = regularMinutes;
+        this.overtimeMinutes = overtimeMinutes;
+        this.restDayMinutes = restDayMinutes;
+        this.holidayMinutes = holidayMinutes;
+        this.workTypeId = workTypeId;
+        this.scheduledInAt = scheduledInAt;
+        this.scheduledOutAt = scheduledOutAt;
+        this.lateGraceMinutes = lateGraceMinutes;
+        this.status = status;
+        this.lateMinutes = lateMinutes;
+        this.clockInAt = clockInAt;
+    }
+    public void clockOut(OffsetDateTime at, ClockOutSource source, Status status,
+                         int regular, int overtime, int restDay, int holiday) {
+        this.clockOutAt = at;
+        this.clockOutSource = source;
+        this.status = status;
+        this.regularMinutes = regular;
+        this.overtimeMinutes = overtime;
+        this.restDayMinutes = restDay;
+        this.holidayMinutes = holiday;
+        this.workedMinutes = regular + overtime + restDay + holiday; // ck_ar_worked_sum과 항상 맞게
+    }
 }

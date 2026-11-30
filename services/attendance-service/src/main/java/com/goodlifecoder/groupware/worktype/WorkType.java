@@ -5,12 +5,14 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 
 import lombok.Builder;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalTime;
 import java.util.UUID;
 
 @Entity
+@Getter
 @Table(name = "work_type")
 @NoArgsConstructor(access =  AccessLevel.PROTECTED)
 public class WorkType extends BaseEntity {

@@ -2,6 +2,7 @@ package com.goodlifecoder.groupware.holiday;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
@@ -9,6 +10,7 @@ import java.time.OffsetDateTime;
 import java.util.Date;
 import java.util.UUID;
 
+@Getter
 @Entity
 @Table(name = "company_holiday")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -34,7 +36,7 @@ public class CompanyHoliday {
     @Column(nullable = false)
     private OffsetDateTime createdAt;
 
-    public CompanyHoliday(LocalDate holidayDate, UUID tenantId, String name, HolidayType holidayType, OffsetDateTime createdAt) {
+    public CompanyHoliday(LocalDate holidayDate, UUID tenantId, String name, HolidayType holidayType ) {
         this.holidayDate = holidayDate;
         this.tenantId = tenantId;
 

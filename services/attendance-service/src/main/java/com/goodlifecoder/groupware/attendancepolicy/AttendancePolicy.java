@@ -3,11 +3,13 @@ package com.goodlifecoder.groupware.attendancepolicy;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+@Getter
 @Entity
 @Table(name = "attendance_policy")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
