@@ -19,7 +19,6 @@ CREATE TABLE IF NOT EXISTS tenants (
 
 CREATE TABLE IF NOT EXISTS users (
     id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    nickname             VARCHAR(100),
     email                VARCHAR(255),
     password             VARCHAR(255),
     enabled              BOOLEAN NOT NULL DEFAULT TRUE,
@@ -29,6 +28,8 @@ CREATE TABLE IF NOT EXISTS users (
     CONSTRAINT uk_users_email UNIQUE (email),
     CONSTRAINT users_email_password_pair CHECK (password IS NULL OR email IS NOT NULL)
 );
+
+ALTER TABLE users DROP COLUMN IF EXISTS nickname;
 
 -- 소셜 로그인 연결. 한 제공자 계정은 한 행이다.
 CREATE TABLE IF NOT EXISTS user_social_accounts (

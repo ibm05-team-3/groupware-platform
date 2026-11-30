@@ -12,7 +12,6 @@ import java.util.UUID;
  */
 public record PlatformMemberResponse(
         UUID id,
-        String nickname,
         String email,
         List<String> roles,
         List<String> providers,

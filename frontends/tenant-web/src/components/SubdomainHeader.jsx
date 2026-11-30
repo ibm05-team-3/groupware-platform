@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router'
-import { useSession } from '../session'
 import { appUrl } from '../tenantHost'
+
+const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
 const MENUS = [
   { to: '/members', label: '조직원 관리' },
@@ -18,13 +19,38 @@ function linkClass(isActive) {
   }`
 }
 
-/** 테넌트 안 프로필. 테넌트 선택과 로그아웃만 둔다. */
-function TenantProfile({ nickname }) {
-  const nicknameText = typeof nickname === 'string' ? nickname.trim() : ''
-  const label = nicknameText || 'MY'
+/** 테넌트 안 프로필. 직원 이름의 첫 글자를 보여주고, 이름을 읽지 못하면 MY 를 보여 준다. */
+function TenantProfile() {
+  const [label, setLabel] = useState('MY')
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const rootRef = useRef(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadName() {
+      try {
+        const response = await fetch(`${BACKEND_API_BASE_URL}/hr-service/employees/me/name`, {
+          credentials: 'include',
+          signal: controller.signal,
+        })
+        if (!response.ok) {
+          setLabel('MY')
+          return
+        }
+        const body = await response.json().catch(() => null)
+        const name = typeof body?.name === 'string' ? body.name.trim() : ''
+        setLabel(name ? name.slice(0, 1) : 'MY')
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        setLabel('MY')
+      }
+    }
+
+    loadName()
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     if (!open) return undefined
@@ -55,7 +81,7 @@ function TenantProfile({ nickname }) {
         onClick={() => setOpen((value) => !value)}
         className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-brand px-2 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
-        {nicknameText ? nicknameText.slice(0, 1) : 'MY'}
+        {label}
       </button>
       {open && (
         <div
@@ -91,10 +117,8 @@ function TenantProfile({ nickname }) {
   )
 }
 
-/** 테넌트 서브도메인 상단 메뉴. 프로필은 항상 두고, 닉네임은 세션이 있을 때만 쓴다. */
+/** 테넌트 서브도메인 상단 메뉴. 프로필은 항상 둔다. */
 function SubdomainHeader() {
-  const session = useSession()
-
   return (
     <header className="border-b border-line bg-label px-4 py-3 sm:px-8 md:px-12">
       <div className="flex items-center justify-between gap-3">
@@ -105,7 +129,7 @@ function SubdomainHeader() {
             </NavLink>
           ))}
         </nav>
-        <TenantProfile nickname={session.authenticated ? session.nickname : null} />
+        <TenantProfile />
       </div>
     </header>
   )

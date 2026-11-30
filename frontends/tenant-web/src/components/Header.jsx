@@ -19,8 +19,8 @@ function linkClass(isActive) {
   }`
 }
 
-/** 로그인 회원의 프로필 메뉴. 닉네임이 없으면 MY 로 보여주고, 로그아웃하면 로그인 화면으로 보낸다. */
-function MyMenu({ nickname }) {
+/** 로그인 회원의 프로필 메뉴. 버튼 글자는 MY 로 고정하고, 로그아웃하면 로그인 화면으로 보낸다. */
+function MyMenu() {
   const navigate = useNavigate()
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -57,10 +57,10 @@ function MyMenu({ nickname }) {
         aria-expanded={open}
         aria-controls="my-menu"
         onClick={() => setOpen((value) => !value)}
-        aria-label={typeof nickname === 'string' && nickname.trim() ? nickname.trim() : 'MY'}
+        aria-label="MY"
         className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-brand px-2 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
-        {typeof nickname === 'string' && nickname.trim() ? nickname.trim().slice(0, 1) : 'MY'}
+        MY
       </button>
       {open && (
         <div
@@ -141,7 +141,7 @@ function Header() {
           <span className="font-logo text-lg font-bold tracking-wide text-brand">GROUPWARE</span>
         </NavLink>
         <nav aria-label="메뉴" className="flex items-center gap-1">
-          {session.status === 'ready' && (session.authenticated ? <MyMenu nickname={session.nickname} /> : <AuthButtons />)}
+          {session.status === 'ready' && (session.authenticated ? <MyMenu /> : <AuthButtons />)}
         </nav>
       </div>
     </header>

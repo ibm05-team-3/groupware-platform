@@ -50,7 +50,6 @@ public class PlatformMemberService {
         List<String> social = providers.getOrDefault(user.getId(), List.of()).stream().sorted().toList();
         return new PlatformMemberResponse(
                 user.getId(),
-                user.getNickname(),
                 user.getEmail(),
                 List.of(),
                 social,
