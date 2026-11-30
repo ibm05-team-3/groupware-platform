@@ -7,15 +7,14 @@ import { useEffect, useState } from 'react'
 
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 const SESSION_REFRESH = 'groupware-session-refresh'
-const EMPTY_SESSION = { status: 'ready', authenticated: false, userId: null, nickname: null }
+const EMPTY_SESSION = { status: 'ready', authenticated: false, userId: null }
 
-/** GET /user/session 본문. userId 는 UUID 문자열이고, 닉네임이 없으면 필드가 빠진다. */
+/** GET /user/session 본문. userId 는 UUID 문자열이다. */
 function sessionFromBody(body) {
   if (!body || body.authenticated !== true) return EMPTY_SESSION
   const userId = typeof body.userId === 'string' ? body.userId.trim() : ''
   if (!userId) return EMPTY_SESSION
-  const nickname = typeof body.nickname === 'string' ? body.nickname.trim() : ''
-  return { status: 'ready', authenticated: true, userId, nickname: nickname || null }
+  return { status: 'ready', authenticated: true, userId }
 }
 
 /**
