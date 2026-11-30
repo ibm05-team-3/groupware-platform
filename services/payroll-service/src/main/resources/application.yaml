@@ -1,0 +1,42 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: payroll-service
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888/}"
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  sql:
+    init:
+      mode: never
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+management:
+  endpoint:
+    health:
+      show-details: never
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http:
+          server:
+            requests: true
+
+# 공개 키 PEM 값은 Config의 auth.access-token-public 또는 JWT_PUBLIC_KEY로 공급한다.
+# 개발 공개 키 파일은 dev-auth 전용 Bean이 DEV_JWT_PUBLIC_KEY에서 직접 읽는다.
+auth:
+  access-token-key-id: es256-2026
+  access-token-issuer: user-service
+  access-token-public: ${JWT_PUBLIC_KEY:}
