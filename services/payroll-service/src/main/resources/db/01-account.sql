@@ -1,5 +1,10 @@
+/*
+ * 날짜: 2026-11-30
+ * 버전: 0.4.0
+ * 작성자: (이름)
+ */
 -- =====================================================================
--- payroll-service 계정 · DB (초안 v0.3, 2026-11-30)
+-- payroll-service 계정 · DB
 -- 위치: services/payroll-service/src/main/resources/db/01-account.sql
 --
 -- 팀 방식: PostgreSQL 서버 하나 + 서비스마다 DB 하나 (user_service DB와 같은 방식)
