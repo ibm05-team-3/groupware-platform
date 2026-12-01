@@ -3,10 +3,12 @@
 구조.md 계약의 RunContext를 모든 단계에 전달한다. 등록된 도메인 handler는 아직 선택/호출하지 않는다.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
+from types import ModuleType
 from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
 
 from app.auth.context import RunContext
 from app.engine import classifier, dispatcher, executor, memory, merger, monitor, planner
@@ -23,11 +25,11 @@ class GraphState(TypedDict):
     payload: dict[str, Any]
 
 
-def build_graph(ctx: RunContext):
+def build_graph(ctx: RunContext) -> CompiledStateGraph:
     """요청 전용 ctx → 통과 노드 연결. 단계 실패는 안전한 reason으로 trace에 남긴 뒤 전파한다."""
     graph = StateGraph(GraphState)
 
-    def node(stage, module):
+    def node(stage: str, module: ModuleType) -> Callable[[GraphState], Awaitable[GraphState]]:
         """노드 생성 시 stage/module을 고정해 순서와 실패 위치가 잘못 연결되지 않도록 한다."""
         async def invoke(state: GraphState) -> GraphState:
             """LangGraph → 단계 run → 새 payload. 예외 원문을 실패 기록에 남기지 않는다."""

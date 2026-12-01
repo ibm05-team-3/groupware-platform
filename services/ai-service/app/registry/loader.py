@@ -24,7 +24,7 @@ class RegistryError(ValueError):
 class UniqueKeyLoader(yaml.SafeLoader):
     """중복 YAML 키가 마지막 값으로 덮이는 일을 막아 permission 등 설정 오타를 드러낸다."""
 
-    def construct_mapping(self, node, deep=False):
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Any, Any]:
         """PyYAML → 키 중복 검사 후 안전한 매핑 생성. 중복이면 RegistryError로 시작 실패."""
         keys = set()
         for key, _ in node.value:

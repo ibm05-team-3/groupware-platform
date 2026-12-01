@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import create_app
 from app.registry import RegistryError, SubResult, load_registry
 
 
@@ -58,7 +58,7 @@ def test_invalid_yaml_aborts_startup(tmp_path, monkeypatch):
     (tmp_path / "agents/bad.yaml").write_text("name: missing", encoding="utf-8")
     monkeypatch.setenv("REGISTRY_DIRS", '["' + tmp_path.as_posix() + '"]')
     with pytest.raises(RegistryError):
-        with TestClient(app):
+        with TestClient(create_app()):
             pass
 
 

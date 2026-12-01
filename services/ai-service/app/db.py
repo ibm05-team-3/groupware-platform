@@ -84,6 +84,6 @@ class Database:
 
 
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
-    """API → 요청 전용 세션. 정상일 때만 commit하고 예외는 rollback 후 중앙 오류 처리로 보낸다."""
-    async with request.app.state.db.sessions() as session, session.begin():
+    """조회/API → 요청 전용 세션. 쓰기 API가 응답 전에 begin/commit하고 미완료 쿼리는 close 시 rollback한다."""
+    async with request.app.state.db.sessions() as session:
         yield session

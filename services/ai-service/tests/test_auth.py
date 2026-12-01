@@ -1,9 +1,7 @@
 """[JWT 검증] 가짜 키로 만든 토큰 → 실제 Authenticator → 회사 범위·위조·운영/개발 키 격리 검사."""
 
-from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
-import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -14,20 +12,6 @@ from app.auth import RunContext, require_context
 from app.auth.jwt import Authenticator
 from app.config import Settings
 from app.errors import install_handlers
-
-
-@pytest.fixture
-def token(signing_key):
-    """테스트 → 기본 tenant 클레임. overrides로 만료/범위/발급자 실패를 재현한다."""
-    def make(overrides=None, *, key=None, kid="es256-2026", algorithm="ES256"):
-        claims = {"iss": "user-service", "sub": str(uuid4()), "tenant_id": str(uuid4()),
-                  "context": "tenant", "permissions": [],
-                  "exp": datetime.now(timezone.utc) + timedelta(minutes=5)}
-        claims.update(overrides or {})
-        claims = {k: v for k, v in claims.items() if v is not None}
-        return "Bearer " + jwt.encode(claims, key or signing_key, algorithm=algorithm,
-                                      headers={"kid": kid})
-    return make
 
 
 @pytest.fixture

@@ -4,7 +4,9 @@
 """
 
 from uuid import uuid4
+from datetime import datetime, timedelta, timezone
 
+import jwt
 import psycopg
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -18,6 +20,20 @@ from app.config import Settings
 def signing_key():
     """테스트 전용 ES256 키 쌍. 어떤 실제 사용자 토큰이나 운영 키도 읽지 않는다."""
     return ec.generate_private_key(ec.SECP256R1())
+
+
+@pytest.fixture
+def token(signing_key):
+    """테스트 → ES256 토큰. 클레임/키/헤더 덮어쓰기로 인증 실패를 재현한다."""
+    def make(overrides=None, *, key=None, kid="es256-2026", algorithm="ES256"):
+        claims = {"iss": "user-service", "sub": str(uuid4()), "tenant_id": str(uuid4()),
+                  "context": "tenant", "permissions": [],
+                  "exp": datetime.now(timezone.utc) + timedelta(minutes=5)}
+        claims.update(overrides or {})
+        claims = {k: v for k, v in claims.items() if v is not None}
+        return "Bearer " + jwt.encode(claims, key or signing_key, algorithm=algorithm,
+                                      headers={"kid": kid})
+    return make
 
 
 @pytest.fixture(scope="session", autouse=True)
