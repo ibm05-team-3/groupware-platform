@@ -11,10 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.Clock;
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
+import java.time.*;
 import java.util.UUID;
 
 @Service
@@ -38,11 +35,19 @@ public class recordService {
         Long workTypeId = assignments.findWorkTypeIds(tenantId, empId, today).stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "근무 배정이 없습니다"));
         WorkType wt = workTypes.findById(workTypeId).orElseThrow();
+
         OffsetDateTime scheduledInAt = today.atTime(wt.getStartTime()).atZone(KST).toOffsetDateTime();
-        Status status = now.isAfter(scheduledInAt.plusMinutes(wt.getLateGraceMinutes())) ? Status.LATE : Status.NORMAL;
+        OffsetDateTime scheduledOutAt = today.atTime(wt.getEndTime()).atZone(KST).toOffsetDateTime();
+        int grace = wt.getLateGraceMinutes();
+        boolean late = now.isAfter(scheduledInAt.plusMinutes(grace));
+        int lateMinutes = late ? (int ) Duration.between(scheduledInAt,now ).toMinutes() : 0;
+
+        Status status =late ? Status.LATE : Status.NORMAL;
         return records.save(new AttendanceRecord(tenantId, empId, today, ClockInSource.WEB,
-                null, null, null, null, null, workTypeId, null, null, null, Status.NORMAL, null, now));
+                null, null, null, null, null, workTypeId, scheduledInAt, scheduledOutAt, grace, status, lateMinutes, now));
     }
+
+
 
     @Transactional
     public AttendanceRecord clockOut(UUID tenantId) {
@@ -52,8 +57,13 @@ public class recordService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "오늘 출근 기록이 없습니다"));
         if (r.getClockOutAt() != null)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 퇴근했습니다");
+        Status status = now.isBefore(r.getScheduledOutAt())
+                ? (r.getStatus() == Status.LATE ?  Status.LATE_AND_EARLY : Status.EARLY_LEAVE) : r.getStatus();
 
-        r.clockOut(now, ClockOutSource.WEB, r.getStatus(), 0, 0, 0, 0); // TODO 계산 함수로 분 5칸 채우기
+        WorkType wt = workTypes.findById(r.getWorkTypeId()).orElseThrow();  //점심시간 알려고
+        boolean holiday = false;                                               //TODO 휴일 조회로 바꾸기
+        int[] m = minutes(r,now,wt,holiday);                                   //NOW = 퇴근 시간
+        r.clockOut(now, ClockOutSource.WEB, status, m[1], m[2], m[3], m[4]); // TODO 계산 함수로 분 5칸 채우기
         return r;
     }
 
@@ -63,5 +73,23 @@ public class recordService {
         } catch (HttpClientErrorException.NotFound e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "직원 정보가 없습니다");
         }
+    }
+    private static OffsetDateTime max(OffsetDateTime a, OffsetDateTime b) { return a.isAfter(b) ? a : b; }
+    private static OffsetDateTime min(OffsetDateTime a, OffsetDateTime b) { return a.isBefore(b) ? a : b; }
+
+    private int[] minutes(AttendanceRecord r, OffsetDateTime out, WorkType wt, boolean holiday) {
+        LocalDate d = r.getWorkDate();
+
+        OffsetDateTime bs = d.atTime(wt.getBreakStartTime()).atZone(KST).toOffsetDateTime();
+        OffsetDateTime be = d.atTime(wt.getBreakEndTime()).atZone(KST).toOffsetDateTime();
+
+        long total = Duration.between(r.getClockInAt(), out).toMinutes();
+        long brk = Math.max(0, Duration.between(max(r.getClockInAt(), bs), min(out, be)).toMinutes());
+        int worked = (int) (total - brk);
+
+        DayOfWeek dow = d.getDayOfWeek();
+        if (holiday || dow == DayOfWeek.SUNDAY) return new int[]{worked,0, 0, 0, worked};        // holiday
+        if (dow == DayOfWeek.SATURDAY)          return new int[]{worked,0, 0, worked, 0};        // rest_day
+        return new int[]{worked, Math.min(worked, 480), Math.max(0, worked - 480), 0, 0};          // regular, overtime
     }
 }
