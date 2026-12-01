@@ -96,7 +96,7 @@ public class AttendanceRecord {
     private  Integer lateMinutes;
 
     public AttendanceRecord(UUID tenantId, Long empId, LocalDate workDate,
-                            ClockOutSource clockOutSource, Integer workedMinutes,
+                            ClockInSource clockInSource, Integer workedMinutes,
                             Integer regularMinutes, Integer overtimeMinutes, Integer restDayMinutes,
                             Integer holidayMinutes, Long workTypeId, OffsetDateTime scheduledInAt,
                             OffsetDateTime scheduledOutAt, Integer lateGraceMinutes, Status status,
@@ -104,7 +104,7 @@ public class AttendanceRecord {
         this.tenantId = tenantId;
         this.empId = empId;
         this.workDate = workDate;
-        this.clockOutSource = clockOutSource;
+        this.clockInSource = clockInSource;
         this.workedMinutes = workedMinutes;
         this.regularMinutes = regularMinutes;
         this.overtimeMinutes = overtimeMinutes;
