@@ -1,7 +1,7 @@
 /*
  * 날짜: 2026-11-30
  * 버전: 0.4.0
- * 작성자: (이름)
+ * 작성자: 오시문
  */
 -- payroll-service 스키마 (PostgreSQL 17)
 -- payroll_service 데이터베이스에 payroll_service 계정으로 연결한 뒤 실행한다. (계정·DB는 01-account.sql)
@@ -39,7 +39,7 @@ CREATE TABLE payroll_elements (
     name              VARCHAR(100)  NOT NULL,               -- 명세서 표시 이름
     kind              VARCHAR(20)   NOT NULL,               -- PAYMENT 지급 / DEDUCTION 공제
     category          VARCHAR(30)   NOT NULL,               -- 지급: FIXED·HOURLY·VARIABLE / 공제: INSURANCE·INCOME_TAX·OTHER
-    taxable_yn        CHAR(1)       NOT NULL DEFAULT 'Y',
+    taxable_yn        CHAR(1)       NOT NULL DEFAULT 'Y',   -- 지급 항목에만 의미 (공제는 'N')
     nontax_code       VARCHAR(20),                          -- 법정 비과세 유형 (예: MEAL 식대)
     nontax_limit      NUMERIC(15,0),                        -- 월 비과세 한도 (식대 200000)
     calc_type         VARCHAR(30)   NOT NULL,               -- FIXED·HOURLY_X_HOURS·ORDINARY_HOURLY_X_RATE·PERCENT·MANUAL·SYSTEM
@@ -57,7 +57,7 @@ CREATE TABLE payroll_elements (
     CONSTRAINT uq_payroll_elements_tenant_code UNIQUE (tenant_id, code),
     CONSTRAINT chk_payroll_elements_kind      CHECK (kind IN ('PAYMENT', 'DEDUCTION')),
     CONSTRAINT chk_payroll_elements_calc_type CHECK (calc_type IN ('FIXED', 'HOURLY_X_HOURS', 'ORDINARY_HOURLY_X_RATE', 'PERCENT', 'MANUAL', 'SYSTEM')),
-    CONSTRAINT chk_payroll_elements_nontax    CHECK (taxable_yn = 'Y' OR nontax_code IS NOT NULL),
+    CONSTRAINT chk_payroll_elements_nontax    CHECK (kind = 'DEDUCTION' OR taxable_yn = 'Y' OR nontax_code IS NOT NULL), -- 비과세 지급 항목은 유형 필수
     CONSTRAINT chk_payroll_elements_yn        CHECK (taxable_yn IN ('Y', 'N') AND ordinary_wage_yn IN ('Y', 'N') AND system_yn IN ('Y', 'N') AND use_yn IN ('Y', 'N'))
 );
 CREATE INDEX idx_payroll_elements_tenant_kind_use_yn ON payroll_elements (tenant_id, kind, use_yn);
