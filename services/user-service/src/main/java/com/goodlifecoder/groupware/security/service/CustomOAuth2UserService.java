@@ -90,10 +90,9 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
             UserSocialAccountId socialId
     ) {
         String providerEmail = optionalText(attributes, "email").orElse(null);
-        String name = optionalText(attributes, "name").orElse(null);
         try {
             UserEntity user = rootSignupService.completeWithSocial(
-                    signupToken, providerEmail, name, socialId);
+                    signupToken, providerEmail, socialId);
             return new CustomOAuth2User(attributes, user);
         } catch (InvalidSignupTokenException ex) {
             throw new OAuth2AuthenticationException("루트 가입 토큰이 없거나 만료됐습니다.");
@@ -104,12 +103,9 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         }
     }
 
-    /** 소셜 첫 가입. 제공자 이름은 닉네임으로 둔다. */
+    /** 소셜 첫 가입. */
     private CustomOAuth2User createSocialUser(UserSocialAccountId socialId, Map<String, Object> attributes) {
-        String name = optionalText(attributes, "name").orElse(null);
-        UserEntity user = userRepository.save(UserEntity.builder()
-                .nickname(name)
-                .build());
+        UserEntity user = userRepository.save(UserEntity.builder().build());
         socialAccountRepository.save(UserSocialAccountEntity.builder()
                 .id(socialId)
                 .user(user)

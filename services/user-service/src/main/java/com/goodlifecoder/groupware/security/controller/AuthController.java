@@ -5,7 +5,6 @@ import com.goodlifecoder.groupware.security.dto.SessionResponseDTO;
 import com.goodlifecoder.groupware.security.dto.TenantEntryRequestDTO;
 import com.goodlifecoder.groupware.security.http.SessionCookieFactory;
 import com.goodlifecoder.groupware.security.service.AuthService;
-import com.goodlifecoder.groupware.user.repository.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * 세션 확인, 로그아웃, 게이트웨이용 액세스 토큰 조회.
@@ -33,23 +31,15 @@ public class AuthController {
 
     private final AuthService authService;
     private final SessionCookieFactory sessionCookieFactory;
-    private final UserRepository userRepository;
 
-    /** 세션 쿠키가 있으면 로그인 여부, 회원 번호, 닉네임을 돌려준다. 없으면 401. */
+    /** 세션 쿠키가 있으면 로그인 여부와 회원 번호를 돌려준다. 없으면 401. */
     @GetMapping("/user/session")
     public ResponseEntity<SessionResponseDTO> session(HttpServletRequest request) {
         return sessionCookieFactory.read(request)
                 .flatMap(authService::sessionSubject)
-                .flatMap(this::sessionResponse)
+                .map(userId -> new SessionResponseDTO(true, userId))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
-    }
-
-    /** 세션의 회원 id로 닉네임을 찾아 응답을 만든다. UUID가 아니면 비운다. */
-    private Optional<SessionResponseDTO> sessionResponse(String userId) {
-        return userId(userId)
-                .flatMap(userRepository::findById)
-                .map(user -> new SessionResponseDTO(true, userId, blankToNull(user.getNickname())));
     }
 
     /**
@@ -59,23 +49,6 @@ public class AuthController {
     @GetMapping("/platform/session")
     public ResponseEntity<Void> adminSession() {
         return ResponseEntity.noContent().build();
-    }
-
-    /** 세션 주체의 회원 id. UUID가 아니면 비운다. */
-    private static Optional<UUID> userId(String value) {
-        try {
-            return Optional.of(UUID.fromString(value));
-        } catch (IllegalArgumentException ex) {
-            return Optional.empty();
-        }
-    }
-
-    /** 빈 닉네임은 JSON 에서 빠지도록 null 로 바꾼다. */
-    private static String blankToNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        return value;
     }
 
     /**

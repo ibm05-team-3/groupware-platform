@@ -106,7 +106,6 @@ class RootSignupServiceTest {
         assertThatThrownBy(() -> service.completeWithSocial(
                 "signup-token",
                 "other@gmail.com",
-                "루트",
                 new UserSocialAccountId(SocialProviderType.GOOGLE, "sub")))
                 .isInstanceOf(InvalidSignupException.class);
 
@@ -122,7 +121,7 @@ class RootSignupServiceTest {
         when(users.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserEntity user = service.completeWithSocial(
-                "signup-token", "Root@Acme.com", "루트", socialId);
+                "signup-token", "Root@Acme.com", socialId);
 
         assertThat(user.getEmail()).isEqualTo(EMAIL);
         assertThat(user.getPassword()).isNull();

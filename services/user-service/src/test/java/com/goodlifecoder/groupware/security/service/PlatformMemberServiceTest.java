@@ -25,7 +25,7 @@ class PlatformMemberServiceTest {
     @Test
     void unverifiedSignupsAreNotListedAndWithdrawnUsersStay() {
         UserEntity active = UserEntity.builder()
-                .id(ACTIVE).enabled(true).nickname("민수").email("active@test.com").password("{noop}x").build();
+                .id(ACTIVE).enabled(true).email("active@test.com").password("{noop}x").build();
         UserEntity withdrawn = UserEntity.builder().id(WITHDRAWN).enabled(false).build();
         UserEntity unverified = UserEntity.builder()
                 .id(UNVERIFIED).enabled(false).email("wait@test.com").password("{noop}x").build();

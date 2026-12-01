@@ -147,7 +147,6 @@ public class RootSignupService {
     public UserEntity completeWithSocial(
             String signupToken,
             String providerEmail,
-            String name,
             UserSocialAccountId socialId
     ) {
         String email = rootSignups.findVerified(signupToken).orElseThrow(InvalidSignupTokenException::new);
@@ -166,7 +165,6 @@ public class RootSignupService {
         }
         UserEntity user = userRepository.findByEmail(email).orElseGet(() -> userRepository.save(UserEntity.builder()
                 .email(email)
-                .nickname(name)
                 .enabled(true)
                 .build()));
         socialAccountRepository.save(UserSocialAccountEntity.builder()

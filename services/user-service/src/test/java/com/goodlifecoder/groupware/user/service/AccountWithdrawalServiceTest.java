@@ -28,7 +28,6 @@ class AccountWithdrawalServiceTest {
     void withdrawClearsLoginColumnsAndRevokesSessions() {
         UserEntity user = UserEntity.builder()
                 .id(USER_ID)
-                .nickname("민수")
                 .email("person@gmail.com")
                 .password("{noop}secret")
                 .enabled(true)
@@ -37,7 +36,6 @@ class AccountWithdrawalServiceTest {
         service.withdraw(user, "current-session");
 
         assertThat(user.isEnabled()).isFalse();
-        assertThat(user.getNickname()).isNull();
         assertThat(user.getEmail()).isNull();
         assertThat(user.getPassword()).isNull();
         verify(userRepository).saveAndFlush(user);

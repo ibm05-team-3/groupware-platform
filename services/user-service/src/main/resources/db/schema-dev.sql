@@ -22,7 +22,6 @@ CREATE TABLE tenants (
 -- 로그인 이메일은 users.email 이다. 비밀번호는 없을 수 있다. 탈퇴하면 둘 다 NULL 이다.
 CREATE TABLE users (
     id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    nickname             VARCHAR(100),
     email                VARCHAR(255),
     password             VARCHAR(255),
     enabled              BOOLEAN NOT NULL DEFAULT TRUE,
