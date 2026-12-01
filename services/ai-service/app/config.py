@@ -1,13 +1,48 @@
+"""[설정] FastAPI 수명 주기 → Settings → DB·인증·마스커·YAML 로더.
+
+비밀 값은 환경 변수/.env에서만 읽고, DB 비밀번호를 기본값이나 로그로 내보내지 않는다.
+"""
+
+from pathlib import Path
+from typing import Literal
+
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL, make_url
+
+SERVICE_DIR = Path(__file__).resolve().parents[1]
 
 
 class Settings(BaseSettings):
-    google_api_key: str = ""
+    """앱 시작 시 설정을 검증한다. REGISTRY_DIRS는 세 종류 폴더를 가진 루트의 JSON 배열이다."""
+
+    google_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-2.5-flash"
     port: int = 8100
+    database_url: SecretStr = SecretStr(
+        "postgresql+psycopg://ai_service@localhost:5432/ai_service"
+    )
+    ai_db_password: SecretStr = SecretStr("")
+    jwt_public_key: str = ""
+    jwt_issuer: str = "user-service"
+    jwt_key_id: str = "es256-2026"
+    auth_mode: Literal["prod", "dev"] = "prod"
+    dev_jwt_public_key: Path | None = None
+    pii_masker: str = "app.privacy.noop:NoopMasker"
+    registry_dirs: list[Path] = [SERVICE_DIR]
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    def db_url(self) -> URL:
+        """DB 생성자 → 비밀번호를 별도로 결합한 URL. 다른 서비스 DB와 동기 드라이버는 거절한다."""
+        url = make_url(self.database_url.get_secret_value())
+        if url.drivername != "postgresql+psycopg" or url.database != "ai_service":
+            raise ValueError("DATABASE_URL은 postgresql+psycopg의 ai_service DB여야 합니다.")
+        if url.password is not None:
+            raise ValueError("DB 비밀번호는 AI_DB_PASSWORD로만 지정하세요.")
+        return url.set(password=self.ai_db_password.get_secret_value() or None)
+
 
 def get_settings() -> Settings:
+    """환경 변수 → 새 설정. 테스트·개발 중 환경 변경이 다음 앱 생성에 반영된다."""
     return Settings()
