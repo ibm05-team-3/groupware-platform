@@ -1,0 +1,25 @@
+meta {
+  name: 답변에 👍 남기기
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/chat/messages/{{messageId}}/feedback
+  body: json
+  auth: none
+}
+
+body:json {
+  { "feedback": "UP", "note": "도움 됐어요" }
+}
+
+assert {
+  res.status: eq 200
+  res.body.feedback: eq UP
+}
+
+docs {
+  답변 아래 👍/👎 → 메시지 feedback + 실행 기록 user_feedback (AI 응답 현황 GP-45 집계)
+  실패: 404 MESSAGE_NOT_FOUND (남의 메시지·USER 메시지)
+}

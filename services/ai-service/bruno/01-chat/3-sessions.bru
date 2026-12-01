@@ -1,0 +1,26 @@
+meta {
+  name: 내 대화 목록
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/chat/sessions?limit=50&offset=0
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("방금 만든 대화가 목록에 있음", () => {
+    const ids = res.getBody().items.map((s) => s.id);
+    expect(ids).to.include(bru.getVar("sessionId"));
+  });
+}
+
+docs {
+  챗봇 패널 대화 목록. 본인 대화만 나온다 (회사 + 사용자 조건).
+}

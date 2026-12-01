@@ -1,0 +1,39 @@
+meta {
+  name: 같은 대화에 이어서 질문
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/chat
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: text/event-stream
+}
+
+body:json {
+  {
+    "sessionId": "{{sessionId}}",
+    "message": "지난달이랑 비교해줘",
+    "context": { "route": "/payroll/my-payslips" }
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const body = typeof res.getBody() === "string" ? res.getBody() : JSON.stringify(res.getBody());
+  test("같은 sessionId 로 응답", () => expect(body.includes(bru.getVar("sessionId"))).to.equal(true));
+  test("done 으로 끝남", () => expect(body.includes("event: done")).to.equal(true));
+  const mid = body.match(/"messageId":\s*(\d+)/);
+  if (mid) bru.setVar("messageId", mid[1]);
+}
+
+docs {
+  먼저 "새 대화" 요청을 실행해 sessionId 가 저장돼 있어야 한다.
+}

@@ -1,0 +1,24 @@
+meta {
+  name: 실행 확인 — 없는 요청 (404)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/chat/confirmations/00000000-0000-0000-0000-000000000000
+  body: json
+  auth: none
+}
+
+body:json {
+  { "decision": "CONFIRM" }
+}
+
+assert {
+  res.status: eq 404
+  res.body.code: eq CONFIRMATION_NOT_FOUND
+}
+
+docs {
+  GP-73(Executor) 전까지는 확인 대기 행이 생기지 않으므로 404 가 정상.
+}

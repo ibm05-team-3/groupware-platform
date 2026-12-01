@@ -1,0 +1,23 @@
+meta {
+  name: 대화 내용 (메시지)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/chat/sessions/{{sessionId}}/messages?limit=100&afterId=0
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("USER·ASSISTANT 메시지가 번갈아 있음", () => {
+    const roles = res.getBody().items.map((m) => m.role);
+    expect(roles).to.include("USER");
+    expect(roles).to.include("ASSISTANT");
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: 잘못된 토큰 → 401
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/chat/sessions
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  // 컬렉션 스크립트가 붙인 정상 토큰을 망가뜨린다
+  req.setHeader("Authorization", "Bearer not-a-jwt");
+}
+
+assert {
+  res.status: eq 401
+  res.body.code: eq AUTHENTICATION_REQUIRED
+}
