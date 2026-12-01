@@ -5,7 +5,7 @@ create_all을 호출하지 않는다. 조회·수정의 tenant_id 조건은 각 
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator
 
 from fastapi import Request
 from sqlalchemy import (
@@ -20,9 +20,9 @@ from app.config import Settings
 metadata = MetaData()
 
 
-def loop_factory(use_subprocess: bool = False) -> Callable[[], asyncio.AbstractEventLoop]:
+def loop_factory() -> asyncio.AbstractEventLoop:
     """uvicorn --loop app.db:loop_factory → psycopg 호환 Selector 루프(Python 3.14 포함)."""
-    return asyncio.SelectorEventLoop
+    return asyncio.SelectorEventLoop()
 
 
 def _identity_columns() -> list[Column]:

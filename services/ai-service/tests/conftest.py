@@ -3,9 +3,15 @@
 개발 서명 키는 fixture 메모리에만 존재하며 운영/저장소에 남기지 않는다.
 """
 
+from uuid import uuid4
+
+import psycopg
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from psycopg.rows import dict_row
+
+from app.config import Settings
 
 
 @pytest.fixture(scope="session")
@@ -24,3 +30,31 @@ def auth_environment(signing_key):
         patch.setenv("JWT_PUBLIC_KEY", public)
         patch.setenv("AUTH_MODE", "prod")
         yield
+
+
+@pytest.fixture
+def tenant_ids():
+    """매 테스트의 회사 A/B. 실제 회사 데이터와 겹치지 않도록 무작위 UUID만 사용한다."""
+    return uuid4(), uuid4()
+
+
+@pytest.fixture
+def database(tenant_ids):
+    """실제 ai_service DB 연결. 자동 생성/전체 삭제 없이 이번 테스트 회사의 행만 FK 역순으로 정리한다."""
+    url = Settings().db_url()
+    if not url.password:
+        pytest.fail("실제 PostgreSQL 테스트에는 AI_DB_PASSWORD 환경 변수가 필요합니다.")
+    connection = psycopg.connect(
+        host=url.host, port=url.port or 5432, dbname=url.database, user=url.username,
+        password=url.password, connect_timeout=3, autocommit=True, row_factory=dict_row,
+    )
+    try:
+        yield connection
+    finally:
+        for table in ("ai_chat_messages", "ai_tool_confirmations", "ai_agent_run_steps",
+                      "ai_agent_runs", "ai_chat_sessions"):
+            connection.execute(
+                psycopg.sql.SQL("DELETE FROM {} WHERE tenant_id = ANY(%s)").format(psycopg.sql.Identifier(table)),
+                (list(tenant_ids),),
+            )
+        connection.close()
