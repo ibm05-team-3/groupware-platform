@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.db import Database
 from app.errors import install_handlers
 from app.privacy import load_masker
+from app.registry import load_registry
 from app.models import ComplianceReport, TaskRequest, TaskResponse
 from app.orchestrator.graph import run_task
 from app.orchestrator.mcp_server import mcp, transport_security
@@ -28,6 +29,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.settings = settings
     application.state.auth = Authenticator(settings)
     application.state.masker = load_masker(settings.pii_masker)
+    application.state.registry = load_registry(settings.registry_dirs)
     application.state.db = Database(settings)
     try:
         async with mcp.session_manager.run():

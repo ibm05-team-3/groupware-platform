@@ -1,0 +1,8 @@
+# 구조.md 5장. 등록만 검사하며 GP-73 전까지 실제 호출하지 않는다.
+name: payroll.get_my_payslip
+description: 로그인한 직원의 특정 월 급여명세서를 조회한다.
+kind: http
+request: { method: GET, url: "http://payroll-service/payslips?yearMonth={year_month}" }
+permission: payroll:viewPayslip
+requires_confirmation: false
+input_schema: { year_month: string }
