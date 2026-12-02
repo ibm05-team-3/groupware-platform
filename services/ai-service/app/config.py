@@ -18,6 +18,8 @@ class Settings(BaseSettings):
 
     google_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-2.5-flash"
+    llm_model_classify: str = ""
+    classify_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     port: int = 8100
     database_url: SecretStr = SecretStr(
         "postgresql+psycopg://ai_service@localhost:5432/ai_service"
