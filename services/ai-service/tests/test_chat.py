@@ -49,11 +49,11 @@ def identity(tenant_ids, token):
 
 
 def send(client, headers, *, session_id=None, message="기준 구조 질문"):
-    """패널 요청 형식 → 실제 /chat. 전달한 주체 값은 Bearer에만 있다."""
+    """패널 요청 형식 → 실제 /ai/chat. 전달한 주체 값은 Bearer에만 있다."""
     body = {"message": message, "context": {"route": "/example", "selection": {"id": 1}}}
     if session_id:
         body["sessionId"] = session_id
-    return client.post("/chat", json=body, headers=headers)
+    return client.post("/ai/chat", json=body, headers=headers)
 
 
 def test_sse_and_all_four_tables(chat_client, identity, database, tenant_ids):
@@ -87,13 +87,13 @@ def test_other_tenant_or_user_cannot_read_continue_or_feedback(chat_client, iden
     events = parse_sse(send(chat_client, identity["owner"]))
     session_id, message_id = events[0][1]["sessionId"], events[-1][1]["messageId"]
     headers = identity[who]
-    response = chat_client.get(f"/chat/sessions/{session_id}/messages", headers=headers)
+    response = chat_client.get(f"/ai/chat/sessions/{session_id}/messages", headers=headers)
     assert response.status_code == 404 and response.json()["code"] == "SESSION_NOT_FOUND"
     response = send(chat_client, headers, session_id=session_id)
     assert response.status_code == 404 and response.json()["code"] == "SESSION_NOT_FOUND"
-    response = chat_client.post(f"/chat/messages/{message_id}/feedback", headers=headers, json={"feedback": "DOWN"})
+    response = chat_client.post(f"/ai/chat/messages/{message_id}/feedback", headers=headers, json={"feedback": "DOWN"})
     assert response.status_code == 404 and response.json()["code"] == "MESSAGE_NOT_FOUND"
-    assert chat_client.get("/chat/sessions", headers=headers).json() == {"items": []}
+    assert chat_client.get("/ai/chat/sessions", headers=headers).json() == {"items": []}
     assert database.execute("SELECT feedback FROM ai_chat_messages WHERE tenant_id=%s AND id=%s",
                             (tenant_ids[0], message_id)).fetchone()["feedback"] is None
 
@@ -103,7 +103,7 @@ def test_fake_masker_all_persistence_and_display(chat_client, identity, database
     events = parse_sse(send(chat_client, identity["owner"], message="홍길동 질문"))
     assert "홍길동" in "".join(data["text"] for name, data in events if name == "delta")
     run_id, session_id = UUID(events[0][1]["runId"]), events[0][1]["sessionId"]
-    rows = chat_client.get(f"/chat/sessions/{session_id}/messages", headers=identity["owner"]).json()["items"]
+    rows = chat_client.get(f"/ai/chat/sessions/{session_id}/messages", headers=identity["owner"]).json()["items"]
     assert [row["role"] for row in rows] == ["USER", "ASSISTANT"]
     assert rows[0]["content"] == "[이름_1] 질문"
     assert all("홍길동" not in row["content"] for row in rows)
@@ -114,7 +114,7 @@ def test_fake_masker_all_persistence_and_display(chat_client, identity, database
     steps = database.execute("SELECT input,output FROM ai_agent_run_steps WHERE tenant_id=%s AND run_id=%s",
                              (tenant_ids[0], run_id)).fetchall()
     assert all("홍길동" not in str(row) for row in steps)
-    items = chat_client.get("/chat/sessions", headers=identity["owner"]).json()["items"]
+    items = chat_client.get("/ai/chat/sessions", headers=identity["owner"]).json()["items"]
     assert items[0]["title"] == "[이름_1] 질문"
 
 
@@ -122,7 +122,7 @@ def test_feedback_updates_message_and_run(chat_client, identity, database, tenan
     chat_client.app.state.masker = FakeMasker()
     events = parse_sse(send(chat_client, identity["owner"]))
     message_id = events[-1][1]["messageId"]
-    path = f"/chat/messages/{message_id}/feedback"
+    path = f"/ai/chat/messages/{message_id}/feedback"
     response = chat_client.post(path, headers=identity["owner"], json={"feedback": "UP", "note": "홍길동 평가"})
     assert response.status_code == 200 and response.json() == {"messageId": message_id, "feedback": "UP"}
     row = database.execute("SELECT feedback,feedback_note FROM ai_chat_messages WHERE tenant_id=%s AND id=%s",
@@ -135,11 +135,11 @@ def test_feedback_updates_message_and_run(chat_client, identity, database, tenan
 
 
 def test_confirmation_404_and_validation(chat_client, identity):
-    response = chat_client.post(f"/chat/confirmations/{uuid4()}", headers=identity["owner"], json={"decision": "CONFIRM"})
+    response = chat_client.post(f"/ai/chat/confirmations/{uuid4()}", headers=identity["owner"], json={"decision": "CONFIRM"})
     assert response.status_code == 404
     assert response.json()["code"] == "CONFIRMATION_NOT_FOUND"
     for body in ({"decision": "RUN"}, {"decision": "CONFIRM", "tenant_id": str(uuid4())}):
-        response = chat_client.post(f"/chat/confirmations/{uuid4()}", headers=identity["owner"], json=body)
+        response = chat_client.post(f"/ai/chat/confirmations/{uuid4()}", headers=identity["owner"], json=body)
         assert response.status_code == 400 and response.json()["code"] == "VALIDATION_FAILED"
 
 
@@ -149,7 +149,7 @@ def test_confirmation_404_and_validation(chat_client, identity):
     {"message": "질문", "context": {"route": "/"}, "sessionId": "bad"},
 ])
 def test_bad_chat_input(chat_client, identity, body):
-    response = chat_client.post("/chat", headers=identity["owner"], json=body)
+    response = chat_client.post("/ai/chat", headers=identity["owner"], json=body)
     assert response.status_code == 400
     assert response.json()["code"] == "VALIDATION_FAILED"
 
@@ -210,7 +210,7 @@ def test_disconnect_marks_run_failed(chat_client, identity, database, tenant_ids
 
         await chat_client.app({
             "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
-            "method": "POST", "scheme": "http", "path": "/chat", "raw_path": b"/chat",
+            "method": "POST", "scheme": "http", "path": "/ai/chat", "raw_path": b"/ai/chat",
             "query_string": b"", "root_path": "", "server": ("localhost", 8100),
             "client": ("127.0.0.1", 12345),
             "headers": [(b"content-type", b"application/json"),
@@ -233,7 +233,7 @@ def test_new_chat_auth_and_dev_token(database, tenant_ids, token, tmp_path, monk
     monkeypatch.setenv("DEV_JWT_PUBLIC_KEY", str(public))
     with TestClient(create_app(), backend_options={"loop_factory": asyncio.SelectorEventLoop}) as client:
         for headers in ({}, {"Authorization": "Bearer bad"}):
-            response = client.post("/chat", json={"message": "질문", "context": {"route": "/"}}, headers=headers)
+            response = client.post("/ai/chat", json={"message": "질문", "context": {"route": "/"}}, headers=headers)
             assert response.status_code == 401
         account = token({"context": "account", "tenant_id": None}, key=dev_key)
         assert send(client, {"Authorization": account}).status_code == 403

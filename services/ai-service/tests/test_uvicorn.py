@@ -49,7 +49,7 @@ def test_uvicorn_health_dev_sse_and_database(database, tenant_ids, token, tmp_pa
                 assert response.status_code == 200 and response.json() == {"status": "ok"}
                 authorization = token({"tenant_id": str(tenant_ids[0])}, key=key)
                 events = []
-                with client.stream("POST", "/chat", headers={"Authorization": authorization},
+                with client.stream("POST", "/ai/chat", headers={"Authorization": authorization},
                                    json={"message": "실기동 검사", "context": {"route": "/example"}}) as stream:
                     assert stream.status_code == 200
                     event_name = None

@@ -12,7 +12,7 @@ from app.api.schemas import FeedbackRequest
 from app.auth import RunContext, require_context
 from app.db import get_session, messages, sessions
 
-router = APIRouter(prefix="/chat")
+router = APIRouter(prefix="/ai/chat")
 
 
 @router.get("/sessions")
@@ -21,7 +21,7 @@ async def list_sessions(ctx: RunContext = Depends(require_context),
                         limit: int = Query(default=50, ge=1, le=100),
                         offset: int = Query(default=0, ge=0)) -> dict[str, Any]:
     """내 대화 목록
-    - URL: GET /ai-service/chat/sessions (직접 :8100/chat/sessions), 권한: tenant 본인
+    - URL: GET /ai-service/ai/chat/sessions (직접 :8100/ai/chat/sessions), 권한: tenant 본인
     - 요청: limit=50(최대100), offset=0 / 응답: 200 {items:[{id,title,entryRoute,updatedAt}]}
     - 에러: 400 VALIDATION_FAILED / 401 AUTHENTICATION_REQUIRED / 403 ACCESS_DENIED / 503 SERVICE_UNAVAILABLE
     - 흐름: JWT → tenant_id·user_id·use_yn='Y' 조건 → 최근 갱신 순 목록
@@ -39,7 +39,7 @@ async def list_messages(id: UUID, ctx: RunContext = Depends(require_context),
                         limit: int = Query(default=100, ge=1, le=200),
                         after_id: int = Query(default=0, ge=0, alias="afterId")) -> dict[str, Any]:
     """내 대화 내용
-    - URL: GET /ai-service/chat/sessions/{id}/messages (직접 :8100/chat/sessions/{id}/messages)
+    - URL: GET /ai-service/ai/chat/sessions/{id}/messages (직접 :8100/ai/chat/sessions/{id}/messages)
     - 권한: tenant 본인 / 요청: UUID id, limit=100(최대200), afterId=0
     - 응답: 200 {items:[{id,role,content,cards,citations,runId,feedback,createdAt}]}
     - 에러: 400 VALIDATION_FAILED / 401 AUTHENTICATION_REQUIRED / 403 ACCESS_DENIED
@@ -62,7 +62,7 @@ async def feedback(id: int, body: FeedbackRequest, request: Request,
                    ctx: RunContext = Depends(require_context),
                    session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
     """답변 평가
-    - URL: POST /ai-service/chat/messages/{id}/feedback (직접 :8100/chat/messages/{id}/feedback)
+    - URL: POST /ai-service/ai/chat/messages/{id}/feedback (직접 :8100/ai/chat/messages/{id}/feedback)
     - 권한: tenant 본인 assistant 답변 / 요청: {feedback:'UP'|'DOWN', note?:최대500자}
     - 응답: 200 {messageId,feedback}
     - 에러: 400 VALIDATION_FAILED / 401 AUTHENTICATION_REQUIRED / 403 ACCESS_DENIED

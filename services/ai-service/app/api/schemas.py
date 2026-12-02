@@ -23,7 +23,7 @@ class PanelContext(StrictRequest):
 
 
 class ChatRequest(StrictRequest):
-    """POST /chat 입력. 처음 전송 시 sessionId 생략, 이후 run 이벤트의 sessionId로 이어 보낸다."""
+    """POST /ai/chat 입력. 처음 전송 시 sessionId 생략, 이후 run 이벤트의 sessionId로 이어 보낸다."""
 
     # JSON 문자열 UUID는 FastAPI가 dict로 파싱하므로 이 필드만 UUID 문자열 변환을 허용한다.
     session_id: UUID | None = Field(default=None, alias="sessionId", strict=False)

@@ -1,6 +1,6 @@
-"""[전송 API] 패널 → POST /chat → 대화/질문/실행 저장 → LangGraph → delta → 답변/성공 저장 → done.
+"""[전송 API] 패널 → POST /ai/chat → 대화/질문/실행 저장 → LangGraph → delta → 답변/성공 저장 → done.
 
-SSE는 구조.md 6장 이벤트 계약을 따른다. GP-63에서는 실제 도구/LLM 대신 질문 요약을 가짜 답변으로 보낸다.
+SSE는 구조.md 7장 이벤트 계약을 따른다. GP-63에서는 실제 도구/LLM 대신 질문 요약을 가짜 답변으로 보낸다.
 """
 
 import asyncio
@@ -20,7 +20,7 @@ from app.auth import RunContext, require_context
 from app.engine.graph import run_graph
 from app.trace import TraceRecorder
 
-router = APIRouter()
+router = APIRouter(prefix="/ai")
 
 
 def event(name: str, data: dict[str, Any]) -> dict[str, str]:
@@ -32,7 +32,7 @@ def event(name: str, data: dict[str, Any]) -> dict[str, str]:
 async def chat(body: ChatRequest, request: Request,
                ctx: RunContext = Depends(require_context)) -> EventSourceResponse:
     """채팅 전송
-    - URL: POST /ai-service/chat (직접 :8100/chat), 권한: 검증된 context=tenant의 본인 대화
+    - URL: POST /ai-service/ai/chat (직접 :8100/ai/chat), 권한: 검증된 context=tenant의 본인 대화
     - 요청: {sessionId?, message, context:{route, selection?}} / 응답: 200 text/event-stream
     - 이벤트: run → step(7개) → delta(여러 개) → done. 스트림 중 실패는 error로 종료
     - 에러: 400 VALIDATION_FAILED / 401 AUTHENTICATION_REQUIRED / 403 ACCESS_DENIED

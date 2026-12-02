@@ -11,7 +11,7 @@ from app.auth import RunContext, require_context
 from app.db import confirmations, get_session
 from app.errors import Problem
 
-router = APIRouter(prefix="/chat/confirmations")
+router = APIRouter(prefix="/ai/chat/confirmations")
 
 
 @router.post("/{id}")
@@ -19,7 +19,7 @@ async def decide(id: UUID, body: ConfirmationRequest,
                  ctx: RunContext = Depends(require_context),
                  session: AsyncSession = Depends(get_session)) -> None:
     """실행 전 확인 (GP-73 전 404 전용)
-    - URL: POST /ai-service/chat/confirmations/{id} (직접 :8100/chat/confirmations/{id})
+    - URL: POST /ai-service/ai/chat/confirmations/{id} (직접 :8100/ai/chat/confirmations/{id})
     - 권한: tenant 본인 / 요청: {decision:'CONFIRM'|'CANCEL'}
     - 응답/에러: 404 CONFIRMATION_NOT_FOUND. 400 VALIDATION_FAILED / 401 AUTHENTICATION_REQUIRED
       / 403 ACCESS_DENIED / 503 SERVICE_UNAVAILABLE
