@@ -4,7 +4,7 @@ import json
 from typing import Protocol
 
 from app.engine.memory_store import Turn
-from app.llm import get_chat_model
+from app.llm import get_chat_model, message_text
 
 
 class Summarizer(Protocol):
@@ -36,6 +36,4 @@ class LlmSummarizer:
                 {"role": turn.role, "content": turn.content} for turn in dropped
             ]}, ensure_ascii=False)),
         ])
-        if not isinstance(response.content, str):
-            raise ValueError("요약 응답은 문자열이어야 합니다.")
-        return response.content.strip()[:1000]
+        return message_text(response).strip()[:1000]
