@@ -1,0 +1,49 @@
+meta {
+  name: 새 대화 — 질문 보내기 (SSE)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/ai/chat
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: text/event-stream
+}
+
+body:json {
+  {
+    "message": "11월 급여명세서 보여줘",
+    "context": { "route": "/payroll/my-payslips" }
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  // SSE 본문은 텍스트 한 덩어리로 온다: run → step(7) → delta → done 순서
+  const body = typeof res.getBody() === "string" ? res.getBody() : JSON.stringify(res.getBody());
+  test("run → step → delta → done 순서", () => {
+    const order = ["event: run", "event: step", "event: delta", "event: done"].map((e) => body.indexOf(e));
+    order.forEach((i) => expect(i).to.be.above(-1));
+    expect(order).to.eql([...order].sort((a, b) => a - b));
+  });
+  test("step 7개", () => expect((body.match(/event: step/g) || []).length).to.equal(7));
+  test("error 없음", () => expect(body.includes("event: error")).to.equal(false));
+  // 다음 요청에 쓸 값 저장
+  const sid = body.match(/"sessionId":\s*"([0-9a-f-]{36})"/);
+  const mid = body.match(/"messageId":\s*(\d+)/);
+  if (sid) bru.setVar("sessionId", sid[1]);
+  if (mid) bru.setVar("messageId", mid[1]);
+}
+
+docs {
+  챗봇 패널 [보내기] → POST /ai/chat. 응답은 SSE (구조.md 7장).
+  sessionId 없이 보내면 새 대화가 만들어지고, run 이벤트의 sessionId·done 이벤트의 messageId 를 저장해 다음 요청에서 쓴다.
+  실패: 400 VALIDATION_FAILED(빈 message), 401, 403, SSE 안 error ENGINE_FAILED / SERVICE_UNAVAILABLE
+}
