@@ -17,6 +17,7 @@ import com.goodlifecoder.groupware.tenant.repository.UserTenantMembershipReposit
 import com.goodlifecoder.groupware.user.entity.UserEntity;
 import com.goodlifecoder.groupware.user.repository.UserRepository;
 import java.util.Collection;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +39,7 @@ public class InvitationService {
     private final UserTenantMembershipRepository memberships;
     private final InvitationRepository invitations;
     private final InvitationMailSender invitationMailSender;
+    private final InvitationTokens invitationTokens;
 
     static final String CREATE_PERMISSION = "user:createInvitation";
     private static final String SERVICE_WILDCARD = "user:*";
@@ -59,11 +61,17 @@ public class InvitationService {
             throw new MailDisabledException();
         }
         String rawToken = RefreshTokenDAO.generateOpaqueRefreshToken();
+        String tokenHash = RefreshTokenDAO.hash(rawToken);
+        Optional<InvitationEntity> existing = invitations.findByTenant_IdAndEmail(
+                membership.getTenant().getId(), normalized);
+        if (existing.isPresent()) {
+            return replace(existing.get(), employeeId, rawToken, tokenHash, normalized);
+        }
         InvitationEntity saved = invitations.saveAndFlush(InvitationEntity.builder()
                 .tenant(membership.getTenant())
                 .email(normalized)
                 .employeeId(employeeId)
-                .tokenHash(RefreshTokenDAO.hash(rawToken))
+                .tokenHash(tokenHash)
                 .build());
         try {
             invitationMailSender.send(normalized, mailProperties.inviteUrl(rawToken));
@@ -73,6 +81,27 @@ public class InvitationService {
             throw new InvitationMailException();
         }
         return new InvitationResponse(saved.getId(), saved.getEmail(), saved.getEmployeeId());
+    }
+
+    /** 같은 메일의 기존 행을 새 값으로 바꾼다. 메일 실패 시 이전 토큰을 되돌린다. */
+    private InvitationResponse replace(
+            InvitationEntity invitation,
+            Long employeeId,
+            String rawToken,
+            String tokenHash,
+            String email
+    ) {
+        Long previousEmployeeId = invitation.getEmployeeId();
+        String previousTokenHash = invitation.getTokenHash();
+        invitation.replaceLink(employeeId, tokenHash);
+        try {
+            invitationMailSender.send(email, mailProperties.inviteUrl(rawToken));
+        } catch (RuntimeException ex) {
+            invitation.replaceLink(previousEmployeeId, previousTokenHash);
+            log.warn("초대 메일을 보내지 못했습니다. to={}", email, ex);
+            throw new InvitationMailException();
+        }
+        return new InvitationResponse(invitation.getId(), invitation.getEmail(), invitation.getEmployeeId());
     }
 
     /**
@@ -85,7 +114,7 @@ public class InvitationService {
         if (rawToken == null || rawToken.isBlank()) {
             throw new InvalidInvitationException();
         }
-        InvitationEntity invitation = invitations.findByTokenHash(RefreshTokenDAO.hash(rawToken.trim()))
+        InvitationEntity invitation = invitationTokens.findUsable(rawToken.trim())
                 .orElseThrow(InvalidInvitationTokenException::new);
         TenantEntity tenant = invitation.getTenant();
         if (tenant == null || tenant.getStatus() != TenantStatus.ACTIVE) {

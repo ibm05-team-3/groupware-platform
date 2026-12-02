@@ -8,11 +8,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.goodlifecoder.groupware.security.dao.RefreshTokenDAO;
 import com.goodlifecoder.groupware.security.entity.CustomOAuth2User;
 import com.goodlifecoder.groupware.security.oauth.InvitationOAuth;
 import com.goodlifecoder.groupware.tenant.entity.InvitationEntity;
-import com.goodlifecoder.groupware.tenant.repository.InvitationRepository;
+import com.goodlifecoder.groupware.tenant.service.InvitationTokens;
 import com.goodlifecoder.groupware.user.entity.SocialProviderType;
 import com.goodlifecoder.groupware.user.entity.UserEntity;
 import com.goodlifecoder.groupware.user.entity.UserSocialAccountEntity;
@@ -38,9 +37,9 @@ class CustomOAuth2UserServiceTest {
     private final SocialAccountRepository socialAccounts = mock(SocialAccountRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final RootSignupService rootSignups = mock(RootSignupService.class);
-    private final InvitationRepository invitations = mock(InvitationRepository.class);
+    private final InvitationTokens invitationTokens = mock(InvitationTokens.class);
     private final CustomOAuth2UserService service =
-            new CustomOAuth2UserService(socialAccounts, users, rootSignups, invitations);
+            new CustomOAuth2UserService(socialAccounts, users, rootSignups, invitationTokens);
 
     @AfterEach
     void resetRequest() {
@@ -51,7 +50,7 @@ class CustomOAuth2UserServiceTest {
     void invitationLoginUsesTheLinkedAccountWhenItsEmailMatches() {
         invitationToken();
         UserEntity user = UserEntity.builder().id(USER_ID).email(" Person@Example.com ").build();
-        when(invitations.findByTokenHash(RefreshTokenDAO.hash(RAW_TOKEN)))
+        when(invitationTokens.findUsable(RAW_TOKEN))
                 .thenReturn(Optional.of(InvitationEntity.builder().email("person@example.com").build()));
         when(socialAccounts.findById(new UserSocialAccountId(SocialProviderType.GOOGLE, PROVIDER_ID)))
                 .thenReturn(Optional.of(linked(user)));
@@ -68,7 +67,7 @@ class CustomOAuth2UserServiceTest {
     @Test
     void invitationLoginRejectsAMissingSocialAccount() {
         invitationToken();
-        when(invitations.findByTokenHash(RefreshTokenDAO.hash(RAW_TOKEN)))
+        when(invitationTokens.findUsable(RAW_TOKEN))
                 .thenReturn(Optional.of(InvitationEntity.builder().email("person@example.com").build()));
         when(socialAccounts.findById(any())).thenReturn(Optional.empty());
 
@@ -85,7 +84,7 @@ class CustomOAuth2UserServiceTest {
     void invitationLoginRejectsADifferentAccountEmail() {
         invitationToken();
         UserEntity user = UserEntity.builder().id(USER_ID).email("other@gmail.com").build();
-        when(invitations.findByTokenHash(RefreshTokenDAO.hash(RAW_TOKEN)))
+        when(invitationTokens.findUsable(RAW_TOKEN))
                 .thenReturn(Optional.of(InvitationEntity.builder().email("person@example.com").build()));
         when(socialAccounts.findById(any())).thenReturn(Optional.of(linked(user)));
 
@@ -102,7 +101,7 @@ class CustomOAuth2UserServiceTest {
     @Test
     void invitationLoginRejectsAnAccountWithoutAnEmail() {
         invitationToken();
-        when(invitations.findByTokenHash(RefreshTokenDAO.hash(RAW_TOKEN)))
+        when(invitationTokens.findUsable(RAW_TOKEN))
                 .thenReturn(Optional.of(InvitationEntity.builder().email("person@example.com").build()));
         when(socialAccounts.findById(any()))
                 .thenReturn(Optional.of(linked(UserEntity.builder().id(USER_ID).build())));
@@ -117,7 +116,7 @@ class CustomOAuth2UserServiceTest {
     @Test
     void invitationLoginRejectsAnUnknownToken() {
         invitationToken();
-        when(invitations.findByTokenHash(RefreshTokenDAO.hash(RAW_TOKEN))).thenReturn(Optional.empty());
+        when(invitationTokens.findUsable(RAW_TOKEN)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.loadLinkedUser("google", Map.of("sub", PROVIDER_ID)))
                 .isInstanceOf(OAuth2AuthenticationException.class)
@@ -137,7 +136,7 @@ class CustomOAuth2UserServiceTest {
 
         verify(users).save(any());
         verify(socialAccounts).save(any());
-        verify(invitations, never()).findByTokenHash(any());
+        verify(invitationTokens, never()).findUsable(any());
     }
 
     private static void invitationToken() {

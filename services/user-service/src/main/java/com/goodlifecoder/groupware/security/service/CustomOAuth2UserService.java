@@ -1,10 +1,9 @@
 package com.goodlifecoder.groupware.security.service;
 
-import com.goodlifecoder.groupware.security.dao.RefreshTokenDAO;
 import com.goodlifecoder.groupware.security.oauth.InvitationOAuth;
 import com.goodlifecoder.groupware.security.oauth.RootSignupOAuth;
 import com.goodlifecoder.groupware.tenant.entity.InvitationEntity;
-import com.goodlifecoder.groupware.tenant.repository.InvitationRepository;
+import com.goodlifecoder.groupware.tenant.service.InvitationTokens;
 import com.goodlifecoder.groupware.security.service.SignupService.EmailAlreadyUsedException;
 import com.goodlifecoder.groupware.security.service.SignupService.InvalidSignupException;
 import com.goodlifecoder.groupware.security.service.SignupService.InvalidSignupTokenException;
@@ -43,7 +42,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     private final SocialAccountRepository socialAccountRepository;
     private final UserRepository userRepository;
     private final RootSignupService rootSignupService;
-    private final InvitationRepository invitations;
+    private final InvitationTokens invitationTokens;
 
     /** 네이버는 response 객체를, 구글 속성은 맵 그대로 쓴다. 그 외 제공자는 거부한다. */
     @Override
@@ -103,7 +102,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
             UserSocialAccountId socialId,
             Map<String, Object> attributes
     ) {
-        InvitationEntity invitation = invitations.findByTokenHash(RefreshTokenDAO.hash(invitationToken.trim()))
+        InvitationEntity invitation = invitationTokens.findUsable(invitationToken)
                 .orElseThrow(() -> new OAuth2AuthenticationException("초대 토큰이 없거나 이미 수락한 초대입니다."));
         UserSocialAccountEntity linked = socialAccountRepository.findById(socialId)
                 .orElseThrow(() -> new OAuth2AuthenticationException("소셜 계정이 없습니다."));

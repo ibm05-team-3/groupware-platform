@@ -10,6 +10,10 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import com.goodlifecoder.groupware.tenant.repository.InvitationRepository;
 import com.goodlifecoder.groupware.tenant.service.InvitedEmployeeService.ForbiddenException;
 import com.goodlifecoder.groupware.tenant.service.InvitedEmployeeService.InvalidUserIdException;
 import java.net.ConnectException;
@@ -37,8 +41,9 @@ class InvitedEmployeeServiceTest {
 
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer hr = MockRestServiceServer.bindTo(builder).build();
+    private final InvitationRepository invitations = org.mockito.Mockito.mock(InvitationRepository.class);
     private final InvitedEmployeeService service =
-            new InvitedEmployeeService(builder.baseUrl("http://hr-service").build());
+            new InvitedEmployeeService(builder.baseUrl("http://hr-service").build(), invitations);
 
     @Test
     void forwardsTheAuthorizationAndUserId() {
@@ -50,6 +55,7 @@ class InvitedEmployeeServiceTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_JSON);
         assertThat(body(response)).isEqualTo(hrBody);
+        verify(invitations).clearEmployeeId(TENANT_ID, 15L);
         hr.verify();
     }
 
@@ -60,6 +66,7 @@ class InvitedEmployeeServiceTest {
         ResponseEntity<?> response = register(TENANT_ID, List.of("user:*"), USER_ID);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        verify(invitations).clearEmployeeId(TENANT_ID, 15L);
         hr.verify();
     }
 
@@ -74,6 +81,7 @@ class InvitedEmployeeServiceTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(body(response)).isEqualTo(hrBody);
+        verify(invitations, never()).clearEmployeeId(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         hr.verify();
     }
 
@@ -88,6 +96,7 @@ class InvitedEmployeeServiceTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(body(response)).isEqualTo(hrBody);
+        verify(invitations, never()).clearEmployeeId(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         hr.verify();
     }
 
@@ -99,6 +108,7 @@ class InvitedEmployeeServiceTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(response.getBody()).isEqualTo(Map.of("code", "HR_UNAVAILABLE"));
+        verify(invitations, never()).clearEmployeeId(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         hr.verify();
     }
 

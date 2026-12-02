@@ -2,6 +2,7 @@ package com.goodlifecoder.groupware.tenant.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.goodlifecoder.groupware.tenant.repository.InvitationRepository;
 import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
@@ -10,12 +11,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /**
  * 수락한 계정을 직원 번호에 등록한다.
- * 받은 Authorization 을 hr-service 로 넘긴다. 멤버십과 초대 행은 건드리지 않는다.
+ * 받은 Authorization 을 hr-service 로 넘긴다.
+ * 배정이 성공하면 같은 직원 번호를 가진 다른 초대의 번호를 비운다.
  */
 @Service
 public class InvitedEmployeeService {
@@ -25,15 +28,18 @@ public class InvitedEmployeeService {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final RestClient hrServiceRestClient;
+    private final InvitationRepository invitations;
 
-    public InvitedEmployeeService(RestClient hrServiceRestClient) {
+    public InvitedEmployeeService(RestClient hrServiceRestClient, InvitationRepository invitations) {
         this.hrServiceRestClient = hrServiceRestClient;
+        this.invitations = invitations;
     }
 
     /**
      * 권한과 테넌트를 확인하고 userId 가 UUID 이면 직원 번호로 넘긴다.
      * hr-service 의 상태와 본문을 그대로 돌려준다. 연결되지 않으면 503 이다.
      */
+    @Transactional
     public ResponseEntity<?> register(
             UUID tenantId,
             Collection<String> permissions,
@@ -48,7 +54,11 @@ public class InvitedEmployeeService {
             throw new InvalidUserIdException();
         }
         try {
-            return forward(employeeId, userId, authorization);
+            ResponseEntity<byte[]> response = forward(employeeId, userId, authorization);
+            if (response.getStatusCode().isSameCodeAs(HttpStatus.OK)) {
+                invitations.clearEmployeeId(tenantId, employeeId);
+            }
+            return response;
         } catch (RestClientException ex) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .contentType(MediaType.APPLICATION_JSON)

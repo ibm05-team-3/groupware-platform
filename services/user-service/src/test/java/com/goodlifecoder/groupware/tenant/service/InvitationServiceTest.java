@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -37,6 +38,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -55,6 +57,12 @@ class InvitationServiceTest {
             org.mockito.Mockito.mock(UserTenantMembershipRepository.class);
     private final InvitationRepository invitations = org.mockito.Mockito.mock(InvitationRepository.class);
     private final InvitationMailSender mail = org.mockito.Mockito.mock(InvitationMailSender.class);
+    private final InvitationTokens tokens = org.mockito.Mockito.mock(InvitationTokens.class);
+
+    @BeforeEach
+    void noExistingInvite() {
+        lenient().when(invitations.findByTenant_IdAndEmail(any(), any())).thenReturn(Optional.empty());
+    }
 
     @Test
     void rootStoresTheHashAndEmailsOnlyTheAcceptLink() {
@@ -194,7 +202,7 @@ class InvitationServiceTest {
     @Test
     void acceptAttachesTheSignedInAccountAndDropsTheInvite() {
         InvitationEntity invitation = pendingInvite("other@example.com", 15L);
-        when(invitations.findByTokenHash(RefreshTokenDAO.hash(RAW_TOKEN))).thenReturn(Optional.of(invitation));
+        when(tokens.findUsable(RAW_TOKEN)).thenReturn(Optional.of(invitation));
         when(users.findById(ACCEPTOR_ID)).thenReturn(Optional.of(account(" Other@Example.com ")));
         when(memberships.findByIdUserIdAndIdTenantId(ACCEPTOR_ID, TENANT_ID)).thenReturn(Optional.empty());
 
@@ -213,7 +221,7 @@ class InvitationServiceTest {
 
     @Test
     void acceptRejectsAnUnknownToken() {
-        when(invitations.findByTokenHash(RefreshTokenDAO.hash(RAW_TOKEN))).thenReturn(Optional.empty());
+        when(tokens.findUsable(RAW_TOKEN)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service(true).accept(ACCEPTOR_ID, RAW_TOKEN))
                 .isInstanceOf(InvalidInvitationTokenException.class);
@@ -227,12 +235,12 @@ class InvitationServiceTest {
         assertThatThrownBy(() -> service(true).accept(ACCEPTOR_ID, " "))
                 .isInstanceOf(InvalidInvitationException.class);
 
-        verify(invitations, never()).findByTokenHash(any());
+        verify(tokens, never()).findUsable(any());
     }
 
     @Test
     void acceptLeavesTheInviteWhenTheAccountIsAlreadyAMember() {
-        when(invitations.findByTokenHash(RefreshTokenDAO.hash(RAW_TOKEN)))
+        when(tokens.findUsable(RAW_TOKEN))
                 .thenReturn(Optional.of(pendingInvite("other@example.com", null)));
         when(users.findById(ACCEPTOR_ID)).thenReturn(Optional.of(account("other@example.com")));
         when(memberships.findByIdUserIdAndIdTenantId(ACCEPTOR_ID, TENANT_ID))
@@ -253,7 +261,7 @@ class InvitationServiceTest {
                 .email("other@example.com")
                 .tokenHash(RefreshTokenDAO.hash(RAW_TOKEN))
                 .build();
-        when(invitations.findByTokenHash(RefreshTokenDAO.hash(RAW_TOKEN))).thenReturn(Optional.of(invitation));
+        when(tokens.findUsable(RAW_TOKEN)).thenReturn(Optional.of(invitation));
 
         assertThatThrownBy(() -> service(true).accept(ACCEPTOR_ID, RAW_TOKEN))
                 .isInstanceOf(InactiveTenantException.class);
@@ -264,7 +272,7 @@ class InvitationServiceTest {
 
     @Test
     void acceptLeavesTheInviteWhenTheAccountEmailDiffers() {
-        when(invitations.findByTokenHash(RefreshTokenDAO.hash(RAW_TOKEN)))
+        when(tokens.findUsable(RAW_TOKEN))
                 .thenReturn(Optional.of(pendingInvite("person@example.com", 15L)));
         when(users.findById(ACCEPTOR_ID)).thenReturn(Optional.of(account(" Other@Example.com ")));
 
@@ -277,7 +285,7 @@ class InvitationServiceTest {
 
     @Test
     void acceptLeavesTheInviteWhenTheAccountHasNoEmail() {
-        when(invitations.findByTokenHash(RefreshTokenDAO.hash(RAW_TOKEN)))
+        when(tokens.findUsable(RAW_TOKEN))
                 .thenReturn(Optional.of(pendingInvite("person@example.com", null)));
         when(users.findById(ACCEPTOR_ID)).thenReturn(Optional.of(account(null)));
 
@@ -290,7 +298,7 @@ class InvitationServiceTest {
 
     @Test
     void acceptRejectsAMissingAccount() {
-        when(invitations.findByTokenHash(RefreshTokenDAO.hash(RAW_TOKEN)))
+        when(tokens.findUsable(RAW_TOKEN))
                 .thenReturn(Optional.of(pendingInvite("other@example.com", null)));
         when(users.findById(ACCEPTOR_ID)).thenReturn(Optional.empty());
 
@@ -301,10 +309,42 @@ class InvitationServiceTest {
         verify(invitations, never()).delete(any());
     }
 
+    @Test
+    void sameEmailReplacesTheLink() {
+        when(memberships.findByIdUserIdAndIdTenantId(USER_ID, TENANT_ID)).thenReturn(Optional.of(root()));
+        InvitationEntity existing = pendingInvite("person@example.com", 15L);
+        existing.replaceLink(15L, "old-hash");
+        when(invitations.findByTenant_IdAndEmail(TENANT_ID, "person@example.com")).thenReturn(Optional.of(existing));
+
+        InvitationResponse updated = service(true).invite(USER_ID, TENANT_ID, PERMISSIONS, "person@example.com", 22L);
+
+        assertThat(updated.employeeId()).isEqualTo(22L);
+        assertThat(existing.getEmployeeId()).isEqualTo(22L);
+        assertThat(existing.getTokenHash()).isNotEqualTo("old-hash");
+        verify(invitations, never()).saveAndFlush(any());
+        verify(mail).send(org.mockito.ArgumentMatchers.eq("person@example.com"), any());
+    }
+
+    @Test
+    void keepsThePreviousLinkWhenReplacementMailFails() {
+        when(memberships.findByIdUserIdAndIdTenantId(USER_ID, TENANT_ID)).thenReturn(Optional.of(root()));
+        InvitationEntity existing = pendingInvite("person@example.com", 15L);
+        existing.replaceLink(15L, "old-hash");
+        when(invitations.findByTenant_IdAndEmail(TENANT_ID, "person@example.com")).thenReturn(Optional.of(existing));
+        org.mockito.Mockito.doThrow(new IllegalStateException("smtp")).when(mail).send(any(), any());
+
+        assertThatThrownBy(() -> service(true).invite(USER_ID, TENANT_ID, PERMISSIONS, "person@example.com", 22L))
+                .isInstanceOf(InvitationMailException.class);
+
+        assertThat(existing.getEmployeeId()).isEqualTo(15L);
+        assertThat(existing.getTokenHash()).isEqualTo("old-hash");
+        verify(invitations, never()).delete(any());
+    }
+
     private InvitationService service(boolean mailEnabled) {
         MailProperties properties = new MailProperties(
                 mailEnabled, "roomlink@gmail.com", "Groupware", "http://localhost:5173/", Duration.ofMinutes(30));
-        return new InvitationService(properties, users, memberships, invitations, mail);
+        return new InvitationService(properties, users, memberships, invitations, mail, tokens);
     }
 
     private static UserEntity account(String email) {

@@ -1,11 +1,9 @@
 package com.goodlifecoder.groupware.tenant.service;
 
-import com.goodlifecoder.groupware.security.dao.RefreshTokenDAO;
 import com.goodlifecoder.groupware.security.service.AuthService;
 import com.goodlifecoder.groupware.security.service.SignupAccountWriter;
 import com.goodlifecoder.groupware.security.service.SignupService;
 import com.goodlifecoder.groupware.tenant.entity.InvitationEntity;
-import com.goodlifecoder.groupware.tenant.repository.InvitationRepository;
 import com.goodlifecoder.groupware.user.entity.UserEntity;
 import com.goodlifecoder.groupware.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -24,14 +22,14 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class InvitationSignupService {
 
-    private final InvitationRepository invitations;
+    private final InvitationTokens invitationTokens;
     private final UserRepository users;
     private final SignupAccountWriter accounts;
     private final PasswordEncoder passwordEncoder;
     private final AuthService authService;
 
     /** 초대 이메일을 보여 준다. 계정을 만들지 않는다. */
-    @Transactional(readOnly = true)
+    @Transactional
     public String email(String rawToken) {
         String email = SignupService.normalizeEmail(invitation(rawToken).getEmail());
         if (email.isBlank()) {
@@ -64,7 +62,7 @@ public class InvitationSignupService {
         if (rawToken == null || rawToken.isBlank()) {
             throw new InvalidSignupException();
         }
-        return invitations.findByTokenHash(RefreshTokenDAO.hash(rawToken.trim()))
+        return invitationTokens.findUsable(rawToken.trim())
                 .orElseThrow(InvalidInvitationTokenException::new);
     }
 
