@@ -1,0 +1,11 @@
+# 공식 법령 근거 검색·요약을 맡는 가짜 에이전트 등록.
+name: mini_researcher
+description: 공식 노동 법령 자료를 검색하고 근거 조문과 출처를 요약한다. 법적 근거 질문에 쓰며 급여 금액 계산이나 사내 규정은 처리하지 않는다.
+handler: fixtures.registry.handlers:agent
+permission: research:read
+requires_confirmation: false
+tools: []
+routes: []
+examples: ["연장근로 가산율의 법적 근거 찾아줘"]
+input_schema: {query: string}
+output_schema: {summary: string}

@@ -1,3 +1,8 @@
+/**
+ * @author 김정호
+ * 작성일: 2026-12-02
+ */
+
 @import "tailwindcss";
 
 /* 화면 공통 색 (업무 화면 톤: 파란 버튼, 회색 조건 영역, 주황 체크박스) */
@@ -130,4 +135,47 @@ body {
   .no-print {
     display: none !important;
   }
+}
+
+/* 사이드 메뉴 (AppLayout.tsx 의 Tailwind 클래스를 일반 CSS 로 옮김) */
+.side-menu {
+  width: 192px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  border-right: 1px solid #d7dce5;   /* --color-line */
+  background: #f7f9fc;
+  padding: 12px 0;
+}
+
+/* 메뉴 묶음 (기초자료, 조직관리 …) */
+.side-menu .menu-section {
+  margin-bottom: 12px;
+}
+
+/* 묶음 제목 */
+.side-menu .menu-group {
+  padding: 6px 16px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  color: rgb(31 36 48 / 0.45);       /* --color-ink 45% */
+}
+
+/* 메뉴 항목 */
+.side-menu .menu-item {
+  display: block;
+  padding: 6px 24px;
+  font-size: 13px;
+  color: rgb(31 36 48 / 0.8);        /* --color-ink 80% */
+  text-decoration: none;
+}
+.side-menu .menu-item:hover {
+  background: rgb(0 0 0 / 0.03);
+}
+
+/* 지금 화면 (예: 인사정보) */
+.side-menu .menu-item.active {
+  background: rgb(45 91 215 / 0.1);  /* --color-brand 10% */
+  font-weight: 700;
+  color: #2d5bd7;                     /* --color-brand */
 }
