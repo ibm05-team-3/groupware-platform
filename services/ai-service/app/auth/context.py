@@ -23,6 +23,14 @@ class TraceSink(Protocol):
         """엔진 → 단계 기록. ctx·Authorization·마스킹 토큰 매핑 자체는 넘기지 않는다."""
         ...
 
+    async def increment_llm_calls(self) -> None:
+        """분류 요청 직전 → 같은 회사·사용자·실행의 LLM 호출 수를 1 증가시킨다."""
+        ...
+
+    async def update_intent(self, label: str) -> None:
+        """분류 결과 → 검증한 label만 현재 실행에 저장한다. 주체는 ctx에서만 받는다."""
+        ...
+
 
 @dataclass
 class RunContext:

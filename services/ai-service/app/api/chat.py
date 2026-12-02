@@ -1,6 +1,6 @@
 """[전송 API] 패널 → POST /ai/chat → 대화/질문/실행 저장 → LangGraph → delta → 답변/성공 저장 → done.
 
-SSE는 구조.md 7장 이벤트 계약을 따른다. GP-63에서는 실제 도구/LLM 대신 질문 요약을 가짜 답변으로 보낸다.
+SSE는 구조.md 7장 계약을 따른다. GP-70 분류 후 되묻기/범위 밖 안내 또는 기존 질문 요약 답변을 보낸다.
 """
 
 import asyncio
@@ -19,6 +19,7 @@ from app.api.repository import prepare_session, save_message
 from app.api.schemas import ChatRequest
 from app.auth import RunContext, require_context
 from app.engine.graph import run_graph
+from app.engine.intent import OUT_OF_SCOPE_ANSWER
 from app.engine.memory_store import Turn
 from app.trace import TraceRecorder
 
@@ -40,7 +41,8 @@ async def chat(body: ChatRequest, request: Request,
     - 이벤트: run → step(7개) → delta(여러 개) → done. 스트림 중 실패는 error로 종료
     - 에러: 400 VALIDATION_FAILED / 401 AUTHENTICATION_REQUIRED / 403 ACCESS_DENIED
       / 404 SESSION_NOT_FOUND / 503 SERVICE_UNAVAILABLE. 스트림 오류: ENGINE_FAILED 또는 SERVICE_UNAVAILABLE
-    - 처리: JWT 주체 → 마스킹 → 대화·질문·run commit → graph/trace → 답변 commit → done
+    - 처리: JWT 주체 → 마스킹 → 대화·질문·run commit → 분류 포함 graph/trace → 답변 commit → done
+    - 종료: NEED_INFO는 되묻기, OUT_OF_SCOPE는 REJECTED 안내, 나머지(분류 실패 포함)는 기존 SUCCESS
     """
     db, masker = request.app.state.db, request.app.state.masker
     ctx.run_id = uuid4()
@@ -49,6 +51,7 @@ async def chat(body: ChatRequest, request: Request,
     masked = masker.mask(body.message, ctx)
     trace = TraceRecorder(db, masker, ctx)
     ctx.trace = trace
+    ctx.registry = request.app.state.registry
     # 2) 소유자 404/저장 실패는 SSE 헤더를 보내기 전에 HTTP ProblemDetail로 응답한다.
     async with db.sessions() as session, session.begin():
         ctx.session_id = await prepare_session(session, ctx, body.session_id, body.message, masker)
@@ -63,23 +66,28 @@ async def chat(body: ChatRequest, request: Request,
             # 3) 이번 질문 이전의 소유 대화 기억만 읽는다. Redis 실패는 서비스가 DB로 대체한다.
             memory = await request.app.state.memory.load(ctx, before_id=question_id)
             # 4) LLM/엔진에는 마스킹한 질문·기억만 전달한다. selection은 아직 소비/저장하지 않는다.
-            async for progress in run_graph(
-                {"question": masked.text, "context": {"route": ctx.entry_route},
-                 "memory": memory.payload(), "_memory_stats": memory.stats()}, ctx,
-            ):
+            payload = {"question": masked.text, "context": {"route": ctx.entry_route},
+                       "memory": memory.payload(), "_memory_stats": memory.stats()}
+            async for progress in run_graph(payload, ctx):
                 yield event("step", progress)
             summary = " ".join(masked.text.split())
             if len(summary) > 100:
                 summary = summary[:100] + "…"
             answer = "아직 준비 중인 기능입니다: " + summary
+            final_status = "SUCCESS"
+            intent = payload["intent"]
+            if intent["kind"] == "NEED_INFO":
+                answer, final_status = intent["clarify_question"], "NEED_INFO"
+            elif intent["kind"] == "OUT_OF_SCOPE":
+                answer, final_status = OUT_OF_SCOPE_ANSWER, "REJECTED"
             display = masker.unmask(answer, masked.tokens)
             for offset in range(0, len(display), 12):
                 yield event("delta", {"text": display[offset:offset + 12]})
                 await asyncio.sleep(0)
-            # 5) 원문 복원된 표시값은 저장하지 않는다. 메시지와 SUCCESS는 한 번에 commit한다.
+            # 5) 원문 복원된 표시값은 저장하지 않는다. 메시지와 분류별 종료 상태는 한 번에 commit한다.
             async with db.sessions() as session, session.begin():
                 message_id = await save_message(session, ctx, "ASSISTANT", answer, masker)
-                await trace.finish(session, "SUCCESS")
+                await trace.finish(session, final_status)
             completed = True
             # 6) DB 커밋 뒤에만 턴을 캐시에 반영한다. 요약/후처리 실패로 저장된 답변을 되돌리지 않는다.
             try:
@@ -91,7 +99,7 @@ async def chat(body: ChatRequest, request: Request,
                 await trace.update_memory(stats)
             except Exception:
                 logger.warning("MEMORY_POST_COMMIT_SKIPPED")
-            yield event("done", {"status": "SUCCESS", "messageId": message_id})
+            yield event("done", {"status": final_status, "messageId": message_id})
         except asyncio.CancelledError:
             raise
         except Exception as exc:
