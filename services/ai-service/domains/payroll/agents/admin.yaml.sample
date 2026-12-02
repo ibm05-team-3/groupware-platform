@@ -1,0 +1,11 @@
+# domains/payroll/agents/admin.yaml
+name: payroll.admin
+description: 급여 담당자의 체계·직원 배정 설정을 여러 단계로 도와준다
+handler: app.domains.payroll.agents.admin:run
+permission: payroll:admin
+requires_confirmation: false                    # 에이전트 자체는 false. 바꾸는 건 안에서 부르는 도구가 확인을 받음
+tools: [hr.search_employees, payroll.list_structures, payroll.batch_assignments]   # ★ 이 목록만 부를 수 있음
+routes: ["/payroll/settings/**", "/payroll/assignments/**"]
+examples: ["신입 3명 사무직 월급제로 배정해줘"]
+input_schema:  { request: string }
+output_schema: { summary: string }

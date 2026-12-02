@@ -4,9 +4,9 @@
 """
 
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import SecretStr
+from pydantic import AnyHttpUrl, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 
@@ -29,7 +29,10 @@ class Settings(BaseSettings):
     auth_mode: Literal["prod", "dev"] = "prod"
     dev_jwt_public_key: Path | None = None
     pii_masker: str = "app.privacy.noop:NoopMasker"
-    registry_dirs: list[Path] = [SERVICE_DIR]
+    registry_dirs: list[Path] = Field(default_factory=list)
+    service_urls: dict[Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]*$")], AnyHttpUrl] = Field(
+        default_factory=dict,
+    )
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

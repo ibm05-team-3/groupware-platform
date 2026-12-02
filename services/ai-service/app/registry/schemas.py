@@ -1,32 +1,59 @@
-"""[등록 계약] 구조.md 4·5장의 YAML → Pydantic 정의 → Registry.
+"""[등록 계약] 구조.md 5·6장의 YAML → Pydantic 정의 → Registry.
 
 에이전트는 run(args, ctx) → SubResult로 연결한다. 엔진의 실제 선택·실행은 GP-70~73 범위다.
 """
 
 import re
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
+
+
+DOMAIN_PATTERN = r"^[a-z][a-z0-9-]*$"
+NAME_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$"
+
+
+def validate_cards(cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """SubResult/ToolResult → 패널이 해석하는 네 종류의 카드만 전달한다. 잘못된 type은 거절한다."""
+    for card in cards:
+        if card.get("type") not in ("shortcut", "table", "confirm", "citation"):
+            raise ValueError("카드 type을 확인하세요.")
+    return cards
 
 
 class SubResult(BaseModel):
     """하위 에이전트 → Executor의 구조화 결과. 업무 실패는 FAILED와 reason으로 돌려준다."""
 
-    status: Literal["OK", "NEED_INFO", "FAILED"]
+    status: Literal["OK", "NEED_INFO", "FAILED", "WAITING_CONFIRM"]
     output: dict[str, Any] = Field(default_factory=dict)
     citations: list[dict[str, Any]] = Field(default_factory=list)
     reason: str | None = None
+    cards: list[dict[str, Any]] = Field(default_factory=list)
+
+    _valid_cards = field_validator("cards")(validate_cards)
 
 
 class Definition(BaseModel):
     """에이전트·도구의 공통 필드. 오타를 조용히 무시하지 않고 시작 시 거절한다."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
-    name: str = Field(min_length=1, max_length=100)
+    name: str = Field(min_length=1, max_length=100, pattern=NAME_PATTERN)
     description: str = Field(min_length=1)
     permission: str | None
     requires_confirmation: bool
     input_schema: dict[str, Any]
+    routes: list[str] = Field(default_factory=list, max_length=20)
+    examples: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        default_factory=list, max_length=10,
+    )
+
+    @field_validator("routes")
+    @classmethod
+    def valid_routes(cls, value: list[str]) -> list[str]:
+        """등록 화면 경로 → 후보 선택 힌트. / 시작·공백 없음만 검사하고 글롭은 보존한다."""
+        if any(not route.startswith("/") or any(char.isspace() for char in route) for route in value):
+            raise ValueError("화면 경로 형식을 확인하세요.")
+        return value
 
     @field_validator("permission")
     @classmethod
@@ -38,18 +65,37 @@ class Definition(BaseModel):
 
 
 class AgentDefinition(Definition):
-    """구조.md 4장 그대로. handler는 loader가 import하고 args·ctx 호출 가능 여부를 검사한다."""
+    """구조.md 6장. loader가 handler를 import하고 tools 참조를 전체 로드 후 검증한다."""
 
     handler: str
     output_schema: dict[str, Any]
+    tools: list[str]
+
+    @field_validator("tools")
+    @classmethod
+    def valid_tools(cls, value: list[str]) -> list[str]:
+        """에이전트의 허용 목록 → 중복·이름 오타를 거절한다. 존재·자기 참조는 로더가 검사한다."""
+        if len(value) != len(set(value)) or any(not re.fullmatch(NAME_PATTERN, name) for name in value):
+            raise ValueError("도구 목록을 확인하세요.")
+        return value
 
 
 class HttpRequest(BaseModel):
     """구조.md 5장 HTTP 도구 요청. 실제 호출 시 원본 Authorization·3초 제한은 GP-73에서 적용한다."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
+    service: str = Field(pattern=DOMAIN_PATTERN)
     method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"]
-    url: str = Field(pattern=r"^https?://", min_length=1)
+    path: str
+
+    @field_validator("path")
+    @classmethod
+    def valid_path(cls, value: str) -> str:
+        """서비스 내부 경로 → 주소·상위 경로·공백을 거절해 service 설정 밖으로 벗어나지 않게 한다."""
+        if (not value.startswith("/") or value.startswith("//") or "://" in value
+                or ".." in value or any(char.isspace() for char in value)):
+            raise ValueError("HTTP 경로 형식을 확인하세요.")
+        return value
 
 
 class ToolDefinition(Definition):
@@ -69,7 +115,14 @@ class ToolDefinition(Definition):
         elif self.handler is not None or not self.request:
             raise ValueError("http/mcp 도구에는 request만 지정하세요.")
         elif self.kind == "http":
-            HttpRequest.model_validate(self.request)
+            request = HttpRequest.model_validate(self.request)
+            # 1) 쿼리 문자열도 포함해 {키}를 입력 스키마와 연결한다. 불완전한 괄호도 기동 실패다.
+            placeholders = re.findall(r"\{([^{}]+)\}", request.path)
+            remaining = re.sub(r"\{[^{}]+\}", "", request.path)
+            if "{" in remaining or "}" in remaining or any(
+                name not in self.input_schema for name in placeholders
+            ):
+                raise ValueError("HTTP 자리표시자를 입력 스키마에 등록하세요.")
         return self
 
 

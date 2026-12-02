@@ -28,7 +28,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.settings = settings
     application.state.auth = Authenticator(settings)
     application.state.masker = load_masker(settings.pii_masker)
-    application.state.registry = load_registry(settings.registry_dirs)
+    application.state.registry = load_registry(settings.registry_dirs, service_urls=settings.service_urls)
     application.state.db = Database(settings)
     try:
         async with application.state.mcp.session_manager.run():
