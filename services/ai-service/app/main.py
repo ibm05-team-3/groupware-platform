@@ -1,38 +1,71 @@
+"""[앱] uvicorn → 공개 health·기존 호환 API·인증 chat·MCP 마운트를 구성한다.
+
+lifespan은 설정·JWT·DB를 준비하고 MCP 세션을 유지한다. 호환 API 인증 정책은 변경하지 않는다.
+"""
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api import chat, confirmations, sessions
 from app.compliance.report import build_report
+from app.auth.jwt import Authenticator
+from app.config import get_settings
+from app.db import Database
+from app.errors import install_handlers
+from app.privacy import load_masker
+from app.registry import load_registry
 from app.models import ComplianceReport, TaskRequest, TaskResponse
 from app.orchestrator.graph import run_task
-from app.orchestrator.mcp_server import mcp, transport_security
-
-mcp_asgi = mcp.streamable_http_app(transport_security=transport_security)
+from app.orchestrator.mcp_server import create_mcp_server, transport_security
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    async with mcp.session_manager.run():
-        yield
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    """앱 시작 → 환경·키 검증 → DB 팩토리 → MCP 세션. 종료 시 DB 자원을 해제한다."""
+    settings = get_settings()
+    application.state.settings = settings
+    application.state.auth = Authenticator(settings)
+    application.state.masker = load_masker(settings.pii_masker)
+    application.state.registry = load_registry(settings.registry_dirs, service_urls=settings.service_urls)
+    application.state.db = Database(settings)
+    try:
+        async with application.state.mcp.session_manager.run():
+            yield
+    finally:
+        await application.state.db.close()
 
 
-app = FastAPI(title="ai-service", lifespan=lifespan)
-
-
-@app.get("/health")
 def health() -> dict[str, str]:
+    """공개 GET /health → 200. 기존 가용성 응답을 유지하며 DB 쿼리는 하지 않는다."""
     return {"status": "ok"}
 
 
-@app.post("/tasks", response_model=TaskResponse)
 def create_task(body: TaskRequest) -> TaskResponse:
+    """기존 POST /tasks → 기존 키워드 라우팅. GP-63의 새 인증/SSE 경로와 별도로 호환을 유지한다."""
     return run_task(body.message)
 
 
-@app.post("/compliance/reports", response_model=ComplianceReport)
 def create_report() -> ComplianceReport:
+    """기존 POST /compliance/reports → 기존 준수 점검 스텁. 인증 정책과 응답은 유지한다."""
     return build_report()
 
 
-app.mount("/", mcp_asgi)
+def create_app() -> FastAPI:
+    """uvicorn/테스트 → 독립 앱·MCP 세션. 새 chat 경로를 루트 MCP보다 먼저 등록한다."""
+    application = FastAPI(title="ai-service", lifespan=lifespan)
+    install_handlers(application)
+    application.state.mcp = create_mcp_server()
+    mcp_asgi = application.state.mcp.streamable_http_app(transport_security=transport_security)
+    application.add_api_route("/health", health, methods=["GET"])
+    application.add_api_route("/tasks", create_task, methods=["POST"], response_model=TaskResponse)
+    application.add_api_route("/compliance/reports", create_report, methods=["POST"], response_model=ComplianceReport)
+    application.include_router(chat.router)
+    application.include_router(sessions.router)
+    application.include_router(confirmations.router)
+    application.mount("/", mcp_asgi)
+    return application
+
+
+app = create_app()

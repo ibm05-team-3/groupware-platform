@@ -1,0 +1,10 @@
+# 구조.md 5장 형식. example 서비스·API는 설명용이며 실제 구현·주소를 등록한 뒤 사용한다.
+name: example.lookup
+description: 호출자 권한으로 항목을 조회하는 공통 도구 예시다.
+kind: http
+request: { service: example, method: GET, path: "/example/items?query={query}" }
+permission: example:read
+requires_confirmation: false
+routes: ["/example/**"]
+examples: ["항목을 찾아줘"]
+input_schema: { query: string }
