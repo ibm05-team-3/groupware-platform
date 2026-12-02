@@ -80,6 +80,8 @@ async def chat(body: ChatRequest, request: Request,
                 answer, final_status = intent["clarify_question"], "NEED_INFO"
             elif intent["kind"] == "OUT_OF_SCOPE":
                 answer, final_status = OUT_OF_SCOPE_ANSWER, "REJECTED"
+            elif payload.get("tasks"):
+                answer = "다음 기능으로 처리할 예정입니다: " + ", ".join(task["target"] for task in payload["tasks"])
             display = masker.unmask(answer, masked.tokens)
             for offset in range(0, len(display), 12):
                 yield event("delta", {"text": display[offset:offset + 12]})
