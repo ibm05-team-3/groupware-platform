@@ -31,8 +31,9 @@ async def test_graph_passes_input_in_order():
     payload = {"question": "마스킹 질문", "context": {"route": "/example"}}
     events = [event async for event in run_graph(payload, ctx)]
     assert [event["stage"] for event in events] == [stage for stage, _ in STAGES]
-    assert all(item[1] == payload == item[2] and item[3] == "OK"
-               for item in trace.items if item[0] not in ("MEMORY", "CLASSIFY"))
+    assert all(item[1]["question"] == payload["question"] and item[3] == "OK"
+               for item in trace.items if item[0] not in ("MEMORY", "CLASSIFY", "DISPATCH"))
+    assert trace.items[2][3] == "SKIPPED" and payload["tasks"] == []
     assert payload["intent"]["kind"] == "FALLBACK"
     assert trace.items[0][3:] == ("FAILED", "NO_LLM")
     assert trace.items[4] == ("MEMORY", None,

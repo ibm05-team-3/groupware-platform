@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     google_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-3.5-flash-lite"
     llm_model_classify: str = ""
+    llm_model_dispatch: str = ""
+    dispatch_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     classify_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     port: int = 8100
     database_url: SecretStr = SecretStr(

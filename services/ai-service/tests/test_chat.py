@@ -77,7 +77,8 @@ def test_sse_and_all_four_tables(chat_client, identity, database, tenant_ids):
                              (tenant_ids[0], UUID(run_id))).fetchall()
     assert [row["seq"] for row in steps] == list(range(1, 8))
     assert steps[0]["status"] == "FAILED"  # 키 없음은 CLASSIFY만 실패하고 기본 답변은 성공한다.
-    assert all(row["status"] == "OK" for row in steps[1:])
+    assert steps[2]["status"] == "SKIPPED"  # 분류 FALLBACK은 배정하지 않는다.
+    assert all(row["status"] == "OK" for index, row in enumerate(steps) if index not in (0, 2))
     second = parse_sse(send(chat_client, identity["owner"], session_id=session_id))
     assert second[0][1]["sessionId"] == session_id
     assert second[0][1]["runId"] != run_id
