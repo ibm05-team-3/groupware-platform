@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     """앱 시작 시 설정을 검증한다. REGISTRY_DIRS는 세 종류 폴더를 가진 루트의 JSON 배열이다."""
 
     google_api_key: SecretStr = SecretStr("")
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     llm_model_classify: str = ""
     classify_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     port: int = 8100
