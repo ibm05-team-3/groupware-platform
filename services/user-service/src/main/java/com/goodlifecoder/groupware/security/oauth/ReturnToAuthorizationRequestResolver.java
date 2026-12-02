@@ -15,12 +15,12 @@ public final class ReturnToAuthorizationRequestResolver implements OAuth2Authori
     private final OAuth2AuthorizationRequestResolver delegate;
     private final boolean rootSignup;
 
-    /** PKCE 가 이미 붙은 해석기에 return_to 와 루트 가입 토큰 보관을 얹는다. */
+    /** PKCE 가 이미 붙은 해석기에 return_to, 루트 가입 토큰, 초대 수락 토큰 보관을 얹는다. */
     public ReturnToAuthorizationRequestResolver(OAuth2AuthorizationRequestResolver delegate) {
         this(delegate, true);
     }
 
-    /** 본사 소셜은 루트 가입 토큰을 싣지 않는다. */
+    /** 본사 소셜은 루트 가입 토큰과 초대 수락 토큰을 싣지 않는다. */
     public ReturnToAuthorizationRequestResolver(OAuth2AuthorizationRequestResolver delegate, boolean rootSignup) {
         this.delegate = delegate;
         this.rootSignup = rootSignup;
@@ -47,7 +47,7 @@ public final class ReturnToAuthorizationRequestResolver implements OAuth2Authori
             return null;
         }
         OAuth2AuthorizationRequest withRootSignup = rootSignup
-                ? RootSignupOAuth.attach(authorizationRequest, request)
+                ? InvitationOAuth.attach(RootSignupOAuth.attach(authorizationRequest, request), request)
                 : authorizationRequest;
         String returnTo = SocialReturnPath.sanitize(request.getParameter(SocialReturnPath.ATTRIBUTE));
         if (returnTo == null) {

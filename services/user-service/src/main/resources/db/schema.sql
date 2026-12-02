@@ -122,3 +122,20 @@ CREATE TABLE IF NOT EXISTS user_tenant_roles (
 
 CREATE INDEX IF NOT EXISTS idx_user_tenant_roles_tenant
     ON user_tenant_roles (tenant_id, user_id);
+
+-- 직원 초대. 수락 전 행이다. 토큰 원문은 두지 않고 해시만 둔다.
+-- employee_id 는 hr-service 직원 번호이고 비울 수 있다. 이 데이터베이스의 외래키는 아니다.
+CREATE TABLE IF NOT EXISTS invitations (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id    UUID NOT NULL,
+    email        VARCHAR(255) NOT NULL,
+    employee_id  BIGINT,
+    token_hash   VARCHAR(64) NOT NULL,
+    created_at   TIMESTAMPTZ,
+    updated_at   TIMESTAMPTZ,
+    CONSTRAINT fk_invitations_tenant FOREIGN KEY (tenant_id) REFERENCES tenants (id),
+    CONSTRAINT uk_invitations_token_hash UNIQUE (token_hash)
+);
+
+CREATE INDEX IF NOT EXISTS idx_invitations_tenant_email
+    ON invitations (tenant_id, email);

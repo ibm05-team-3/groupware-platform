@@ -79,12 +79,12 @@ public class SecurityConfig {
                 platformAuthorizationResolver(registrations));
     }
 
-    /** 회원 소셜. 루트 가입 토큰을 인가 요청에 실을 수 있다. */
+    /** 회원 소셜. 루트 가입 토큰과 초대 수락 토큰을 인가 요청에 실을 수 있다. */
     private static OAuth2AuthorizationRequestResolver memberAuthorizationResolver(ClientRegistrationRepository registrations) {
         return new ReturnToAuthorizationRequestResolver(pkceResolver(registrations, OAUTH_AUTHORIZATION_BASE_URI));
     }
 
-    /** 본사 소셜. 루트 가입 토큰은 싣지 않는다. */
+    /** 본사 소셜. 루트 가입 토큰과 초대 수락 토큰은 싣지 않는다. */
     private static OAuth2AuthorizationRequestResolver platformAuthorizationResolver(ClientRegistrationRepository registrations) {
         return new ReturnToAuthorizationRequestResolver(
                 pkceResolver(registrations, PLATFORM_OAUTH_AUTHORIZATION_BASE_URI),
@@ -130,6 +130,7 @@ public class SecurityConfig {
                                 "/platform/login",
                                 "/platform/oauth2/authorization/**",
                                 "/user/signup",
+                                "/user/invitations/signup",
                                 "/user/signup/email-verification",
                                 "/user/signup/email-verification/resend",
                                 "/user/root-signup",

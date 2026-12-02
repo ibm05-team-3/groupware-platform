@@ -70,7 +70,7 @@ spring:
 
 app:
   mail:
-    enabled: ${MAIL_ENABLED:false} # false면 가입과 비밀번호 재설정이 실패한다
+    enabled: ${MAIL_ENABLED:false} # false면 가입, 비밀번호 재설정, 직원 초대가 실패한다
     from: ${MAIL_USERNAME:} # Gmail은 로그인 계정 주소여야 한다
     from-name: Groupware
     link-base-url: ${USER_WEB_URL:http://localhost:5173}

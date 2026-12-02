@@ -1,0 +1,35 @@
+-- 루트 표시는 user_tenant_memberships.is_root 다. 역할 코드는 root 가 아니다.
+-- 수락 API 는 이 행을 만들지 않는다. user_tenant_roles 에 따로 붙인다.
+-- 이 파일은 user-service 권한만 넣는다. 다시 실행해도 다른 서비스 권한을 지우지 않는다.
+
+-- 고객사-관리자. 초대를 만든다.
+INSERT INTO roles (code, scope, permissions, created_at, updated_at)
+VALUES (
+    'tenant_admin',
+    'TENANT',
+    ARRAY['user:createInvitation'],
+    now(),
+    now()
+)
+ON CONFLICT (code) DO UPDATE
+SET scope = EXCLUDED.scope,
+    permissions = (
+        SELECT ARRAY(SELECT DISTINCT p FROM unnest(roles.permissions || EXCLUDED.permissions) AS p)
+    ),
+    updated_at = now();
+
+-- 고객사-초대수락. 초대 직원 등록 API 를 호출한다.
+INSERT INTO roles (code, scope, permissions, created_at, updated_at)
+VALUES (
+    'invited_member',
+    'TENANT',
+    ARRAY['user:registerInvitedEmployee'],
+    now(),
+    now()
+)
+ON CONFLICT (code) DO UPDATE
+SET scope = EXCLUDED.scope,
+    permissions = (
+        SELECT ARRAY(SELECT DISTINCT p FROM unnest(roles.permissions || EXCLUDED.permissions) AS p)
+    ),
+    updated_at = now();

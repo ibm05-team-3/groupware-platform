@@ -54,6 +54,19 @@ class AccessTokenProviderTest {
         assertThat(claims.getStringListClaim("permissions")).containsExactly("payroll:read");
     }
 
+    @Test
+    void readsPermissionsFromATokenThisServiceSigned() throws Exception {
+        KeyPair pair = ecKey();
+        AccessTokenProvider provider = provider(pair);
+
+        String token = provider.issueAccessToken(
+                "user",
+                new AccessTokenClaims(TokenContext.TENANT, List.of("user:createInvitation", "user:*"), null));
+
+        assertThat(provider.permissions(token)).contains(List.of("user:createInvitation", "user:*"));
+        assertThat(provider.permissions("not-a-token")).isEmpty();
+    }
+
     private static JWTClaimsSet claims(String token, KeyPair pair) throws Exception {
         SignedJWT signed = SignedJWT.parse(token);
         assertThat(signed.verify(new ECDSAVerifier((ECPublicKey) pair.getPublic()))).isTrue();

@@ -96,6 +96,6 @@ class SessionCookieAuthenticationFilterTest {
     }
 
     private static Principal principal(LoginEntrance entrance) {
-        return new Principal(USER_ID, entrance);
+        return new Principal(USER_ID, entrance, null);
     }
 }
