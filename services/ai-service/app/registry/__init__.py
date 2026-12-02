@@ -2,5 +2,7 @@
 
 from app.registry.loader import Registry, RegistryError, load_registry
 from app.registry.schemas import SubResult
+from app.registry.invoker import ScopedInvoker, ToolInvoker, ToolResult
 
-__all__ = ["Registry", "RegistryError", "SubResult", "load_registry"]
+__all__ = ["Registry", "RegistryError", "SubResult", "load_registry",
+           "ScopedInvoker", "ToolInvoker", "ToolResult"]

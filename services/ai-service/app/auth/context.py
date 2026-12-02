@@ -3,9 +3,16 @@
 회사·사용자·권한은 JWT에서만 만들고, 원본 Authorization은 서비스 호출용 메모리에만 둔다.
 """
 
-from dataclasses import dataclass, field
-from typing import Any, Protocol
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID
+
+if TYPE_CHECKING:
+    from app.registry.invoker import ToolInvoker
+    from app.registry.loader import Registry
+    from app.registry.schemas import AgentDefinition
 
 
 class TraceSink(Protocol):
@@ -29,6 +36,29 @@ class RunContext:
     run_id: UUID | None = None
     entry_route: str | None = None
     trace: TraceSink | None = field(default=None, repr=False)
+    tools: ToolInvoker | None = field(default=None, repr=False)
+    depth: int = 0
+    registry: Registry | None = field(default=None, repr=False)
+
+    def for_agent(self, agent_def: AgentDefinition) -> RunContext:
+        """호출자 ctx·등록 정의 → depth+1인 새 ctx와 해당 tools 목록으로 묶은 ScopedInvoker.
+
+        주체·대화·Authorization·trace는 유지하고 권한 집합은 복사한다. 최초 호출자는 registry를
+        넣어야 하며 중첩 호출은 기존 ScopedInvoker의 registry도 이어받는다. 원래 ctx는 바꾸지 않는다.
+        """
+        from app.registry.invoker import ScopedInvoker
+
+        # 1) 전역 등록을 다시 읽지 않고 현재 실행의 등록을 상속한다. 없으면 실행 연결 오류다.
+        registry = self.registry
+        if registry is None and isinstance(self.tools, ScopedInvoker):
+            registry = self.tools.registry
+        if registry is None:
+            raise ValueError("에이전트 컨텍스트에는 registry가 필요합니다.")
+        # 2) 대화·trace는 공유하되 깊이·허용 목록·권한 집합은 원래 ctx와 분리한다.
+        child = replace(self, permissions=set(self.permissions), depth=self.depth + 1,
+                        tools=None, registry=registry)
+        child.tools = ScopedInvoker(registry, set(agent_def.tools), child.depth, child)
+        return child
 
     def has_permission(self, permission: str | None) -> bool:
         """Dispatcher/도구 → 토큰의 정확한 권한 또는 같은 서비스의 :*만 검사한다."""
