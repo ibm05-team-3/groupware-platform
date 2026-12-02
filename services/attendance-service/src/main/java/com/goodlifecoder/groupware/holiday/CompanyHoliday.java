@@ -39,7 +39,6 @@ public class CompanyHoliday {
     public CompanyHoliday(LocalDate holidayDate, UUID tenantId, String name, HolidayType holidayType ) {
         this.holidayDate = holidayDate;
         this.tenantId = tenantId;
-
         this.name = name;
         this.holidayType = holidayType;
         this.createdAt = OffsetDateTime.now();

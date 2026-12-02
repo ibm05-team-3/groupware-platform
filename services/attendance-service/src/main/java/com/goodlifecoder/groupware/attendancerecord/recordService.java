@@ -1,6 +1,7 @@
 package com.goodlifecoder.groupware.attendancerecord;
 
-import com.goodlifecoder.groupware.common.client.UserClient;
+import com.goodlifecoder.groupware.common.client.HrClient;
+import com.goodlifecoder.groupware.holiday.holidayRepository;
 import com.goodlifecoder.groupware.workassignment.assignmentRepository;
 import com.goodlifecoder.groupware.worktype.WorkType;
 import com.goodlifecoder.groupware.worktype.workTypeRepository;
@@ -12,6 +13,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.*;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -22,9 +24,11 @@ public class recordService {
 
     private final recordRepository records;
     private final assignmentRepository assignments;
-    private final UserClient userClient;
+    private final HrClient hrClient;
     private final Clock clock;
     private final workTypeRepository workTypes;
+    private final holidayRepository hr;
+
 
     public AttendanceRecord clockIn(UUID tenantId) {
         Long empId = empId();
@@ -61,15 +65,16 @@ public class recordService {
                 ? (r.getStatus() == Status.LATE ?  Status.LATE_AND_EARLY : Status.EARLY_LEAVE) : r.getStatus();
 
         WorkType wt = workTypes.findById(r.getWorkTypeId()).orElseThrow();  //점심시간 알려고
-        boolean holiday = false;                                               //TODO 휴일 조회로 바꾸기
+        boolean holiday = hr.exsistByTenantIdAndHolidayDate(tenantId, r.getWorkDate());
+
         int[] m = minutes(r,now,wt,holiday);                                   //NOW = 퇴근 시간
-        r.clockOut(now, ClockOutSource.WEB, status, m[1], m[2], m[3], m[4]); // TODO 계산 함수로 분 5칸 채우기
+        r.clockOut(now, ClockOutSource.WEB, status, m[0], m[1], m[2], m[3]); // regular, overtime, rest_day, holiday
         return r;
     }
 
     private Long empId() {
         try {
-            return userClient.me().employeeId();
+            return hrClient.me().id();
         } catch (HttpClientErrorException.NotFound e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "직원 정보가 없습니다");
         }
@@ -88,8 +93,18 @@ public class recordService {
         int worked = (int) (total - brk);
 
         DayOfWeek dow = d.getDayOfWeek();
-        if (holiday || dow == DayOfWeek.SUNDAY) return new int[]{worked,0, 0, 0, worked};        // holiday
-        if (dow == DayOfWeek.SATURDAY)          return new int[]{worked,0, 0, worked, 0};        // rest_day
-        return new int[]{worked, Math.min(worked, 480), Math.max(0, worked - 480), 0, 0};          // regular, overtime
+        if (holiday || dow == DayOfWeek.SUNDAY) return new int[]{0, 0, 0, worked};        // holiday
+        if (dow == DayOfWeek.SATURDAY)          return new int[]{0, 0, worked, 0};        // rest_day
+        return new int[]{Math.min(worked, 480), Math.max(0, worked - 480), 0, 0};          // regular, overtime
+    }
+
+    public List<DayResponse> findByMonth(UUID tenantId, YearMonth month){
+        Long empId = empId();
+
+        List<AttendanceRecord> list = records.findByTenantIdAndEmpIdAndWorkDateBetween(
+                tenantId, empId, month.atDay(1), month.atEndOfMonth());
+        // TODO: list + 휴일 → 날짜별 DayResponse 로 변환
+
+        return records.findByTenantIdAndEmpIdAndWorkDateBetween(tenantId, )
     }
 }
