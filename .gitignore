@@ -15,6 +15,7 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 services/ai-service/.env
+services/ai-service/.dev-keys/
 
 # Node
 node_modules/
