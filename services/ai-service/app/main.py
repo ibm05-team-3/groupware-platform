@@ -17,7 +17,7 @@ from app.db import Database
 from app.engine.memory import MemoryService
 from app.engine.memory_repository import MemoryRepository
 from app.engine.memory_store import RedisMemoryStore
-from app.engine.summarizer import NoopSummarizer
+from app.engine.summarizer import LlmSummarizer, NoopSummarizer
 from app.errors import install_handlers
 from app.privacy import load_masker
 from app.registry import load_registry
@@ -48,7 +48,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         logger.warning("REDIS_URL 미설정: 대화 기억은 DB에서 읽습니다.")
     application.state.memory = MemoryService(
         MemoryRepository(application.state.db, settings.memory_recent_turns), store, settings,
-        NoopSummarizer(),
+        LlmSummarizer() if settings.google_api_key.get_secret_value() else NoopSummarizer(),
         application.state.masker,
     )
     try:

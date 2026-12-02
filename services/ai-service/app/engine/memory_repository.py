@@ -54,3 +54,20 @@ class MemoryRepository:
             ).order_by(messages.c.id.desc()).limit(self.limit))).mappings().all()
             return [Turn(role=row["role"], content=row["content"], message_id=row["id"])
                     for row in reversed(rows)]
+
+    async def dropped(self, ctx: RunContext, after_id: int, before_id: int) -> list[Turn]:
+        """최근 창 이전·아직 요약 안 된 메시지 → 한 번에 최대 100개. 긴 대화도 LLM 입력 크기를 제한한다."""
+        async with self.db.sessions() as session:
+            rows = (await session.execute(select(messages.c.id, messages.c.role, messages.c.content).where(
+                self.message_scope(ctx, before_id), messages.c.id > after_id,
+            ).order_by(messages.c.id).limit(100))).mappings().all()
+            return [Turn(role=row["role"], content=row["content"], message_id=row["id"]) for row in rows]
+
+    async def update_summary(self, ctx: RunContext, previous_raw: str | None, value: str) -> bool:
+        """요약 결과 → 같은 회사·사용자·대화의 기존 값과 같을 때만 갱신. 동시 요약의 덮어쓰기를 막는다."""
+        async with self.db.sessions() as session, session.begin():
+            result = await session.execute(update(sessions).where(
+                owner_scope(ctx), sessions.c.id == ctx.session_id,
+                sessions.c.summary.is_(None) if previous_raw is None else sessions.c.summary == previous_raw,
+            ).values(summary=value, updated_at=func.now()))
+            return result.rowcount == 1

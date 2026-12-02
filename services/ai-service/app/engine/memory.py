@@ -124,7 +124,26 @@ class MemoryService:
 
         요약/저장 실패는 기존 summary·진행 ID를 보존하고 다음 성공 요청에서 재시도한다.
         """
-        return False
+        if (isinstance(self.summarizer, NoopSummarizer) or not recent
+                or head.count <= self.settings.memory_summary_trigger):
+            return False
+        state = SummaryState.decode(head.summary_raw)
+        try:
+            dropped = await self.repository.dropped(ctx, state.through, recent[0].message_id)
+            if not dropped:
+                return False
+            # 1) LLM에 이전 요약과 메시지의 마스킹 text만 전달한다. 반환 요약도 다시 마스킹한다.
+            previous = self.masker.mask(state.text, ctx).text if state.text else None
+            async with asyncio.timeout(self.settings.summary_timeout_seconds):
+                text = await self.summarizer.summarize(previous, self.masked_turns(dropped, ctx))
+            if not isinstance(text, str) or not text.strip():
+                return False
+            text = self.masker.mask(text, ctx).text.strip()[:1000]
+            value = SummaryState(through=dropped[-1].message_id, text=text).model_dump_json()
+            return await self.repository.update_summary(ctx, head.summary_raw, value)
+        except Exception:
+            logger.warning("MEMORY_SUMMARY_SKIPPED")
+            return False
 
     async def commit_turn(self, ctx: RunContext, turn: Turn) -> MemoryContext:
         """답변 DB 커밋 직후 → DB 메시지 재조회 → 누적 요약 → 최신 창 PUT. 전달받은 본문을 캐시에 추가하지 않는다.
