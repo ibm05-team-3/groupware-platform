@@ -1,7 +1,6 @@
 package com.goodlifecoder.groupware.attendancerecord;
 
 import com.goodlifecoder.groupware.common.client.HrClient;
-import com.goodlifecoder.groupware.holiday.CompanyHoliday;
 import com.goodlifecoder.groupware.security.entity.TokenUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -16,9 +15,9 @@ import java.util.List;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/attendance")
-public class recordController {
+public class RecordController {
 
-    private final recordService service;
+    private final RecordService service;
     private final HrClient hrClient;
 
     @PostMapping("/clock-in")

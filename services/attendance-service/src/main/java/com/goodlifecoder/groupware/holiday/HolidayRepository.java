@@ -10,9 +10,9 @@ import java.util.List;
 import java.util.UUID;
 
 @Repository
-public interface holidayRepository extends JpaRepository<CompanyHoliday, Long> {
+public interface HolidayRepository extends JpaRepository<CompanyHoliday, Long> {
 
-   boolean exsistByTenantIdAndHolidayDate(UUID tenant, LocalDate date);
+   boolean existsByTenantIdAndHolidayDate(UUID tenant, LocalDate date);
    List<CompanyHoliday> findByTenantIdAndHolidayDateBetweenOrderByHolidayDate(UUID tenant, LocalDate dateStart, LocalDate dateEnd );
 
 }

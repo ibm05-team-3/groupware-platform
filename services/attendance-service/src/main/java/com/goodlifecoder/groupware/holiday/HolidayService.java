@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class HolidayService {
 
-    private final holidayRepository holidays;
+    private final HolidayRepository holidays;
 
 
 }

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface recordRepository extends JpaRepository<AttendanceRecord, Long> {
+public interface RecordRepository extends JpaRepository<AttendanceRecord, Long> {
 
     boolean existsByTenantIdAndEmpIdAndWorkDate(UUID tenantId, Long empId, LocalDate workDate);
 

@@ -1,10 +1,11 @@
 package com.goodlifecoder.groupware.attendancerecord;
 
 import com.goodlifecoder.groupware.common.client.HrClient;
-import com.goodlifecoder.groupware.holiday.holidayRepository;
-import com.goodlifecoder.groupware.workassignment.assignmentRepository;
+import com.goodlifecoder.groupware.holiday.CompanyHoliday;
+import com.goodlifecoder.groupware.holiday.HolidayRepository;
+import com.goodlifecoder.groupware.workassignment.AssignmentRepository;
 import com.goodlifecoder.groupware.worktype.WorkType;
-import com.goodlifecoder.groupware.worktype.workTypeRepository;
+import com.goodlifecoder.groupware.worktype.WorkTypeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -13,21 +14,20 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.*;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
-public class recordService {
+public class RecordService {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul"); // work_date 는 한국 날짜
 
-    private final recordRepository records;
-    private final assignmentRepository assignments;
+    private final RecordRepository records;
+    private final AssignmentRepository assignments;
     private final HrClient hrClient;
     private final Clock clock;
-    private final workTypeRepository workTypes;
-    private final holidayRepository hr;
+    private final WorkTypeRepository workTypes;
+    private final HolidayRepository hr;
 
 
     public AttendanceRecord clockIn(UUID tenantId) {
@@ -65,7 +65,7 @@ public class recordService {
                 ? (r.getStatus() == Status.LATE ?  Status.LATE_AND_EARLY : Status.EARLY_LEAVE) : r.getStatus();
 
         WorkType wt = workTypes.findById(r.getWorkTypeId()).orElseThrow();  //점심시간 알려고
-        boolean holiday = hr.exsistByTenantIdAndHolidayDate(tenantId, r.getWorkDate());
+        boolean holiday = hr.existsByTenantIdAndHolidayDate(tenantId, r.getWorkDate());
 
         int[] m = minutes(r,now,wt,holiday);                                   //NOW = 퇴근 시간
         r.clockOut(now, ClockOutSource.WEB, status, m[0], m[1], m[2], m[3]); // regular, overtime, rest_day, holiday
@@ -100,11 +100,29 @@ public class recordService {
 
     public List<DayResponse> findByMonth(UUID tenantId, YearMonth month){
         Long empId = empId();
+        LocalDate from = month.atDay(1);
+        LocalDate to = month.atEndOfMonth();
 
-        List<AttendanceRecord> list = records.findByTenantIdAndEmpIdAndWorkDateBetween(
-                tenantId, empId, month.atDay(1), month.atEndOfMonth());
-        // TODO: list + 휴일 → 날짜별 DayResponse 로 변환
+        //날짜 -> 기록
+        Map<LocalDate, AttendanceRecord> recMap = new HashMap<>();
+        for (AttendanceRecord r: records.findByTenantIdAndEmpIdAndWorkDateBetween(tenantId, empId,from,to)) {
+            recMap.put(r.getWorkDate(),r);
+        }
 
-        return records.findByTenantIdAndEmpIdAndWorkDateBetween(tenantId, )
+        //날짜 -> 휴일
+        Map<LocalDate, CompanyHoliday>holMap = new HashMap<>();
+        for (CompanyHoliday h : hr.findByTenantIdAndHolidayDateBetweenOrderByHolidayDate(tenantId,from, to)){
+            holMap.put(h.getHolidayDate(),h);
+        }
+
+        // 1일 ~ 말일 하루씩
+
+        List<DayResponse> days = new ArrayList<>();
+        for(LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)){
+            days.add(DayResponse.of(d, recMap.get(d), holMap.get(d), null));
+
+        }
+        return days;
+
     }
 }

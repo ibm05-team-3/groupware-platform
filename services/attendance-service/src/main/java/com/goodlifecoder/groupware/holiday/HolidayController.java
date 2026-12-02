@@ -3,9 +3,7 @@ package com.goodlifecoder.groupware.holiday;
 
 import com.goodlifecoder.groupware.security.entity.TokenUser;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cglib.core.Local;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -19,7 +17,7 @@ import java.util.UUID;
 @RequestMapping("/attendance")
 public class HolidayController {
 
-    private final holidayRepository holidays;
+    private final HolidayRepository holidays;
 
     @PostMapping("/holidays")
     @ResponseStatus(HttpStatus.CREATED)
