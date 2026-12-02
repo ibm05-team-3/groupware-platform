@@ -72,6 +72,13 @@ def harness(monkeypatch, token):
     monkeypatch.setattr(chat, "prepare_session", prepare)
     monkeypatch.setattr(chat, "save_message", save)
     monkeypatch.setattr(classification, "get_chat_model", lambda **kwargs: models[-1])
+    from app.engine import dispatching
+    class DispatchModel:
+        def with_structured_output(self, *args, **kwargs):
+            return self
+        async def ainvoke(self, messages):
+            return {"args": {"month": "2026-11"}}
+    monkeypatch.setattr(dispatching, "get_chat_model", lambda **kwargs: DispatchModel())
     # 1) 앱 요약기는 키 없음으로 시작한다. 테스트 분류 모델은 lifespan 이후에만 주입한다.
     with TestClient(create_app()) as client:
         monkeypatch.setattr(client.app.state.db, "sessions", sessions)
@@ -88,7 +95,7 @@ def harness(monkeypatch, token):
     ({"kind": "OUT_OF_SCOPE"}, "REJECTED", OUT_OF_SCOPE_ANSWER),
     ({"kind": "ANSWER_DIRECT"}, "SUCCESS", "아직 준비 중인 기능입니다: 홍길동 질문"),
     ({"kind": "USE_CAPABILITY", "capabilities": ["mock_payroll.get_my_payslip"]},
-     "SUCCESS", "아직 준비 중인 기능입니다: 홍길동 질문"),
+     "SUCCESS", "다음 기능으로 처리할 예정입니다: mock_payroll.get_my_payslip"),
 ])
 def test_chat_result_and_masked_prompt(harness, output, status, answer):
     model = harness.install([output])
@@ -99,7 +106,8 @@ def test_chat_result_and_masked_prompt(harness, output, status, answer):
     assert events[-1][1]["status"] == harness.records[0].final_status == status
     assert "".join(data["text"] for name, data in events if name == "delta") == answer
     assert "홍길동" not in str(harness.saved)
-    assert len(harness.records[0].steps) == 7 and harness.records[0].calls == 1
+    assert len(harness.records[0].steps) == 7
+    assert harness.records[0].calls == (2 if output["kind"] == "USE_CAPABILITY" else 1)
     prompt = str(model.messages)
     ctx = harness.records[0].ctx
     for secret in ("홍길동", ctx.authorization, str(ctx.tenant_id), str(ctx.user_id), "payroll:viewPayslip"):
