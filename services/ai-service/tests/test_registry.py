@@ -125,11 +125,27 @@ def test_nonrecursive_sample_and_duplicate_root(tmp_path):
     assert list(registry.tools) == ["lookup"]
 
 
-@pytest.mark.parametrize("name", ["Payroll", "bad_name", "1hr", "hr.service", "급여"])
+@pytest.mark.parametrize("name", ["Payroll", "bad_name", "1hr", "hr.service", "급여", "pay-roll", "pay_roll"])
 def test_invalid_domain_folder(tmp_path, name):
     (tmp_path / "domains" / name).mkdir(parents=True)
-    with pytest.raises(RegistryError, match="도메인 이름 검증 실패"):
+    with pytest.raises(RegistryError) as error:
         load_registry(service_root=tmp_path)
+    assert str(error.value) == f"도메인 이름 검증 실패: domains/{name}"
+
+
+def test_alphanumeric_domain_service_and_urls(tmp_path, monkeypatch, caplog):
+    """v0.2.1 → 숫자 포함 폴더·HTTP 서비스·주소 키를 같은 이름으로 연결해 실제 로드한다."""
+    monkeypatch.setenv("SERVICE_URLS", '{"payroll2":"http://example.invalid:8085"}')
+    settings = Settings(_env_file=None)
+    write_definition(tmp_path / "domains/payroll2", "tools", "lookup.yaml", tool_data(
+        "payroll2.lookup", permission="payroll2:read",
+        request={"service": "payroll2", "method": "GET", "path": "/items/{item}"}))
+    # 1) 권한은 user-service 규칙을 유지하므로 공통 정의의 하이픈 포함 권한도 여전히 허용한다.
+    write_definition(tmp_path, "agents", "common.yaml", agent_data(permission="pay-roll:read"))
+    registry = load_registry(service_root=tmp_path, service_urls=settings.service_urls)
+    assert registry.tools["payroll2.lookup"].request["service"] == "payroll2"
+    assert registry.agents["echo"].permission == "pay-roll:read"
+    assert not caplog.records
 
 
 @pytest.mark.parametrize("kind,data", [
@@ -202,6 +218,8 @@ def test_invalid_definition_names(tmp_path, name):
       ("http://SECRET_HOST/items", "/../items", "/items with space", "items", "//host/items",
        "/a\tb", "/a\nb", "/items/{missing}", "/items/{item", "/items/{}")],
     {"service": "PayRoll", "method": "GET", "path": "/items"},
+    {"service": "pay-roll", "method": "GET", "path": "/items"},
+    {"service": "pay_roll", "method": "GET", "path": "/items"},
 ])
 def test_invalid_http_request_hides_values(tmp_path, http_request):
     write_definition(tmp_path, "tools", "bad.yaml", tool_data(request=http_request))
@@ -275,7 +293,10 @@ def test_service_urls_json_and_configured_service(tmp_path, monkeypatch, caplog)
     assert not caplog.records
 
 
-@pytest.mark.parametrize("value", ['{"Bad":"http://example.invalid"}', '{"payroll":"file:///tmp"}'])
+@pytest.mark.parametrize("value", [
+    '{"Bad":"http://example.invalid"}', '{"payroll":"file:///tmp"}',
+    '{"pay-roll":"http://example.invalid"}', '{"pay_roll":"http://example.invalid"}',
+])
 def test_invalid_service_urls_json(monkeypatch, value):
     monkeypatch.setenv("SERVICE_URLS", value)
     with pytest.raises(ValidationError):

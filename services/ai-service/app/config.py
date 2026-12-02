@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     dev_jwt_public_key: Path | None = None
     pii_masker: str = "app.privacy.noop:NoopMasker"
     registry_dirs: list[Path] = Field(default_factory=list)
-    service_urls: dict[Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]*$")], AnyHttpUrl] = Field(
+    service_urls: dict[Annotated[str, Field(pattern=r"^[a-z][a-z0-9]*$")], AnyHttpUrl] = Field(
         default_factory=dict,
     )
 

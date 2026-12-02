@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
 
 
-DOMAIN_PATTERN = r"^[a-z][a-z0-9-]*$"
+DOMAIN_PATTERN = r"^[a-z][a-z0-9]*$"
 NAME_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$"
 
 
