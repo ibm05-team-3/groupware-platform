@@ -9,7 +9,7 @@ const MENUS = [
   { to: '/payroll', label: '급여 관리' },
   { to: '/attendance', label: '근태 관리' },
   { to: '/payment', label: '전자결제' },
-  { to: '/iam', label: 'IAM 설정' },
+  { to: '/iam', label: '멤버쉽' },
 ]
 
 /** 선택한 메뉴와 그 외 메뉴의 글자색과 배경을 가른다. */
