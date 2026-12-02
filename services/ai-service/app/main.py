@@ -5,6 +5,7 @@ lifespan은 설정·JWT·DB를 준비하고 MCP 세션을 유지한다. 호환 A
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import FastAPI
 
@@ -13,12 +14,18 @@ from app.compliance.report import build_report
 from app.auth.jwt import Authenticator
 from app.config import get_settings
 from app.db import Database
+from app.engine.memory import MemoryService
+from app.engine.memory_repository import MemoryRepository
+from app.engine.memory_store import RedisMemoryStore
+from app.engine.summarizer import NoopSummarizer
 from app.errors import install_handlers
 from app.privacy import load_masker
 from app.registry import load_registry
 from app.models import ComplianceReport, TaskRequest, TaskResponse
 from app.orchestrator.graph import run_task
 from app.orchestrator.mcp_server import create_mcp_server, transport_security
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -30,11 +37,29 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.masker = load_masker(settings.pii_masker)
     application.state.registry = load_registry(settings.registry_dirs, service_urls=settings.service_urls)
     application.state.db = Database(settings)
+    # 1) Redis는 캐시다. 미설정·잘못된 접속 설정도 주소 원문 없이 경고하고 DB 대체로 기동한다.
+    store = None
+    if settings.redis_url.get_secret_value():
+        try:
+            store = RedisMemoryStore(settings.redis_url.get_secret_value(), settings.memory_timeout_seconds)
+        except Exception:
+            logger.warning("MEMORY_CACHE_CONFIGURATION_SKIPPED")
+    else:
+        logger.warning("REDIS_URL 미설정: 대화 기억은 DB에서 읽습니다.")
+    application.state.memory = MemoryService(
+        MemoryRepository(application.state.db, settings.memory_recent_turns), store, settings,
+        NoopSummarizer(),
+        application.state.masker,
+    )
     try:
         async with application.state.mcp.session_manager.run():
             yield
     finally:
-        await application.state.db.close()
+        try:
+            if store is not None:
+                await store.close()
+        finally:
+            await application.state.db.close()
 
 
 def health() -> dict[str, str]:

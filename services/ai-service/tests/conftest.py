@@ -59,7 +59,7 @@ def database(tenant_ids):
     """실제 ai_service DB 연결. 자동 생성/전체 삭제 없이 이번 테스트 회사의 행만 FK 역순으로 정리한다."""
     url = Settings().db_url()
     if not url.password:
-        pytest.fail("실제 PostgreSQL 테스트에는 AI_DB_PASSWORD 환경 변수가 필요합니다.")
+        pytest.skip("AI_DB_PASSWORD 미설정: 실제 PostgreSQL 통합 테스트 제외")
     connection = psycopg.connect(
         host=url.host, port=url.port or 5432, dbname=url.database, user=url.username,
         password=url.password, connect_timeout=3, autocommit=True, row_factory=dict_row,
