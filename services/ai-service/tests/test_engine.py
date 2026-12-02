@@ -25,7 +25,10 @@ async def test_graph_passes_input_in_order():
     payload = {"question": "마스킹 질문", "context": {"route": "/example"}}
     events = [event async for event in run_graph(payload, ctx)]
     assert [event["stage"] for event in events] == [stage for stage, _ in STAGES]
-    assert all(item[1] == payload == item[2] and item[3] == "OK" for item in trace.items)
+    assert all(item[1] == payload == item[2] and item[3] == "OK"
+               for item in trace.items if item[0] != "MEMORY")
+    assert trace.items[4] == ("MEMORY", None,
+                              {"recent_turns": 0, "summary_updated": False, "source": "none"}, "OK", None)
 
 
 async def test_graph_records_failed_stage(monkeypatch):

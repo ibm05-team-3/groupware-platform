@@ -66,3 +66,15 @@ class TraceRecorder:
             runs.c.id == self.ctx.run_id, runs.c.final_status == "RUNNING",
         ).values(final_status=status, finished_at=datetime.now(timezone.utc),
                  latency_ms=int((perf_counter() - self.started) * 1000)))
+
+    async def update_memory(self, stats: dict[str, Any]) -> None:
+        """답변 커밋·기억 후처리 → 기존 MEMORY 행의 통계만 갱신. 새 step/SSE를 만들지 않는다.
+
+        최근 턴 수·요약 갱신 여부·출처 외에는 저장하지 않는다. 실행 식별자는 원래 JWT 기반 ctx에서 받는다.
+        """
+        output = {key: stats[key] for key in ("recent_turns", "summary_updated", "source")}
+        async with self.db.sessions() as session, session.begin():
+            await session.execute(update(steps).where(
+                steps.c.tenant_id == self.ctx.tenant_id, steps.c.run_id == self.ctx.run_id,
+                steps.c.stage == "MEMORY",
+            ).values(input=None, output=output))

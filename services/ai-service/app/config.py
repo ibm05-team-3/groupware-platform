@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     auth_mode: Literal["prod", "dev"] = "prod"
     dev_jwt_public_key: Path | None = None
     pii_masker: str = "app.privacy.noop:NoopMasker"
+    redis_url: SecretStr = SecretStr("")
+    memory_recent_turns: int = Field(default=10, ge=1)
+    memory_ttl_seconds: int = Field(default=86400, ge=1)
+    memory_summary_trigger: int = Field(default=20, ge=1)
+    memory_timeout_seconds: float = Field(default=1.0, gt=0, allow_inf_nan=False)
+    summary_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     registry_dirs: list[Path] = Field(default_factory=list)
     service_urls: dict[Annotated[str, Field(pattern=r"^[a-z][a-z0-9]*$")], AnyHttpUrl] = Field(
         default_factory=dict,

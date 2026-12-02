@@ -5,6 +5,7 @@ SSE는 구조.md 7장 이벤트 계약을 따른다. GP-63에서는 실제 도�
 
 import asyncio
 import json
+import logging
 from collections.abc import AsyncIterator
 from typing import Any
 from uuid import uuid4
@@ -18,9 +19,11 @@ from app.api.repository import prepare_session, save_message
 from app.api.schemas import ChatRequest
 from app.auth import RunContext, require_context
 from app.engine.graph import run_graph
+from app.engine.memory_store import Turn
 from app.trace import TraceRecorder
 
 router = APIRouter(prefix="/ai")
+logger = logging.getLogger(__name__)
 
 
 def event(name: str, data: dict[str, Any]) -> dict[str, str]:
@@ -50,16 +53,19 @@ async def chat(body: ChatRequest, request: Request,
     async with db.sessions() as session, session.begin():
         ctx.session_id = await prepare_session(session, ctx, body.session_id, body.message, masker)
         await trace.start(session, body.message)
-        await save_message(session, ctx, "USER", body.message, masker)
+        question_id = await save_message(session, ctx, "USER", body.message, masker)
 
     async def stream() -> AsyncIterator[dict[str, str]]:
         """저장된 실행 → 진행 상황/답변. 연결 종료·예외 시 RUNNING을 FAILED로 정리한다."""
         completed = False
         try:
             yield event("run", {"runId": str(ctx.run_id), "sessionId": str(ctx.session_id)})
-            # 3) LLM/엔진에는 마스킹한 질문만 전달한다. selection은 아직 소비/저장하지 않는다.
+            # 3) 이번 질문 이전의 소유 대화 기억만 읽는다. Redis 실패는 서비스가 DB로 대체한다.
+            memory = await request.app.state.memory.load(ctx, before_id=question_id)
+            # 4) LLM/엔진에는 마스킹한 질문·기억만 전달한다. selection은 아직 소비/저장하지 않는다.
             async for progress in run_graph(
-                {"question": masked.text, "context": {"route": ctx.entry_route}}, ctx,
+                {"question": masked.text, "context": {"route": ctx.entry_route},
+                 "memory": memory.payload(), "_memory_stats": memory.stats()}, ctx,
             ):
                 yield event("step", progress)
             summary = " ".join(masked.text.split())
@@ -70,11 +76,21 @@ async def chat(body: ChatRequest, request: Request,
             for offset in range(0, len(display), 12):
                 yield event("delta", {"text": display[offset:offset + 12]})
                 await asyncio.sleep(0)
-            # 4) 원문 복원된 표시값은 저장하지 않는다. 메시지와 SUCCESS는 한 번에 commit한다.
+            # 5) 원문 복원된 표시값은 저장하지 않는다. 메시지와 SUCCESS는 한 번에 commit한다.
             async with db.sessions() as session, session.begin():
                 message_id = await save_message(session, ctx, "ASSISTANT", answer, masker)
                 await trace.finish(session, "SUCCESS")
             completed = True
+            # 6) DB 커밋 뒤에만 턴을 캐시에 반영한다. 요약/후처리 실패로 저장된 답변을 되돌리지 않는다.
+            try:
+                committed = await request.app.state.memory.commit_turn(ctx, Turn(
+                    role="ASSISTANT", content=masker.mask(answer, ctx).text, message_id=message_id,
+                ))
+                stats = committed.stats()
+                stats["source"] = memory.source
+                await trace.update_memory(stats)
+            except Exception:
+                logger.warning("MEMORY_POST_COMMIT_SKIPPED")
             yield event("done", {"status": "SUCCESS", "messageId": message_id})
         except asyncio.CancelledError:
             raise
@@ -83,7 +99,7 @@ async def chat(body: ChatRequest, request: Request,
             yield event("error", {"code": code, "detail": "답변을 처리하지 못했습니다. 다시 시도해 주세요."})
         finally:
             if not completed:
-                # 5) SSE 연결 취소도 정리한다. DB 자체 장애라면 복구 후 RUNNING 정리는 후속 운영 작업이다.
+                # 7) SSE 연결 취소도 정리한다. DB 자체 장애라면 복구 후 RUNNING 정리는 후속 운영 작업이다.
                 with anyio.CancelScope(shield=True):
                     try:
                         async with db.sessions() as session, session.begin():
