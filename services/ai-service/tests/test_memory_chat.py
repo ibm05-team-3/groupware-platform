@@ -51,6 +51,12 @@ def test_chat_survives_cache_failure_and_remembers_second_question(monkeypatch, 
         async def finish(self, *args):
             pass
 
+        async def update_intent(self, label):
+            self.intent = label
+
+        async def increment_llm_calls(self):
+            raise AssertionError("기억 단위 테스트는 LLM 키를 사용하지 않습니다.")
+
         async def step(self, stage, target, input, output, status, reason=None):
             self.steps.append((stage, input, output))
 
