@@ -97,6 +97,13 @@ class HttpRequest(BaseModel):
             raise ValueError("HTTP 경로 형식을 확인하세요.")
         return value
 
+    @model_validator(mode="after")
+    def valid_service_path(self) -> "HttpRequest":
+        """HTTP 등록 → /{service}/ 일반 사용자 API만 허용. internal/platform·타 서비스 경로는 기동 실패다."""
+        if not self.path.startswith(f"/{self.service}/"):
+            raise ValueError("HTTP 경로는 서비스의 일반 사용자 API여야 합니다.")
+        return self
+
 
 class ToolDefinition(Definition):
     """http/mcp/python 도구 등록. kind에 필요한 실행 정의 누락은 기동 실패다."""

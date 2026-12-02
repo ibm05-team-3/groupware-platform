@@ -36,7 +36,7 @@ def test_valid_registry_and_sample_ignored(tmp_path):
     (tmp_path / "agents/bad.yaml.sample").write_text("bad:", encoding="utf-8")
     (tmp_path / "tools").mkdir()
     (tmp_path / "tools/http.yaml").write_text(
-        "name: echo.http\ndescription: 조회\nkind: http\nrequest: {service: payroll, method: GET, path: /items}\n"
+        "name: echo.http\ndescription: 조회\nkind: http\nrequest: {service: payroll, method: GET, path: /payroll/items}\n"
         "permission: payroll:viewPayslip\nrequires_confirmation: false\ninput_schema: {}", encoding="utf-8")
     (tmp_path / "knowledge").mkdir()
     (tmp_path / "knowledge/list.yaml").write_text(
@@ -88,7 +88,7 @@ def write_definition(root: Path, kind: str, filename: str, data: dict) -> None:
 def tool_data(name="lookup", **overrides) -> dict:
     """테스트 → 주소 없는 HTTP 도구 봉투. 비밀 값이나 실제 네트워크를 사용하지 않는다."""
     return {"name": name, "description": "조회", "kind": "http",
-            "request": {"service": "payroll", "method": "GET", "path": "/items/{item}"},
+            "request": {"service": "payroll", "method": "GET", "path": "/payroll/items/{item}"},
             "permission": None, "requires_confirmation": False,
             "input_schema": {"item": "string"}, **overrides}
 
@@ -105,7 +105,7 @@ def test_common_domains_and_additional_roots_with_forward_references(tmp_path):
                      agent_data("payroll.admin", tools=["hr.lookup", "payroll.lookup"]))
     write_definition(common / "domains/payroll", "tools", "lookup.yaml", tool_data("payroll.lookup"))
     write_definition(common / "domains/hr", "tools", "lookup.yaml",
-                     tool_data("hr.lookup", request={"service": "hr", "method": "GET", "path": "/items"}))
+                     tool_data("hr.lookup", request={"service": "hr", "method": "GET", "path": "/hr/items"}))
     write_definition(plugin, "tools", "extra.yaml", tool_data("extra"))
     write_definition(common, "knowledge", "echo.yaml", {"name": "echo", "description": "별도 이름 공간"})
     registry = load_registry([plugin, common, common / "domains/payroll", common / "domains/../domains/hr"],
@@ -139,7 +139,7 @@ def test_alphanumeric_domain_service_and_urls(tmp_path, monkeypatch, caplog):
     settings = Settings(_env_file=None)
     write_definition(tmp_path / "domains/payroll2", "tools", "lookup.yaml", tool_data(
         "payroll2.lookup", permission="payroll2:read",
-        request={"service": "payroll2", "method": "GET", "path": "/items/{item}"}))
+        request={"service": "payroll2", "method": "GET", "path": "/payroll2/items/{item}"}))
     # 1) 권한은 user-service 규칙을 유지하므로 공통 정의의 하이픈 포함 권한도 여전히 허용한다.
     write_definition(tmp_path, "agents", "common.yaml", agent_data(permission="pay-roll:read"))
     registry = load_registry(service_root=tmp_path, service_urls=settings.service_urls)
@@ -153,7 +153,7 @@ def test_alphanumeric_domain_service_and_urls(tmp_path, monkeypatch, caplog):
     ("agents", agent_data("hr.admin")),
     ("tools", tool_data("payroll.lookup", permission="hr:read")),
     ("agents", agent_data("payroll.admin", permission="hr:read")),
-    ("tools", tool_data("payroll.lookup", request={"service": "hr", "method": "GET", "path": "/items"})),
+    ("tools", tool_data("payroll.lookup", request={"service": "hr", "method": "GET", "path": "/hr/items"})),
 ])
 def test_domain_mismatch_hides_values(tmp_path, kind, data):
     write_definition(tmp_path / "domains/payroll", kind, "bad.yaml", data)
@@ -213,13 +213,13 @@ def test_invalid_definition_names(tmp_path, name):
 
 @pytest.mark.parametrize("http_request", [
     {"method": "GET", "url": "http://SECRET_HOST/items"},
-    {"service": "payroll", "method": "GET", "path": "/items", "url": "http://SECRET_HOST"},
+    {"service": "payroll", "method": "GET", "path": "/payroll/items", "url": "http://SECRET_HOST"},
     *[{"service": "payroll", "method": "GET", "path": path} for path in
       ("http://SECRET_HOST/items", "/../items", "/items with space", "items", "//host/items",
-       "/a\tb", "/a\nb", "/items/{missing}", "/items/{item", "/items/{}")],
-    {"service": "PayRoll", "method": "GET", "path": "/items"},
-    {"service": "pay-roll", "method": "GET", "path": "/items"},
-    {"service": "pay_roll", "method": "GET", "path": "/items"},
+       "/a\tb", "/a\nb", "/payroll/items/{missing}", "/payroll/items/{item", "/payroll/items/{}")],
+    {"service": "PayRoll", "method": "GET", "path": "/payroll/items"},
+    {"service": "pay-roll", "method": "GET", "path": "/payroll/items"},
+    {"service": "pay_roll", "method": "GET", "path": "/payroll/items"},
 ])
 def test_invalid_http_request_hides_values(tmp_path, http_request):
     write_definition(tmp_path, "tools", "bad.yaml", tool_data(request=http_request))
@@ -228,9 +228,35 @@ def test_invalid_http_request_hides_values(tmp_path, http_request):
     assert str(error.value) == "등록 검증 실패: tools/bad.yaml"
 
 
+@pytest.mark.parametrize("path", [
+    "/internal/payroll/x", "/platform/payroll/x", "/hr/x", "/payroll", "/items",
+    "/payrollish/x", "/payroll?item=1",
+])
+def test_http_path_requires_service_prefix(tmp_path, path):
+    """HTTP YAML → 일반 사용자 경로 접두사 검사 → 오류에는 tools/파일명만 남긴다."""
+    write_definition(tmp_path, "tools", "bad.yaml", tool_data(
+        request={"service": "payroll", "method": "GET", "path": path}))
+    with pytest.raises(RegistryError) as error:
+        load_registry(service_root=tmp_path)
+    assert str(error.value) == "등록 검증 실패: tools/bad.yaml"
+    assert error.value.__suppress_context__
+
+
+@pytest.mark.parametrize("path", [
+    "/payroll/my-payslips", "/payroll/my-payslips?yearMonth={year_month}", "/payroll/",
+])
+def test_http_general_user_path_accepted(tmp_path, path):
+    """구조.md v0.2.2 일반 사용자 경로 → 실제 YAML 로더 → service/path 연결 성공."""
+    write_definition(tmp_path, "tools", "lookup.yaml", tool_data(
+        request={"service": "payroll", "method": "GET", "path": path},
+        input_schema={"year_month": "string"}))
+    registry = load_registry(service_root=tmp_path)
+    assert registry.tools["lookup"].request["path"] == path
+
+
 def test_query_placeholders_and_python_tool(tmp_path):
     write_definition(tmp_path, "tools", "query.yaml", tool_data(
-        request={"service": "payroll", "method": "GET", "path": "/items?item={item}"}))
+        request={"service": "payroll", "method": "GET", "path": "/payroll/items?item={item}"}))
     write_definition(tmp_path, "tools", "python.yaml", tool_data(
         "python_lookup", kind="python", request=None, handler="test_registry:echo"))
     assert len(load_registry(service_root=tmp_path).tools) == 2

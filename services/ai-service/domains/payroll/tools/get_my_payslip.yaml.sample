@@ -2,7 +2,7 @@
 name: payroll.get_my_payslip                    # 서비스 폴더 안이면 "<서비스>." 로 시작 (로더가 검사)
 description: 로그인한 직원의 특정 월 급여명세서를 조회한다   # ← Classifier·Dispatcher가 이 설명으로 고름
 kind: http                                      # http | mcp | python
-request: { service: payroll, method: GET, path: "/payslips?yearMonth={year_month}" }
+request: { service: payroll, method: GET, path: "/payroll/my-payslips?yearMonth={year_month}" }
 permission: payroll:viewPayslip                 # 서비스 폴더 안이면 "<서비스>:" 로 시작
 requires_confirmation: false                    # 데이터를 바꾸면 true
 routes: ["/payroll/**"]                         # (선택) 이 화면에서 패널을 열면 우선 후보

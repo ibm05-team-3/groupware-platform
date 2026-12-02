@@ -2,7 +2,7 @@
 name: example.lookup
 description: 호출자 권한으로 항목을 조회하는 공통 도구 예시다.
 kind: http
-request: { service: example, method: GET, path: "/items?query={query}" }
+request: { service: example, method: GET, path: "/example/items?query={query}" }
 permission: example:read
 requires_confirmation: false
 routes: ["/example/**"]
