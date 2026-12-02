@@ -8,7 +8,7 @@ const MENUS = [
   { to: '/members', label: '조직원 관리' },
   { to: '/payroll', label: '급여 관리' },
   { to: '/attendance', label: '근태 관리' },
-  { to: '/payment', label: '전자결제' },
+  { to: '/approvals', label: '전자결재' },
   { to: '/iam', label: 'IAM 설정' },
 ]
 
