@@ -16,6 +16,13 @@ from psycopg.rows import dict_row
 from app.config import Settings
 
 
+@pytest.fixture(autouse=True)
+def isolated_llm_environment(request, monkeypatch):
+    """일반 테스트는 실제 키가 있어도 LLM에 보내지 않는다. llm 마커의 수동 정답 세트만 예외다."""
+    if request.node.get_closest_marker("llm") is None:
+        monkeypatch.setenv("GOOGLE_API_KEY", "")
+
+
 @pytest.fixture(scope="session")
 def signing_key():
     """테스트 전용 ES256 키 쌍. 어떤 실제 사용자 토큰이나 운영 키도 읽지 않는다."""

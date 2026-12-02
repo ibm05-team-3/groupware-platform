@@ -51,7 +51,9 @@ def build_graph(ctx: RunContext) -> CompiledStateGraph:
 
 
 async def run_graph(payload: dict[str, Any], ctx: RunContext) -> AsyncIterator[dict[str, str]]:
-    """chat → 마스킹된 입력으로 그래프 실행 → 각 노드 완료 직후 공개 step 데이터만 반환한다."""
+    """chat → 마스킹 입력으로 그래프 실행 → 호출자 payload 갱신·공개 step 반환. 이벤트 계약은 유지한다."""
     async for update in build_graph(ctx).astream({"payload": payload}, stream_mode="updates"):
-        for stage in update:
+        for stage, state in update.items():
+            # 1) 마지막 payload를 호출자에게 돌려줘 채팅이 검증된 intent로 답변/종료 상태를 정한다.
+            payload.update(state["payload"])
             yield {"stage": stage, "status": "OK", "target": "baseline"}

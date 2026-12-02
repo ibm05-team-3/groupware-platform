@@ -67,6 +67,22 @@ class TraceRecorder:
         ).values(final_status=status, finished_at=datetime.now(timezone.utc),
                  latency_ms=int((perf_counter() - self.started) * 1000)))
 
+    async def increment_llm_calls(self) -> None:
+        """분류 요청 직전 → 소유 실행의 호출 수를 SQL로 1 증가. 재요청도 각각 세며 키 없음은 세지 않는다."""
+        async with self.db.sessions() as session, session.begin():
+            await session.execute(update(runs).where(
+                runs.c.tenant_id == self.ctx.tenant_id, runs.c.user_id == self.ctx.user_id,
+                runs.c.id == self.ctx.run_id,
+            ).values(llm_calls=runs.c.llm_calls + 1))
+
+    async def update_intent(self, label: str) -> None:
+        """classifier → 코드가 만든 최대 100자 label → JWT 회사·사용자·실행 조건으로 저장한다."""
+        async with self.db.sessions() as session, session.begin():
+            await session.execute(update(runs).where(
+                runs.c.tenant_id == self.ctx.tenant_id, runs.c.user_id == self.ctx.user_id,
+                runs.c.id == self.ctx.run_id,
+            ).values(intent=self.masker.mask(label, self.ctx).text[:100]))
+
     async def update_memory(self, stats: dict[str, Any]) -> None:
         """답변 커밋·기억 후처리 → 기존 MEMORY 행의 통계만 갱신. 새 step/SSE를 만들지 않는다.
 
