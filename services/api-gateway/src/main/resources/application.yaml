@@ -22,6 +22,20 @@ spring:
                 - StripPrefix=1
               uri: lb://user-service
 
+            - id: approval-service
+              predicates:
+                - Path=/approval-service/**
+              filters:
+                - StripPrefix=1
+              uri: lb://approval-service
+
+            - id: attendance-service
+              predicates:
+                - Path=/attendance-service/**
+              filters:
+                - StripPrefix=1
+              uri: lb://attendance-service
+
 management:
   server:
     port: 18081       # API 포트(8081)와 분리. 게이트웨이 라우트에 올리지 않는다

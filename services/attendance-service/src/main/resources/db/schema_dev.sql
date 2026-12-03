@@ -9,6 +9,7 @@
 -- 데이터베이스가 없으면 먼저 만든다:
 --   CREATE DATABASE attendance_service ENCODING 'UTF8';
 
+DROP TABLE IF EXISTS leave_record CASCADE;
 DROP TABLE IF EXISTS attendance_record CASCADE;
 DROP TABLE IF EXISTS work_schedule_exception CASCADE;   -- 1.1.0 에서 제거
 DROP TABLE IF EXISTS work_assignment CASCADE;
@@ -144,7 +145,7 @@ CREATE TABLE attendance_record (
         FOREIGN KEY (tenant_id, work_type_id) REFERENCES work_type (tenant_id, id),
     CONSTRAINT ck_ar_status
         CHECK (status IN ('NORMAL', 'LATE', 'EARLY_LEAVE', 'LATE_AND_EARLY',
-                          'ABSENT', 'MISSING_OUT', 'ON_LEAVE', 'HOLIDAY')),
+                          'ABSENT', 'MISSING_OUT', 'HOLIDAY')),
     CONSTRAINT ck_ar_clock_in_source  CHECK (clock_in_source  IN ('WEB', 'ADMIN')),
     CONSTRAINT ck_ar_clock_out_source CHECK (clock_out_source IN ('WEB', 'ADMIN')),
     -- 둘 중 하나라도 NULL 이면 통과
@@ -162,3 +163,15 @@ CREATE TABLE attendance_record (
 -- 날짜별 회사 전체 근태 현황, 미퇴근 배치
 CREATE INDEX idx_ar_tenant_date_status
     ON attendance_record (tenant_id, work_date, status);
+
+-- 휴가 기록 테이블
+CREATE TABLE leave_record (
+    id                   BIGSERIAL PRIMARY KEY,
+    tenant_id            UUID        NOT NULL,
+    emp_id               BIGINT      NOT NULL,
+    leave_type           VARCHAR(20) NOT NULL,
+    start_date           DATE        NOT NULL,
+    end_date             DATE        NOT NULL,
+    approval_document_id BIGINT      NOT NULL,
+    UNIQUE (tenant_id, approval_document_id)
+);

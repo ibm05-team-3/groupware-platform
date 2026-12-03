@@ -1,0 +1,20 @@
+meta {
+  name: 회사 밖(account) 토큰 → 403
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/ai/chat/sessions
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  contextOverride: account
+}
+
+assert {
+  res.status: eq 403
+  res.body.code: eq ACCESS_DENIED
+}

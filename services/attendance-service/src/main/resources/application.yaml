@@ -8,10 +8,20 @@ spring:
       fail-fast: true
   profiles:
     active: dev
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://localhost:5432/attendance_service
+    username: postgres
+    password: admin
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
   # datasource, jpa는 그대로
 # eureka.client.enabled: false 블록은 삭제 (Eureka 주소는 config의 application-dev.yaml에서 받아옴)
 server:
-  port: 8083
+  port: 8084
+
 
 
 auth:
