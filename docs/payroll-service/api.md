@@ -1,0 +1,826 @@
+# payroll-service API 명세서
+
+> 담당: 오시문 · 서비스: payroll-service (포트 8085) — 급여 항목·체계·직원 배정, 원천징수·4대보험, 월 정산·추가 급여, 급여 명세서, 급여 조회·대시보드
+> 기준: DB `src/main/resources/db/02-schema.sql` v0.4 · 화면 `docs/payroll-service/screens.md` v0.3 · 팀 URL·역할 규칙(Confluence, 2026-12-02)
+> 상태: **v0.2 (2026-12-03)** — 각 API의 `상태` 칸은 팀 API 명세서 단계(작성 → 확인 → 계획 → 개발 → 통합 → 완료)를 따른다.
+
+---
+
+## 0. 공통
+
+### 0-1. 기본 규칙
+
+| 항목 | 내용 |
+|---|---|
+| 용어 | **고객사** = 우리 서비스를 가져가 쓰는 회사(테넌트, `context=tenant` 토큰). **본사** = 우리 서비스를 운영하며 **모든 고객사를 관리하는 플랫폼 운영사**(`context=platform` 토큰, `tenant_id` 없음). 고객사 안의 "본사·지점"을 뜻하지 않는다 |
+| URL | 일반 사용자(고객사) `/payroll-service/payroll/**` · 본사(플랫폼 운영사) `/payroll-service/platform/payroll/**` · 서비스 간 `/payroll-service/internal/payroll/**` (외부 비공개). `/admin/` 경로 없음 — 관리자·직원 기능은 **권한**으로 가른다 |
+| Gateway | `StripPrefix=1` → 서비스는 `/payroll/**`, `/platform/payroll/**`, `/internal/payroll/**`로 받는다. 이 문서의 경로는 **외부 경로** |
+| 버전 | URL에 `/api/v1` 같은 버전 없음 |
+| 인증 | 세션 쿠키 → Gateway가 JWT(ES256)로 교환해 `Authorization: Bearer` 전달 → payroll-service가 다시 검증. 화면은 `fetch(url, { credentials: 'include' })`, 토큰을 직접 다루지 않음 |
+| 테넌트 | `tenant_id`는 **JWT에서만**. 요청 바디·쿼리의 tenant_id·사용자 ID·권한은 받지 않는다. 다른 회사 데이터는 404 |
+| 권한 | JWT `permissions`(`payroll:API명`)로 판단. 역할 매핑은 0-6 |
+| Content-Type | `application/json; charset=UTF-8` (파일 업로드 `multipart/form-data`, 다운로드는 해당 파일 형식) |
+| 날짜·시간 | 날짜 `YYYY-MM-DD`, 연월 `YYYY-MM`, 일시 ISO-8601 **시간대 포함** (`2026-11-25T10:24:00+09:00`) |
+| 금액 | 원 단위 정수(Long). 요율 % (소수, 예 `4.75`), 배율 (예 `1.5`) |
+| 직원 | 원본은 hr-service. `employeeId` = hr `employees.id`(Long). 이름·사번·부서·직급은 hr API에서 받아 응답에 붙이고, 정산 확정 때 스냅샷 |
+| 여부 값 | API는 `boolean` (DB `_yn` 'Y'/'N'은 서버가 변환) |
+
+### 0-2. 페이지 요청 · 응답
+
+| Query | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| page | Integer | X | 0부터, 기본 0 |
+| size | Integer | X | 기본 20, 최대 100 |
+
+```json
+{ "content": [], "page": 0, "size": 20, "totalElements": 42, "totalPages": 3 }
+```
+
+### 0-3. 그리드 일괄 저장 (batch)
+
+```json
+{ "rows": [ { "rowStatus": "C", "id": null, "version": null, "...": "필드" },
+            { "rowStatus": "U", "id": 12, "version": 3, "...": "필드" },
+            { "rowStatus": "D", "id": 15, "version": 1 } ] }
+```
+- `rowStatus`: `C` 추가 / `U` 수정 / `D` 삭제. U·D는 `id`, `version` 필수.
+- **한 트랜잭션** — 한 행이라도 실패하면 전부 취소.
+- 응답 200 `{ "created": 1, "updated": 1, "deleted": 1 }`
+- 검사 실패 400 `VALIDATION_FAILED` + `errors[{ rowIndex, field, code }]` (rowIndex는 요청 rows 순서, 0부터)
+- 다른 사람이 먼저 고침 409 `VERSION_CONFLICT` → 화면은 "다른 사람이 먼저 수정했습니다" 후 다시 조회
+
+### 0-4. 에러 응답 (ProblemDetail, RFC 9457)
+
+`Content-Type: application/problem+json`, 화면 분기용 `code` 항상 포함.
+
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "이미 확정된 정산입니다.",
+  "instance": "/payroll/runs/12/confirm",
+  "code": "RUN_ALREADY_CONFIRMED"
+}
+```
+
+| HTTP | code | 상황 |
+|---|---|---|
+| 400 | VALIDATION_FAILED | 필수값·형식·값 목록 위반 (`errors[{ rowIndex?, field, code }]`) |
+| 401 | AUTHENTICATION_REQUIRED | 토큰 없음·만료·서명 오류 |
+| 403 | ACCESS_DENIED | 권한 없음, 회사 밖(account) 토큰, 플랫폼 경로에 tenant 토큰 |
+| 404 | RESOURCE_NOT_FOUND | 없음 또는 다른 회사 데이터 (존재 여부를 알리지 않음) |
+| 404 | EMPLOYEE_NOT_FOUND | hr에 없는 직원·다른 회사 직원 |
+| 404 | MY_EMPLOYEE_NOT_LINKED | 내 계정에 연결된 직원 정보 없음 (hr `employees.user_id` 없음) |
+| 409 | VERSION_CONFLICT | version 불일치 |
+| 409 | DUPLICATE_CODE / DUPLICATE_NAME | 같은 회사 안 중복 |
+| 409 | 화면별 code | 각 API 표 참고 |
+| 503 | SERVICE_UNAVAILABLE | hr·attendance 호출 실패·3초 초과 |
+
+### 0-5. Enum
+
+| Enum | 값 |
+|---|---|
+| ElementKind | `PAYMENT` 지급 / `DEDUCTION` 공제 |
+| ElementCategory | 지급: `FIXED` 고정 · `HOURLY` 시간 · `VARIABLE` 변동 / 공제: `INSURANCE` · `INCOME_TAX` · `OTHER` |
+| CalcType | `FIXED` 고정액 · `HOURLY_X_HOURS` 시급×시간 · `ORDINARY_HOURLY_X_RATE` 통상시급×배율×시간 · `PERCENT` 요율 · `MANUAL` 직접 입력 · `SYSTEM` 보험·세금 자동 |
+| NontaxCode | `MEAL` 식대 (추가 값은 확인 필요) |
+| PayType | `MONTHLY` 월급 / `HOURLY` 시급 |
+| InputMode | `MONTHLY` 월급 / `ANNUAL` 연봉 / `HOURLY` 시급 |
+| AttendanceMode | `LINKED` 근태 연동 / `MANUAL` 직접 입력 |
+| PayDayRule | `THIS_MONTH_{DD}` 당월 DD일 / `NEXT_MONTH_{DD}` 익월 DD일 (DD 01~28) |
+| AssignmentStatus | `ASSIGNED` 배정 / `UNASSIGNED` 미배정 / `MISSING_INFO` 정보 누락(보험 취득일 등 — 기준 확인 필요) |
+| WithholdingRate | `80` / `100` / `120` |
+| InsuranceType | `NATIONAL_PENSION` / `HEALTH` / `LONG_TERM_CARE` / `EMPLOYMENT` |
+| RunType | `REGULAR` 정기 / `EXTRA` 추가 |
+| ExtraKind | `BONUS` 상여 / `INCENTIVE` 성과급 / `RETRO` 소급 |
+| RunStatus · Step | `TARGET` 대상 확인 → `ATTENDANCE` 근태 반영 → `REVIEW` 금액 검토 → `CONFIRMED` 확정 → `SENT` 발송 |
+| PayslipStatus | `NOT_SENT` / `SENT` / `FAILED` / `READ` |
+| Channel | `APP` / `EMAIL` |
+
+### 0-6. 권한 · 역할
+
+역할은 둘로 나눈다 — 정산을 만드는 사람(초안)과 확정하는 사람(승인). 상세·역할 SQL은 Confluence 「payroll-service 역할별 권한」(`docs/payroll-service/roles.md`)이 기준이다.
+
+| 권한 | 역할 | 쓰는 API |
+|---|---|---|
+| `payroll:getElements` · `payroll:getStructures` | `payroll_drafter` · `payroll_approver` | 1-1, 2-1·2-2 |
+| `payroll:saveElements` · `payroll:saveStructures` | `payroll_approver` | 1-2, 2-3~2-6 (회사 급여 정책) |
+| `payroll:getAssignments` · `payroll:saveAssignments` | `payroll_drafter` · `payroll_approver` | 3장 |
+| `payroll:previewCalculation` · `payroll:getTaxTables` | `payroll_drafter` · `payroll_approver` | 3-5, 4-1~4-5 |
+| `payroll:manageTaxTables` | `platform_admin` (본사) | 4-6, 4-7 |
+| `payroll:getRuns` · `payroll:createRun` · `payroll:editRun` | `payroll_drafter` · `payroll_approver` | 5-1~5-8 |
+| `payroll:confirmRun` | `payroll_approver` | 5-9 (단계 잠금·해제), 5-10 (확정) |
+| `payroll:issuePayslips` · `payroll:getPayslips` | `payroll_drafter` · `payroll_approver` | 6-1~6-3, 6-5 |
+| `payroll:sendPayslips` | `payroll_approver` | 6-4 |
+| `payroll:getMyPayslips` | `tenant_member` | 6-6~6-8 |
+| `payroll:getReports` · `payroll:exportReports` · `payroll:getDashboard` | `payroll_drafter` · `payroll_approver` | 7장, 8장 |
+
+- 급여 두 역할에는 hr 조회 권한 `hr:getEmployeeSummary`, `hr:listEmployeeSummaries`, `hr:listDepartments`, `hr:listGrades`를 함께 넣는다 (급여 화면이 사용자 토큰으로 hr를 부르기 때문).
+- 역할 SQL은 급여 담당이 **더하기 방식**(다른 서비스 권한을 지우지 않음)으로 작성해 user-service DB에서 실행한다. 순서: user-service → hr-service → 급여.
+
+### 0-7. 엔드포인트 목록
+
+| # | Method | URL (외부) | 권한 | 화면 | 상태 |
+|---|---|---|---|---|---|
+| 1-1 | GET | `/payroll-service/payroll/elements` | getElements | 급여 항목 | 작성 |
+| 1-2 | POST | `/payroll-service/payroll/elements/batch` | saveElements | 급여 항목 | 작성 |
+| 2-1 | GET | `/payroll-service/payroll/structures` | getStructures | 급여 체계 | 작성 |
+| 2-2 | GET | `/payroll-service/payroll/structures/{structureId}` | getStructures | 급여 체계 | 작성 |
+| 2-3 | POST | `/payroll-service/payroll/structures` | saveStructures | 급여 체계 | 작성 |
+| 2-4 | PUT | `/payroll-service/payroll/structures/{structureId}` | saveStructures | 급여 체계 | 작성 |
+| 2-5 | POST | `/payroll-service/payroll/structures/{structureId}/copy` | saveStructures | 급여 체계 | 작성 |
+| 2-6 | DELETE | `/payroll-service/payroll/structures/{structureId}` | saveStructures | 급여 체계 | 작성 |
+| 3-1 | GET | `/payroll-service/payroll/assignments` | getAssignments | 직원별 급여 | 작성 |
+| 3-2 | GET | `/payroll-service/payroll/assignments/employees/{employeeId}` | getAssignments | 직원별 급여 | 작성 |
+| 3-3 | PUT | `/payroll-service/payroll/assignments/employees/{employeeId}` | saveAssignments | 직원별 급여 | 작성 |
+| 3-4 | POST | `/payroll-service/payroll/assignments/bulk` | saveAssignments | 직원별 급여 | 작성 |
+| 3-5 | POST | `/payroll-service/payroll/calculations/preview` | previewCalculation | 직원별 급여 | 작성 |
+| 4-1 | GET | `/payroll-service/payroll/tax-tables` | getTaxTables | 원천징수·4대보험 | 작성 |
+| 4-2 | GET | `/payroll-service/payroll/tax-tables/versions` | getTaxTables | 원천징수·4대보험 | 작성 |
+| 4-3 | GET | `/payroll-service/payroll/child-deductions` | getTaxTables | 원천징수·4대보험 | 작성 |
+| 4-4 | GET | `/payroll-service/payroll/insurance-rates` | getTaxTables | 원천징수·4대보험 | 작성 |
+| 4-5 | POST | `/payroll-service/payroll/calculations/withholding-preview` | previewCalculation | 원천징수·4대보험 | 작성 |
+| 4-6 | POST | `/payroll-service/platform/payroll/tax-tables` | manageTaxTables | 본사(플랫폼 운영사) | 작성 |
+| 4-7 | POST | `/payroll-service/platform/payroll/insurance-rates/batch` | manageTaxTables | 본사(플랫폼 운영사) | 작성 |
+| 5-1 | GET | `/payroll-service/payroll/runs` | getRuns | 급여 정산·추가 급여 | 작성 |
+| 5-2 | POST | `/payroll-service/payroll/runs` | createRun | 급여 정산·추가 급여 | 작성 |
+| 5-3 | GET | `/payroll-service/payroll/runs/{runId}` | getRuns | 정산 상세 | 작성 |
+| 5-4 | GET | `/payroll-service/payroll/runs/{runId}/lines` | getRuns | 정산 ①②③ | 작성 |
+| 5-5 | POST | `/payroll-service/payroll/runs/{runId}/lines/batch` | editRun | 정산 ①②③ | 작성 |
+| 5-6 | POST | `/payroll-service/payroll/runs/{runId}/targets/reload` | editRun | 정산 ① | 작성 |
+| 5-7 | POST | `/payroll-service/payroll/runs/{runId}/attendance/upload` | editRun | 정산 ② | 작성 |
+| 5-8 | POST | `/payroll-service/payroll/runs/{runId}/calculate` | editRun | 정산 ③ | 작성 |
+| 5-9 | POST | `/payroll-service/payroll/runs/{runId}/steps/{step}/lock` · `/unlock` | confirmRun | 정산 단계 막대 | 작성 |
+| 5-10 | POST | `/payroll-service/payroll/runs/{runId}/confirm` | confirmRun | 정산 ④ | 작성 |
+| 6-1 | POST | `/payroll-service/payroll/runs/{runId}/payslips` | issuePayslips | 정산 ⑤ | 작성 |
+| 6-2 | GET | `/payroll-service/payroll/payslips` | getPayslips | 급여 명세서 | 작성 |
+| 6-3 | GET | `/payroll-service/payroll/payslips/{payslipId}` | getPayslips | 급여 명세서 | 작성 |
+| 6-4 | POST | `/payroll-service/payroll/payslips/send` | sendPayslips | 급여 명세서 | 작성 |
+| 6-5 | GET | `/payroll-service/payroll/payslips/{payslipId}/pdf` | getPayslips | 급여 명세서 | 작성 |
+| 6-6 | GET | `/payroll-service/payroll/my-payslips` | getMyPayslips | 내 급여명세서 | 작성 |
+| 6-7 | GET | `/payroll-service/payroll/my-payslips/{payslipId}` | getMyPayslips | 내 급여명세서 | 작성 |
+| 6-8 | GET | `/payroll-service/payroll/my-payslips/{payslipId}/pdf` | getMyPayslips | 내 급여명세서 | 작성 |
+| 7-1 | GET | `/payroll-service/payroll/reports/ledger` | getReports | 급여 조회 | 작성 |
+| 7-2 | GET | `/payroll-service/payroll/reports/compare` | getReports | 급여 조회 | 작성 |
+| 7-3 | GET | `/payroll-service/payroll/reports/annual` | getReports | 급여 조회 | 작성 |
+| 7-4 | GET | `/payroll-service/payroll/reports/ledger.xlsx` | exportReports | 급여 조회 | 작성 |
+| 8-1 | GET | `/payroll-service/payroll/dashboard` | getDashboard | 급여 대시보드 | 작성 |
+
+---
+
+## 1. 급여 항목 (GP-35)
+
+### 1-1. 급여 항목 목록
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `GET /payroll-service/payroll/elements` |
+| 권한 | `payroll:getElements` (payroll_approver) |
+| 설명 | 지급·공제 항목 목록. 이 회사 항목이 0개면 기본 항목 12개를 먼저 만든 뒤 돌려준다 (동시 요청에도 중복 생성 없음) |
+
+**Request** — Query
+
+| 이름 | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| kind | ElementKind | X | 없으면 전체 |
+| category | ElementCategory | X | |
+| use | Boolean | X | 없으면 전체 |
+| q | String | X | 코드·이름 부분 일치 |
+
+**Response 200** — 정렬: 지급 → 공제, sortOrder, code (페이지 없음)
+```json
+{
+  "content": [
+    { "id": 1, "code": "BASE_PAY", "name": "기본급", "kind": "PAYMENT", "category": "FIXED",
+      "taxable": true, "nontaxCode": null, "nontaxLimit": null, "calcType": "FIXED", "calcRate": null,
+      "formulaText": null, "ordinaryWage": true, "system": false, "sortOrder": 10, "remark": null,
+      "use": true, "version": 0 },
+    { "id": 2, "code": "MEAL", "name": "식대", "kind": "PAYMENT", "category": "FIXED",
+      "taxable": false, "nontaxCode": "MEAL", "nontaxLimit": 200000, "calcType": "FIXED", "calcRate": null,
+      "formulaText": null, "ordinaryWage": false, "system": false, "sortOrder": 20, "remark": null,
+      "use": true, "version": 0 }
+  ]
+}
+```
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| id | Long | 항목 ID |
+| code | String | 회사 안 고유 코드 |
+| name | String | 명세서 표시 이름 |
+| kind · category | Enum | 0-5 |
+| taxable | Boolean | 과세 여부 (공제 항목은 false) |
+| nontaxCode · nontaxLimit | String · Long \| null | 비과세 유형·월 한도 |
+| calcType · calcRate | Enum · Number \| null | 계산 방식·배율/요율 |
+| formulaText | String \| null | 명세서 '계산 방법' 문구 |
+| ordinaryWage | Boolean | 통상임금 포함 |
+| system | Boolean | 기본 항목 — 코드·구분·계산 방식 수정·삭제 불가 (화면 잠금) |
+| sortOrder · remark · use · version | | 0-3 |
+
+### 1-2. 급여 항목 일괄 저장
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `POST /payroll-service/payroll/elements/batch` |
+| 권한 | `payroll:saveElements` |
+| 설명 | 그리드 변경 행을 한 번에 저장 (0-3) |
+
+**Request** — rows[] 필드: `rowStatus`, `id`, `version`, `code`*, `name`*, `kind`*, `category`*, `taxable`, `nontaxCode`, `nontaxLimit`, `calcType`*, `calcRate`, `formulaText`, `ordinaryWage`, `sortOrder`, `remark`, `use` (* C·U 필수)
+
+| 검사 (400 VALIDATION_FAILED의 code) | 내용 |
+|---|---|
+| REQUIRED | 필수값 없음 |
+| INVALID_VALUE | Enum 밖 값, 공제의 category가 지급용 등 |
+| NONTAX_CODE_REQUIRED | 지급 항목인데 `taxable=false`이고 `nontaxCode` 없음 |
+| CALC_RATE_REQUIRED | `ORDINARY_HOURLY_X_RATE`·`PERCENT`인데 `calcRate` 없음 |
+
+**Response 200** `{ "created": 1, "updated": 2, "deleted": 0 }`
+
+| HTTP | code | 상황 |
+|---|---|---|
+| 404 | RESOURCE_NOT_FOUND | U·D 대상이 이 회사에 없음 |
+| 409 | DUPLICATE_CODE | 같은 회사 코드 중복 |
+| 409 | VERSION_CONFLICT | |
+| 409 | SYSTEM_ELEMENT_LOCKED | 기본 항목의 code·kind·calcType 변경 또는 삭제 |
+| 409 | ELEMENT_IN_USE | 체계·정산에 쓰인 항목 삭제 → "사용 안 함으로 바꾸세요" |
+
+- 새 행의 `system`은 항상 false (요청 값 무시).
+
+---
+
+## 2. 급여 체계 (GP-39)
+
+### 2-1. 급여 체계 목록
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `GET /payroll-service/payroll/structures?use=` |
+| 권한 | `payroll:getStructures` |
+| 설명 | 왼쪽 체계 목록. `headcount` = 현재 배정 인원 |
+
+**Response 200**
+```json
+{ "content": [
+  { "id": 3, "name": "사무직 월급제", "payType": "MONTHLY", "annualInput": true, "headcount": 12, "use": true, "version": 2 }
+] }
+```
+
+### 2-2. 급여 체계 상세
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `GET /payroll-service/payroll/structures/{structureId}` |
+| 권한 | `payroll:getStructures` |
+| 설명 | 기본 설정 + 지급·공제 항목 (오른쪽 폼·탭) |
+
+**Response 200**
+```json
+{
+  "id": 3, "name": "사무직 월급제", "payType": "MONTHLY", "annualInput": true,
+  "payDayRule": "THIS_MONTH_25", "periodStartDay": 1, "attendanceMode": "MANUAL",
+  "payslipFooter": "문의: 인사팀", "remark": null, "use": true, "version": 2,
+  "items": [
+    { "id": 31, "elementId": 1, "elementCode": "BASE_PAY", "elementName": "기본급", "kind": "PAYMENT",
+      "defaultAmount": null, "defaultRate": null, "required": true, "sortOrder": 10 },
+    { "id": 32, "elementId": 6, "elementCode": "POSITION", "elementName": "직책수당", "kind": "PAYMENT",
+      "defaultAmount": 100000, "defaultRate": null, "required": false, "sortOrder": 60 }
+  ],
+  "draftRunExists": false
+}
+```
+- `draftRunExists`: 확정 전 정산이 있으면 true → 저장 후 "다음 정산부터 반영 / 작성 중 정산은 다시 불러오기" 안내.
+
+### 2-3. 급여 체계 생성 · 2-4. 수정
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `POST /payroll-service/payroll/structures` · `PUT /payroll-service/payroll/structures/{structureId}` |
+| 권한 | `payroll:saveStructures` |
+| 설명 | 폼 + 항목 목록 **전체**를 한 번에 저장 (PUT은 `version` 필수, 항목은 보낸 목록으로 교체) |
+
+**Request**
+```json
+{
+  "name": "사무직 월급제", "payType": "MONTHLY", "annualInput": true,
+  "payDayRule": "THIS_MONTH_25", "periodStartDay": 1, "attendanceMode": "MANUAL",
+  "payslipFooter": "문의: 인사팀", "remark": null, "use": true, "version": 2,
+  "items": [ { "elementId": 1, "defaultAmount": null, "defaultRate": null, "required": true, "sortOrder": 10 } ]
+}
+```
+
+| 필드 | 필수 | 규칙 |
+|---|---|---|
+| name | O | 1~100자, 회사 안 중복 불가 |
+| payType · payDayRule | O | 0-5 |
+| periodStartDay | X | 1~28, 기본 1 |
+| items[].elementId | O | 이 회사의 사용 중 항목, 중복 불가 |
+
+**Response** 201 (생성) / 200 (수정) — 2-2와 같은 형식
+
+| HTTP | code | 상황 |
+|---|---|---|
+| 409 | DUPLICATE_NAME | |
+| 409 | VERSION_CONFLICT | |
+| 400 | VALIDATION_FAILED | `errors[].field` 예: `items[2].elementId` |
+
+### 2-5. 급여 체계 복사
+
+`POST /payroll-service/payroll/structures/{structureId}/copy` · `payroll:saveStructures` · Request `{ "name": "사무직 월급제 (복사)" }` → 201 (2-2 형식). 이름 중복 409 `DUPLICATE_NAME`.
+
+### 2-6. 급여 체계 삭제
+
+`DELETE /payroll-service/payroll/structures/{structureId}?version=2` · `payroll:saveStructures` → 204.
+- 배정·정산에 쓰인 적 있으면 409 `STRUCTURE_IN_USE` ("사용 안 함으로 바꾸세요"). 안 쓰였으면 체계 항목과 함께 삭제.
+
+---
+
+## 3. 직원별 급여 (GP-38 · 세금 정보 GP-36)
+
+### 3-1. 직원별 급여 목록
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `GET /payroll-service/payroll/assignments` |
+| 권한 | `payroll:getAssignments` |
+| 설명 | hr 직원 목록(재직·휴직) + 현재 배정을 붙인 왼쪽 그리드 |
+
+**Request** — Query: `departmentId`, `employmentType`, `status`(AssignmentStatus), `q`(이름·사번), `page`, `size`
+
+**Response 200**
+```json
+{ "content": [
+  { "employeeId": 1024, "empNo": "E2024-017", "name": "홍길동", "departmentName": "개발팀", "gradeName": "대리",
+    "employeeStatus": "ACTIVE", "hireDate": "2024-03-02",
+    "assignmentId": 501, "structureId": 3, "structureName": "사무직 월급제", "inputMode": "MONTHLY", "baseAmount": 3000000,
+    "status": "ASSIGNED" }
+], "page": 0, "size": 20, "totalElements": 48, "totalPages": 3 }
+```
+- 미배정 직원은 `assignmentId`·`structureId` 등이 null, `status: "UNASSIGNED"`.
+- hr 호출 실패 503 `SERVICE_UNAVAILABLE`.
+
+### 3-2. 직원 급여 상세
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `GET /payroll-service/payroll/assignments/employees/{employeeId}` |
+| 권한 | `payroll:getAssignments` |
+| 설명 | 오른쪽 폼: 현재 배정·세금·보험·개인 항목 + 배정 이력 |
+
+**Response 200**
+```json
+{
+  "employee": { "employeeId": 1024, "empNo": "E2024-017", "name": "홍길동", "departmentName": "개발팀", "gradeName": "대리" },
+  "current": {
+    "assignmentId": 501, "structureId": 3, "inputMode": "MONTHLY", "baseAmount": 3000000,
+    "startDate": "2026-01-01", "endDate": null,
+    "taxFamilyCount": 3, "taxChildCount": 1, "withholdingRate": 100,
+    "pension": true, "health": true, "employment": true,
+    "insuranceAcquiredDate": "2024-03-02", "insuranceLostDate": null,
+    "items": [
+      { "elementId": 2, "elementName": "식대", "action": "EXCLUDE", "amount": null },
+      { "elementId": 6, "elementName": "직책수당", "action": "ADD", "amount": 150000 }
+    ],
+    "remark": null, "version": 4
+  },
+  "history": [
+    { "assignmentId": 480, "structureName": "사무직 월급제", "inputMode": "MONTHLY", "baseAmount": 2800000,
+      "startDate": "2025-01-01", "endDate": "2025-12-31" }
+  ]
+}
+```
+- 미배정이면 `current: null`. 다른 회사 직원 404 `EMPLOYEE_NOT_FOUND`.
+
+### 3-3. 직원 급여 저장
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `PUT /payroll-service/payroll/assignments/employees/{employeeId}` |
+| 권한 | `payroll:saveAssignments` |
+| 설명 | 체계·금액·적용일이 바뀌면 **기존 배정을 적용일 전날로 끝내고 새 행 추가**(이력). 세금·보험·개인 항목만 바뀌면 현재 행 수정 |
+
+**Request** — 3-2 `current`와 같은 필드 (`assignmentId`·`endDate` 제외, `version`은 현재 배정이 있으면 필수)
+
+| 필드 | 필수 | 규칙 |
+|---|---|---|
+| structureId · inputMode · baseAmount · startDate | O | 체계의 payType과 inputMode가 맞아야 함 (시급제 ↔ HOURLY), baseAmount ≥ 0 |
+| taxFamilyCount | O | ≥ 1 (본인 포함) |
+| taxChildCount | O | ≥ 0, `taxFamilyCount - 1` 이하 |
+| withholdingRate | O | 80 / 100 / 120 |
+| items[].action | O | `ADD`는 amount 필수, `EXCLUDE`는 체계의 필수 항목이면 불가 |
+
+**Response 200** — 3-2 형식
+
+| HTTP | code | 상황 |
+|---|---|---|
+| 400 | REQUIRED_ELEMENT_EXCLUDED | 필수 항목 제외 |
+| 400 | START_DATE_BEFORE_CURRENT | 새 적용일이 현재 배정 시작일 이전 |
+| 409 | VERSION_CONFLICT | |
+
+### 3-4. 일괄 배정
+
+`POST /payroll-service/payroll/assignments/bulk` · `payroll:saveAssignments`
+```json
+{ "employeeIds": [1024, 1025], "structureId": 3, "inputMode": "MONTHLY", "baseAmount": 3000000, "startDate": "2026-12-01" }
+```
+- 각 직원에 3-3 규칙으로 새 배정 (세금·보험 값은 현재 배정을 이어받고, 없으면 기본값 가족 1·자녀 0·100%·보험 모두 가입).
+- 한 트랜잭션. 응답 200 `{ "assigned": 2 }`. 없는 직원이 하나라도 있으면 404 `EMPLOYEE_NOT_FOUND` (+ `employeeIds`).
+
+### 3-5. 고정 지급 예상 (저장 없음)
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `POST /payroll-service/payroll/calculations/preview` |
+| 권한 | `payroll:previewCalculation` |
+| 설명 | 직원별 급여 폼 값을 바꿀 때마다 호출. 근태가 필요한 항목은 0시간 기준. **AI 도구로도 사용** |
+
+**Request** — 3-3 Request와 같은 형식 + `payMonth`(기준월, 없으면 이번 달)
+
+**Response 200**
+```json
+{
+  "payMonth": "2026-12",
+  "payments": [ { "elementId": 1, "name": "기본급", "amount": 3000000, "taxable": true, "calcDetail": "월급 3,000,000" } ],
+  "deductions": [ { "elementId": 7, "name": "국민연금", "amount": 142500, "calcDetail": "3,000,000 × 4.75%" } ],
+  "totalPayment": 3350000, "totalDeduction": 410000, "netPay": 2940000, "taxableAmount": 3150000
+}
+```
+
+---
+
+## 4. 원천징수 · 4대보험 (GP-36)
+
+### 4-1. 간이세액표 조회
+
+`GET /payroll-service/payroll/tax-tables?effectiveDate=2026-03-01&salaryFrom=2900&salaryTo=3200` · `payroll:getTaxTables`
+```json
+{ "effectiveDate": "2026-03-01", "content": [
+  { "salaryFrom": 3000, "salaryTo": 3020, "taxByFamily": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
+] }
+```
+- `salaryFrom·To` 천원 단위, 비과세 제외 월급여. `taxByFamily[0]` = 가족 1명 … `[10]` = 11명 (원). `effectiveDate` 없으면 최신 시행분. (값은 국세청 원본으로 채움 — 예시의 0은 자리표시)
+
+### 4-2. 간이세액표 버전 목록
+
+`GET /payroll-service/payroll/tax-tables/versions` · `payroll:getTaxTables` → `{ "content": [ { "effectiveDate": "2026-03-01", "rows": 647 } ] }`
+
+### 4-3. 자녀 공제
+
+`GET /payroll-service/payroll/child-deductions?effectiveDate=` · `payroll:getTaxTables`
+```json
+{ "effectiveDate": "2026-03-01", "oneChild": 20830, "twoChildren": 45830, "extraPerChild": 33330 }
+```
+
+### 4-4. 4대보험 요율
+
+`GET /payroll-service/payroll/insurance-rates?year=2026` · `payroll:getTaxTables`
+```json
+{ "content": [
+  { "id": 1, "insuranceType": "NATIONAL_PENSION", "startDate": "2026-01-01", "endDate": null,
+    "employeeRate": 4.75, "employerRate": 4.75, "baseMin": null, "baseMax": null, "remark": null },
+  { "id": 3, "insuranceType": "LONG_TERM_CARE", "startDate": "2026-01-01", "endDate": null,
+    "employeeRate": 13.14, "employerRate": 13.14, "baseMin": null, "baseMax": null, "remark": "건강보험료 대비 %" }
+] }
+```
+
+### 4-5. 원천징수 계산 미리보기
+
+`POST /payroll-service/payroll/calculations/withholding-preview` · `payroll:previewCalculation`
+```json
+{ "taxableAmount": 3000000, "taxFamilyCount": 3, "taxChildCount": 1, "withholdingRate": 100, "payDate": "2026-12-25" }
+```
+```json
+{ "incomeTax": 0, "localIncomeTax": 0, "nationalPension": 142500, "health": 107850, "longTermCare": 14170, "employment": 27000,
+  "basis": { "taxTableEffectiveDate": "2026-03-01", "childDeduction": 20830 } }
+```
+- 지방소득세 = 소득세 × 10%. 원 단위 처리 규칙(절사 단위)은 계산 코드에서 확정 — 확인 필요.
+
+### 4-6. 간이세액표 업로드 (본사 — 플랫폼 운영사)
+
+> 간이세액표·4대보험 요율은 법으로 정해져 **모든 고객사에 똑같이** 적용된다. 그래서 고객사마다 따로 두지 않고(테이블에 `tenant_id` 없음), 본사(플랫폼 운영사)가 한 번 등록하면 모든 고객사가 4-1~4-4로 **조회만** 한다. 고객사 관리자(`tenant_admin`)·급여 담당은 수정할 수 없다.
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `POST /payroll-service/platform/payroll/tax-tables` (multipart) |
+| 권한 | `payroll:manageTaxTables` (platform_admin, `context=platform` 토큰만) |
+| 설명 | 국세청 간이세액표 CSV를 시행일 단위로 등록. 같은 시행일이 있으면 409 |
+
+Request: `effectiveDate`(form), `file`(CSV: 이상, 미만, 가족1~11 = 13열) → 201 `{ "effectiveDate": "2026-03-01", "rows": 647 }`
+오류: 400 `INVALID_CSV`(+ 줄 번호), 409 `TAX_TABLE_EXISTS`.
+
+### 4-7. 4대보험 요율 저장 (본사 — 플랫폼 운영사)
+
+`POST /payroll-service/platform/payroll/insurance-rates/batch` · `payroll:manageTaxTables` — 0-3 형식, rows 필드는 4-4와 같음. 같은 보험·시작일 중복 409 `DUPLICATE_RATE`. 기간 겹침 400.
+
+---
+
+## 5. 급여 정산 (GP-37) · 추가 급여 (GP-40)
+
+정산 단계: `TARGET` ① 대상 확인 → `ATTENDANCE` ② 근태 반영 → `REVIEW` ③ 금액 검토 → `CONFIRMED` ④ 확정 → `SENT` ⑤ 발송.
+추가 급여(EXTRA)는 같은 API를 쓰고 ② 근태 단계를 건너뛴다(`TARGET` → `REVIEW`).
+
+### 5-1. 정산 목록
+
+`GET /payroll-service/payroll/runs?year=2026&runType=REGULAR&status=` · `payroll:getRuns`
+```json
+{ "content": [
+  { "runId": 12, "runType": "REGULAR", "extraKind": null, "name": "2026-11 정기 급여", "payMonth": "2026-11",
+    "payDate": "2026-11-25", "headcount": 48, "totalPayment": 152000000, "totalDeduction": 18400000,
+    "totalNet": 133600000, "status": "CONFIRMED", "confirmedAt": "2026-11-24T17:02:00+09:00" }
+], "page": 0, "size": 20, "totalElements": 11, "totalPages": 1 }
+```
+
+### 5-2. 정산 만들기
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `POST /payroll-service/payroll/runs` |
+| 권한 | `payroll:createRun` |
+| 설명 | 정산을 만들고 ① 대상(현재 배정이 있는 재직 직원)을 자동으로 채운다 |
+
+```json
+{ "runType": "REGULAR", "extraKind": null, "name": "2026-12 정기 급여", "payMonth": "2026-12",
+  "payDate": "2026-12-25", "periodFrom": "2026-12-01", "periodTo": "2026-12-31", "structureId": null,
+  "elementIds": null }
+```
+
+| 필드 | 필수 | 규칙 |
+|---|---|---|
+| runType · payMonth | O | |
+| extraKind | EXTRA면 O | REGULAR면 null |
+| payDate · periodFrom · periodTo | X | 없으면 체계의 지급일 규칙·정산 시작일로 채움 (정기) |
+| structureId | X | 특정 체계 직원만 정산할 때 |
+| elementIds | EXTRA면 O | 추가 급여에서 지급할 항목 |
+
+**Response 201** — 5-3 형식
+오류: 409 `REGULAR_RUN_EXISTS`(같은 귀속월 정기 정산 있음), 400 `PERIOD_INVALID`.
+
+### 5-3. 정산 상세
+
+`GET /payroll-service/payroll/runs/{runId}` · `payroll:getRuns`
+```json
+{
+  "runId": 12, "runType": "REGULAR", "name": "2026-12 정기 급여", "payMonth": "2026-12", "payDate": "2026-12-25",
+  "periodFrom": "2026-12-01", "periodTo": "2026-12-31", "status": "REVIEW",
+  "summary": { "headcount": 48, "totalPayment": 152000000, "totalDeduction": 18400000, "totalNet": 133600000,
+               "prevTotalNet": 131200000, "warnings": { "unassigned": 1, "attendanceMissing": 2, "largeChange": 3 } },
+  "elements": [ { "elementId": 1, "name": "기본급", "kind": "PAYMENT", "sortOrder": 10 } ],
+  "stepLogs": [ { "step": "TARGET", "action": "LOCK", "reason": null, "actedBy": "33333333-…", "actedAt": "2026-12-20T10:00:00+09:00" } ],
+  "version": 5
+}
+```
+- `elements`: ③ 금액 검토 그리드의 동적 컬럼 (이 정산에 나온 항목).
+
+### 5-4. 정산 직원 줄 목록
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `GET /payroll-service/payroll/runs/{runId}/lines?step=REVIEW&departmentId=&q=&onlyWarnings=false` |
+| 권한 | `payroll:getRuns` |
+| 설명 | 단계별 그리드. `step=TARGET`·`ATTENDANCE`는 items 없이, `REVIEW`는 항목별 금액(items) 포함 (페이지 없음 — 한 정산 전체) |
+
+```json
+{ "content": [
+  { "lineId": 901, "employeeId": 1024, "empNo": "E2024-017", "employeeName": "홍길동", "departmentName": "개발팀",
+    "included": true, "excludeReason": null,
+    "workDays": 21, "workHours": 168, "overtimeHours": 10, "nightHours": 2, "holidayHours": 0, "attendanceMissing": false,
+    "totalPayment": 3380000, "totalDeduction": 412000, "totalNet": 2968000, "changeRate": 12.5,
+    "items": [
+      { "elementId": 3, "name": "연장근로수당", "kind": "PAYMENT", "calculatedAmount": 180000, "amount": 200000,
+        "calcDetail": "통상시급 12,000 × 1.5 × 10h", "edited": true, "editReason": "야간 2h 누락" }
+    ],
+    "version": 3 }
+] }
+```
+
+### 5-5. 정산 직원 줄 일괄 수정
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `POST /payroll-service/payroll/runs/{runId}/lines/batch` |
+| 권한 | `payroll:editRun` |
+| 설명 | ① 포함·제외, ② 근태 값, ③ 항목 금액 수정을 0-3 형식으로 (rowStatus는 `U`만). 현재 단계에서 고칠 수 있는 필드만 받는다 |
+
+```json
+{ "rows": [
+  { "rowStatus": "U", "id": 901, "version": 3, "included": true, "excludeReason": null,
+    "overtimeHours": 12, "items": [ { "elementId": 3, "amount": 200000, "editReason": "야간 2h 누락" } ] }
+] }
+```
+- 금액을 바꾸면 `editReason` 필수, 합계·변동률 다시 계산.
+- 오류: 409 `STEP_LOCKED`(이미 잠근 단계 값 수정), 409 `RUN_ALREADY_CONFIRMED`, 400 `EDIT_REASON_REQUIRED`.
+
+### 5-6. 대상 다시 불러오기
+
+`POST /payroll-service/payroll/runs/{runId}/targets/reload` · `payroll:editRun` — ① 단계에서만. 현재 배정·재직 상태로 줄을 다시 만들고 포함 체크는 유지. 응답 200 `{ "added": 1, "removed": 0 }`. 다른 단계면 409 `STEP_LOCKED`.
+
+### 5-7. 근태 엑셀 업로드
+
+`POST /payroll-service/payroll/runs/{runId}/attendance/upload` (multipart `file`, xlsx) · `payroll:editRun`
+- 열: 사번, 근무일, 근무시간, 연장, 야간, 휴일. 200 `{ "updated": 46, "notFound": ["E9999"] }`. 400 `INVALID_EXCEL`(+ 행 번호).
+- 양식 다운로드 `GET …/attendance/template.xlsx`. 근태 서비스 연동(`attendanceMode=LINKED`)은 attendance-service API 확정 후 추가 — 확인 필요.
+
+### 5-8. 다시 계산
+
+`POST /payroll-service/payroll/runs/{runId}/calculate` · `payroll:editRun` — 배정·근태로 금액을 다시 계산. 사람이 고친 셀(`edited=true`)은 유지할지 `{ "keepEdited": true }`로 선택. 200 → 5-3 형식. 확정 후 409 `RUN_ALREADY_CONFIRMED`.
+
+### 5-9. 단계 잠금 · 해제
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `POST /payroll-service/payroll/runs/{runId}/steps/{step}/lock` · `…/unlock` |
+| 권한 | `payroll:confirmRun` |
+| 설명 | lock = 이 단계 확정 → 다음 단계로 / unlock = 이전 단계로 되돌림 (사유 필수). 모두 `payroll_run_step_logs`에 기록 |
+
+Request `{ "reason": "근태 누락 재반영", "version": 5 }` → 200 (5-3 형식)
+오류: 409 `STEP_ORDER_INVALID`(순서가 아님), 400 `REASON_REQUIRED`(unlock), 409 `RUN_ALREADY_CONFIRMED`(확정 후 해제 불가 — 정정은 추가 급여 RETRO).
+
+### 5-10. 정산 확정
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `POST /payroll-service/payroll/runs/{runId}/confirm` |
+| 권한 | `payroll:confirmRun` |
+| 설명 | 금액 확정 + 인적 사항 스냅샷 + 이후 수정 잠금. **AI 도구로 등록하지 않는다** (되돌리기 어려운 동작) |
+
+Request `{ "force": false, "reason": null, "version": 6 }`
+- 확인 필요 건(미배정·근태 누락·큰 변동)이 남아 있으면 `force=false` → 409 `UNRESOLVED_WARNINGS` (+ `warnings`) → 화면에서 사유 입력 후 `force=true`, `reason` 필수.
+- 200 → 5-3 형식 (`status: "CONFIRMED"`). 오류: 409 `STEP_ORDER_INVALID`(③ 잠금 전), 409 `RUN_ALREADY_CONFIRMED`.
+
+---
+
+## 6. 급여 명세서 (GP-34)
+
+### 6-1. 명세서 발급
+
+`POST /payroll-service/payroll/runs/{runId}/payslips` · `payroll:issuePayslips`
+- 확정 정산의 포함 직원마다 명세서 생성(법정 기재사항 6개를 `snapshot`에 고정). 이미 있으면 건너뜀.
+- 필수 기재사항이 비면 발급하지 않고 400 `PAYSLIP_REQUIRED_FIELD_MISSING` (+ `lineIds`, `fields`).
+- 200 `{ "issued": 48, "skipped": 0 }`. 확정 전 409 `RUN_NOT_CONFIRMED`.
+
+### 6-2. 명세서 목록 (관리자)
+
+`GET /payroll-service/payroll/payslips?payMonth=2026-11&runType=&departmentId=&status=&q=&page=&size=` · `payroll:getPayslips`
+```json
+{ "content": [
+  { "payslipId": 3001, "slipNo": "2026-11-R-000123", "runId": 12, "employeeId": 1024, "empNo": "E2024-017",
+    "employeeName": "홍길동", "departmentName": "개발팀", "totalNet": 2968000, "status": "READ",
+    "sentAt": "2026-11-25T09:00:00+09:00", "readAt": "2026-11-25T12:31:00+09:00", "lastError": null }
+], "page": 0, "size": 20, "totalElements": 48, "totalPages": 3 }
+```
+
+### 6-3. 명세서 상세 (관리자)
+
+`GET /payroll-service/payroll/payslips/{payslipId}` · `payroll:getPayslips` — 6-7과 같은 형식 + `deliveries[]`(channel, status, errorMessage, attemptNo, sentAt). 열람 시각은 바꾸지 않는다.
+
+### 6-4. 명세서 발송
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `POST /payroll-service/payroll/payslips/send` |
+| 권한 | `payroll:sendPayslips` |
+| 설명 | 선택한 명세서를 앱 알림·이메일로 발송(재발송 포함). 발송마다 `payroll_payslip_deliveries` 1줄. 정산의 모든 명세서가 발송되면 정산 상태 `SENT`. **AI 도구로 등록하지 않는다** |
+
+Request `{ "payslipIds": [3001, 3002], "channels": ["APP", "EMAIL"] }` → 200 `{ "sent": 2, "failed": 0, "failures": [] }`
+- 일부 실패해도 나머지는 발송, `failures[{ payslipId, reason }]`. 알림·메일 발송 방식(Kafka 이벤트 / 알림 서비스)은 확인 필요.
+
+### 6-5. 명세서 PDF (관리자)
+
+`GET /payroll-service/payroll/payslips/{payslipId}/pdf` · `payroll:getPayslips` → 302 presigned URL(S3, 짧은 만료) 또는 `application/pdf`. 다운로드는 `payroll_export_logs`에 기록.
+
+### 6-6. 내 급여명세서 목록
+
+| 항목 | 내용 |
+|---|---|
+| Method / URL | `GET /payroll-service/payroll/my-payslips?year=2026` |
+| 권한 | `payroll:getMyPayslips` (tenant_member) |
+| 설명 | 토큰 `sub` → hr에서 내 `employeeId` 확인 → 내 명세서만. 요청에 직원 ID를 받지 않는다 |
+
+```json
+{ "content": [
+  { "payslipId": 3001, "slipNo": "2026-11-R-000123", "payMonth": "2026-11", "runType": "REGULAR", "extraKind": null,
+    "payDate": "2026-11-25", "totalNet": 2968000, "isNew": true }
+] }
+```
+- `isNew`: 아직 열지 않음(`read_at` 없음). 직원 연결 없음 404 `MY_EMPLOYEE_NOT_LINKED`.
+
+### 6-7. 내 급여명세서 상세
+
+`GET /payroll-service/payroll/my-payslips/{payslipId}` · `payroll:getMyPayslips` — 처음 열면 `read_at` 기록·상태 `READ`. 다른 사람 명세서 404.
+```json
+{
+  "payslipId": 3001, "slipNo": "2026-11-R-000123", "companyName": "룸링크(주)",
+  "employee": { "empNo": "E2024-017", "name": "홍길동", "departmentName": "개발팀", "gradeName": "대리" },
+  "payMonth": "2026-11", "payDate": "2026-11-25", "periodFrom": "2026-11-01", "periodTo": "2026-11-30",
+  "payments":   [ { "name": "기본급", "amount": 3000000 }, { "name": "연장근로수당", "amount": 200000 } ],
+  "deductions": [ { "name": "국민연금", "amount": 142500 }, { "name": "소득세", "amount": 84850 } ],
+  "totalPayment": 3380000, "totalDeduction": 412000, "netPay": 2968000,
+  "calcMethods": [ { "name": "연장근로수당", "formula": "연장근로시간 10h × 통상시급 12,000 × 1.5" } ],
+  "workDays": 21, "workHours": 168, "footer": "문의: 인사팀"
+}
+```
+
+### 6-8. 내 급여명세서 PDF
+
+`GET /payroll-service/payroll/my-payslips/{payslipId}/pdf` · `payroll:getMyPayslips` — 6-5와 같음 (본인 것만).
+
+---
+
+## 7. 급여 조회 (GP-42) — 확정 정산만 집계
+
+### 7-1. 급여대장
+
+`GET /payroll-service/payroll/reports/ledger?fromMonth=2026-01&toMonth=2026-11&runType=&departmentId=&employeeId=` · `payroll:getReports`
+```json
+{ "elements": [ { "elementId": 1, "name": "기본급", "kind": "PAYMENT" } ],
+  "rows": [ { "payMonth": "2026-11", "employeeId": 1024, "empNo": "E2024-017", "employeeName": "홍길동", "departmentName": "개발팀",
+              "amounts": { "1": 3000000 }, "totalPayment": 3380000, "totalDeduction": 412000, "totalNet": 2968000 } ],
+  "departmentSubtotals": [ { "departmentName": "개발팀", "totalPayment": 40500000, "totalDeduction": 4900000, "totalNet": 35600000 } ] }
+```
+- 부서·이름은 확정 당시 스냅샷 값.
+
+### 7-2. 월별 비교
+
+`GET /payroll-service/payroll/reports/compare?baseMonth=2026-11&compareTo=PREV_MONTH&departmentId=` (`compareTo`: `PREV_MONTH` / `PREV_YEAR`) · `payroll:getReports`
+```json
+{ "baseMonth": "2026-11", "compareMonth": "2026-10",
+  "rows": [ { "elementId": 1, "name": "기본급", "base": 145000000, "compare": 143000000, "diff": 2000000, "changeRate": 1.4 } ] }
+```
+
+### 7-3. 연간 누계
+
+`GET /payroll-service/payroll/reports/annual?year=2026&departmentId=&employeeId=` · `payroll:getReports`
+```json
+{ "rows": [ { "employeeId": 1024, "empNo": "E2024-017", "employeeName": "홍길동",
+              "monthlyNet": { "2026-01": 2900000, "2026-11": 2968000 },
+              "totalPayment": 37000000, "totalDeduction": 4500000, "totalNet": 32500000 } ] }
+```
+
+### 7-4. 급여대장 엑셀
+
+`GET /payroll-service/payroll/reports/ledger.xlsx?…(7-1과 같은 조건)` · `payroll:exportReports` → `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`. 조건과 다운로드한 사람을 `payroll_export_logs`에 기록.
+
+---
+
+## 8. 급여 대시보드 (GP-41)
+
+### 8-1. 대시보드
+
+`GET /payroll-service/payroll/dashboard?month=2026-12` · `payroll:getDashboard`
+```json
+{
+  "month": "2026-12",
+  "currentRun": { "runId": 13, "status": "REVIEW" },
+  "kpi": { "totalLaborCost": 152000000, "headcount": 48, "averagePay": 3166000, "changeRate": 1.2 },
+  "trend": [ { "month": "2026-01", "totalLaborCost": 148000000 } ],
+  "byDepartment": [ { "departmentName": "개발팀", "totalLaborCost": 40500000, "ratio": 26.6 } ],
+  "todo": { "unassigned": 1, "missingInfo": 2, "payslipNotSent": 0, "payslipUnread": 5 }
+}
+```
+- `kpi`·`trend`·`byDepartment`는 **확정 정산** 기준, `todo`는 현재 상태.
+
+---
+
+## 9. 다른 서비스 연동
+
+### 9-1. payroll → 다른 서비스 (사용자 토큰 그대로 전달, `RestClient` + `@HttpExchange`, 3초 제한)
+
+hr 경로는 hr 「서버 요청 명세서」(2026-12-02 구현) 기준. 외부 표기 `/hr-service/internal/hr/**`, hr 서버가 받는 경로 `/internal/hr/**`(Eureka 이름으로 직접 호출).
+
+| 대상 API | 권한 (호출하는 사용자 토큰에 필요) | 쓰는 곳 |
+|---|---|---|
+| `GET /hr-service/internal/hr/employees?status=&departmentId=&employmentTypeCode=&keyword=&page=&size=` | `hr:listEmployeeSummaries` | 3-1 직원별 급여 목록 (size 최대 200, 사번 순) |
+| `GET /hr-service/internal/hr/employees?ids=1,2,3` | `hr:listEmployeeSummaries` | 정산 대상·스냅샷 (최대 200개, 없는 id는 빠짐) |
+| `GET /hr-service/internal/hr/employees?date=YYYY-MM-DD&page=` | `hr:listEmployeeSummaries` | 5-2·5-6 정산 대상 — 그날 재직자 + `onLeave` |
+| `GET /hr-service/internal/hr/employees/{id}` | `hr:getEmployeeSummary` | 3-2 직원 상세 (다른 회사·없음 404) |
+| `GET /hr-service/internal/hr/employees/{id}/leave-periods?from=&to=` | `hr:getEmployeeSummary` | 휴직 기간 (일할 계산 — 2차 검토) |
+| `GET /hr-service/hr/departments` · `GET /hr-service/hr/grades` | `hr:listDepartments` · `hr:listGrades` | 조회 조건 콤보 |
+| `GET /hr-service/internal/hr/employees/me/id` | `hr:getMyId` (tenant_member, hr가 넣음) | 6-6~6-8 내 명세서 — 연결 없으면 404 → `MY_EMPLOYEE_NOT_LINKED` |
+| attendance-service (8084) 직원별 기간 근로시간 요약 | 확인 필요 | 5-2 ② 근태 반영 (`LINKED`) |
+| (알림) 명세서 발송 알림·메일 | 확인 필요 | 6-4 |
+
+- 직원 응답 필드: `id, userId, empNo, name, status, hireDate, resignDate, departmentId·Name, positionId·Name, gradeId·Name, employmentTypeCode`. 생년월일·주소·연락처는 오지 않는다.
+- 퇴사 5년 지난 직원은 `id·status`만 오고 나머지 null — 스냅샷이 있는 정산 화면은 스냅샷 값을 쓴다.
+- hr는 입사·퇴사 등 이벤트를 보내지 않는다(퇴사 `hr.employee.resigned`만 있음). 급여는 필요할 때 위 API로 조회하고, 확정 때 스냅샷한다.
+
+### 9-2. 다른 서비스 → payroll
+
+- `/payroll-service/internal/payroll/**`: 지금 계획 없음.
+- **ai-service**는 internal이 아니라 **위의 일반 API를 사용자 토큰으로** 호출한다 (구조.md 5장). AI가 승인 담당자의 토큰으로 일해도 정책 변경·확정·발송은 못 하도록, **AI 도구로 여는 기능을 조회와 초안 수준으로 제한**한다.
+
+| 구분 | API | AI 도구 |
+|---|---|---|
+| 조회 | 6-6·6-7 내 명세서, 3-5 고정 지급 예상, 5-1·5-3 정산 상태, 7-2 월별 비교 | 연다 |
+| 초안 수준 변경 | 3-3·3-4 직원 배정 저장 | 연다 — 실행 전 확인 카드 |
+| 회사 급여 정책 변경 | 1-2 항목 저장, 2-3~2-6 체계 저장 | 열지 않음 — 화면 바로가기 |
+| 되돌리기 어려운 것 | 5-9 단계 잠금·해제, 5-10 확정, 6-4 발송 | 열지 않음 — 화면 바로가기 |
+| 본사 | 4-6·4-7 | 열지 않음 (AI는 고객사 토큰만 받음) |
+
+---
+
+## 10. 변경 이력
+
+| 날짜 | 버전 | 내용 |
+|---|---|---|
+| 2026-12-03 | v0.2 | 용어 정의(고객사·본사=플랫폼 운영사, 0-1·4-6), 역할 둘로 나눔(`payroll_drafter`·`payroll_approver`, 0-6), hr 연동 경로 확정(9-1), AI 도구로 여는 기능 범위(9-2) |
+| 2026-12-02 | v0.1 | 최초 작성 — 팀 URL 규칙(`/payroll/**`), 역할(`payroll_approver`·`tenant_member`·`platform_admin`), DB v0.4·화면 v0.3 기준 |
