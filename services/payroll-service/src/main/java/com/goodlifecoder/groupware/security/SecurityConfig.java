@@ -33,8 +33,9 @@ public class SecurityConfig {
                 // 2) 토큰의 context를 경로와 대조: 회사 밖 토큰은 급여 데이터에 진입할 수 없다.
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus").permitAll()
-                        .requestMatchers("/platform/**").hasAuthority("CONTEXT_platform")
-                        .anyRequest().hasAuthority("CONTEXT_tenant"))
+                        .requestMatchers("/platform/payroll/**").hasAuthority("CONTEXT_platform")
+                        .requestMatchers("/payroll/**").hasAuthority("CONTEXT_tenant")
+                        .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(problems).accessDeniedHandler(problems))
                 // 3) 직접 호출도 동일한 Decoder와 클레임 변환기를 거쳐야 한다.
                 .oauth2ResourceServer(resource -> resource

@@ -36,6 +36,7 @@ public class TenantJwtAuthenticationConverter implements Converter<Jwt, TenantAu
         UUID tenantId = null;
         Object tenantClaim = jwt.getClaims().get("tenant_id");
         if ("tenant".equals(context)) {
+            if (tenantClaim == null) throw new org.springframework.security.access.AccessDeniedException("회사 정보가 필요합니다.");
             try {
                 if (!(tenantClaim instanceof String value)) {
                     throw invalidClaims();

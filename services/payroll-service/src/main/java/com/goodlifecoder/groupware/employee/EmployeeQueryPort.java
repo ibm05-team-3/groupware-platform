@@ -7,4 +7,10 @@ package com.goodlifecoder.groupware.employee;
  * 모든 조회 메서드는 JWT에서 얻은 UUID tenantId를 명시적으로 받아야 한다.
  */
 public interface EmployeeQueryPort {
+    // 향후 HrEmployeeAdapter: Eureka hr-service, 원본 Authorization 전달, RestClient 3초.
+    // api.md 9-1: ids 최대200개, 상세404는 같은 회사에 없는 직원. 이번에는 실제 호출하지 않는다.
+    String SERVICE = "hr-service";
+    String EMPLOYEES_BY_IDS = "/internal/hr/employees?ids=";
+    String EMPLOYEE_DETAIL = "/internal/hr/employees/{id}";
+
 }
