@@ -7,6 +7,8 @@ import asyncio
 from typing import Any
 
 from app.auth.context import RunContext
+from app.config import get_settings
+from app.engine.dispatcher import prepare_step
 from app.engine.runner import record_result
 from app.registry.invoker import ToolResult
 
@@ -16,6 +18,10 @@ async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
     if ctx.trace is None:
         raise RuntimeError("실행 기록기가 필요합니다.")
     tasks = payload.get("tasks") or []
+    plan = payload.get("plan")
+    settings = get_settings() if plan else None
+    completed: dict[str, dict[str, Any]] = {}
+    recorded: set[str] = set()
     limit = asyncio.Semaphore(3)
 
     async def execute(task: dict[str, Any]) -> dict[str, Any]:
@@ -36,11 +42,92 @@ async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
                 raise RuntimeError("공통 실행기가 필요합니다.")
             else:
                 result = await ctx.runner.execute(definition, task["args"], ctx)
+            row = {"task_id": task["id"], "target": task["target"], **result.model_dump(mode="json")}
+            if 'step_id' in task:
+                row['step_id'] = task['step_id']
+                # 1) 다른 병렬 작업 시간 초과 때도 이미 끝난 결과·확인 ID를 잃지 않는다.
+                completed[task['step_id']] = row
             await record_result(ctx, task["target"], task["args"], result)
-            return {"task_id": task["id"], "target": task["target"], **result.model_dump(mode="json")}
+            if 'step_id' in task:
+                recorded.add(task['step_id'])
+            return row
 
-    results = await asyncio.gather(*(execute(task) for task in tasks))
+    async def skip(step: dict[str, Any], reason: str) -> None:
+        """의존 실패/전체 제한 → 도구 미호출 SKIPPED. 원인 코드와 키 개수만 trace로 보낸다."""
+        completed[step['id']] = {
+            'task_id': f"t{step['id'][1:]}", 'step_id': step['id'], 'target': step['capability'],
+            'status': 'SKIPPED', 'reason': reason, 'output': {}, 'cards': [], 'confirmation_id': None,
+        }
+        await ctx.trace.step('EXECUTE', step['capability'], {'arg_keys': []}, {
+            'status': 'SKIPPED', 'reason': reason, 'output_keys': [], 'bytes': 2,
+        }, 'SKIPPED', reason)
+        recorded.add(step['id'])
+
+    def dependency_reason(parents: list[dict[str, Any]]) -> str | None:
+        """직접/간접 선행 실패 → 확인 대기·되묻기·실패 순으로 원인을 보존한다."""
+        for status, reason in (('WAITING_CONFIRM', 'DEPENDENCY_WAITING_CONFIRM'),
+                               ('NEED_INFO', 'DEPENDENCY_NEED_INFO')):
+            if any(p['status'] == status or p.get('reason') == reason for p in parents):
+                return reason
+        return 'DEPENDENCY_FAILED' if any(p['status'] != 'OK' for p in parents) else None
+
+    async def prepare_next(step: dict[str, Any]) -> dict[str, Any] | None:
+        """OK 의존 단계만 → 앞 결과를 인자 모델에 전달 → 값 없는 추가 DISPATCH 행."""
+        previous = [completed[parent] for parent in step['depends_on']]
+        prepared = await prepare_step(step, {**payload, 'previous_results': previous}, ctx, settings)
+        await ctx.trace.step('DISPATCH', step['capability'], None, {
+            'step_id': step['id'], 'arg_keys': list(prepared.task['args']) if prepared.task else [],
+            'missing': prepared.missing,
+        }, 'FAILED' if prepared.reason else 'OK', prepared.reason)
+        if prepared.task:
+            return prepared.task
+        result = ToolResult(status='FAILED' if prepared.reason else 'NEED_INFO', reason=prepared.reason or prepared.question,
+                            need_info=not bool(prepared.reason))
+        completed[step['id']] = {'task_id': f"t{step['id'][1:]}", 'step_id': step['id'],
+                                  'target': step['capability'], **result.model_dump(mode='json')}
+        await record_result(ctx, step['capability'], {}, result)
+        recorded.add(step['id'])
+        return None
+
+    async def waves() -> None:
+        """첫 wave 병렬 실행 → 모든 의존이 완료된 다음 wave 준비/실행. 최대 세 번 진행한다."""
+        await asyncio.gather(*(execute(task) for task in tasks))
+        pending = list(payload.get('pending_steps') or [])
+        for _ in range(2):
+            ready = [s for s in pending if all(parent in completed for parent in s['depends_on'])]
+            if not ready:
+                break
+            pending = [s for s in pending if s not in ready]
+            eligible = []
+            for step in ready:
+                reason = dependency_reason([completed[parent] for parent in step['depends_on']])
+                if reason:
+                    await skip(step, reason)
+                else:
+                    eligible.append(step)
+            prepared = await asyncio.gather(*(prepare_next(step) for step in eligible))
+            await asyncio.gather(*(execute(task) for task in prepared if task is not None))
+        for step in pending:
+            await skip(step, 'DEPENDENCY_FAILED')
+
+    if plan and tasks:
+        try:
+            # 2) 인자 LLM 대기와 도구 실행을 함께 제한한다. 취소 뒤 자동 재실행/확인 후 재개는 하지 않는다.
+            async with asyncio.timeout(settings.plan_execution_timeout_seconds):
+                await waves()
+        except TimeoutError:
+            for step in plan['steps']:
+                if step['id'] not in completed:
+                    await skip(step, 'PLAN_TIMEOUT')
+        # 3) 제한 시점에 실행은 끝났지만 기록이 취소된 행을 값 없는 요약으로 마무리한다.
+        for row in completed.values():
+            if row['step_id'] not in recorded:
+                fields = {key: row[key] for key in ('status', 'output', 'reason', 'cards')}
+                await record_result(ctx, row['target'], {}, ToolResult(**fields))
+        results = [completed[s['id']] for s in plan['steps'] if s['id'] in completed]
+    else:
+        results = await asyncio.gather(*(execute(task) for task in tasks))
     # 2) 상위 행도 인자·결과 값 없이 기록한다. 작업 행이 늘어도 SSE 이벤트는 graph가 한 번만 만든다.
     await ctx.trace.step("EXECUTE", "baseline", {"task_count": len(tasks)},
                          {"statuses": [r["status"] for r in results]}, "OK" if tasks else "SKIPPED", None)
-    return {**payload, "results": results}
+    return {**payload, "results": results, "pending_steps": []}
