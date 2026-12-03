@@ -15,6 +15,7 @@ import SignupPage from './pages/user/SignupPage'
 import SignupCheckEmailPage from './pages/user/SignupCheckEmailPage'
 import SignupConfirmPage from './pages/user/SignupConfirmPage'
 import PasswordResetPage from './pages/user/PasswordResetPage'
+import InvitationAcceptPage from './pages/user/InvitationAcceptPage'
 import TenantSelectPage from './pages/user/TenantSelectPage'
 import TenantCreatePage from './pages/user/TenantCreatePage'
 import LogoutPage from './pages/user/LogoutPage'
@@ -97,6 +98,11 @@ function App() {
        * 작성일: 2026-11-24
        */}
       <Route path="/password-reset" element={<PasswordResetPage />} />
+      {/**
+       * @author 조휘재
+       * 작성일: 2026-12-03
+       */}
+      <Route path="/invitations/accept" element={<InvitationAcceptPage />} />
       {/**
        * @author 조휘재
        * 작성일: 2026-11-24
