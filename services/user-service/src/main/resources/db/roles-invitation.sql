@@ -1,3 +1,8 @@
+/*
+ * 날짜: 2026-12-03
+ * 버전: 1.0.1
+ * 작성자: 조휘재
+ */
 -- 루트 표시는 user_tenant_memberships.is_root 다. 역할 코드는 root 가 아니다.
 -- 수락 API 는 이 행을 만들지 않는다. user_tenant_roles 에 따로 붙인다.
 -- 이 파일은 user-service 권한만 넣는다. 다시 실행해도 다른 서비스 권한을 지우지 않는다.

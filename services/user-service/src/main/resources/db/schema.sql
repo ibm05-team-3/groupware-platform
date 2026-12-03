@@ -1,3 +1,8 @@
+/*
+ * 날짜: 2026-12-03
+ * 버전: 1.2.0
+ * 작성자: 조휘재
+ */
 -- user-service 배포용 스키마
 -- user_service 데이터베이스에 연결한 뒤 실행한다.
 --   psql -d user_service -v ON_ERROR_STOP=1 -f schema.sql
