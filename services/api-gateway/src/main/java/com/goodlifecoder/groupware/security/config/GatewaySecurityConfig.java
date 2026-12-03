@@ -78,6 +78,10 @@ public class GatewaySecurityConfig {
                         // 5. 외부 공개 서비스 경로 (로그인/회원가입 등)
                         .pathMatchers("/user-service/user/**").permitAll()
                         // 6. 테넌트 서비스 경로 (인증된 사용자만)
+                        // ai-service의 MCP/내부 경로는 사용자 토큰이 있어도 외부에서 실행하지 못하게 한다.
+                        // 기존 1번 패턴의 선행 슬래시 해석과 별개로 ai-service 범위만 명시적으로 차단한다.
+                        .pathMatchers("/ai-service/mcp", "/ai-service/mcp/**", "/ai-service/internal/**").denyAll()
+                        .pathMatchers("/ai-service/**").authenticated()
 
                         // 7. 정의되지 않은 모든 경로는 차단
                         .anyExchange().denyAll()
