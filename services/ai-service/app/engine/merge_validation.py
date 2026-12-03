@@ -6,6 +6,7 @@
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -16,6 +17,9 @@ MASK = re.compile(r'\[[^\[\]\n]+_\d+\]')
 NUMBER = re.compile(r'(?<!\d)(?:\d{4}-\d{2}(?:-\d{2})?(?![\d-])|[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d,])')
 JSON_VALUE = re.compile(r'"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null')
 COUNT_UNIT = re.compile(r'\s*(?:개|건|명|행|작업|문장|단계)')
+DATE_ATOM = re.compile(r'(?<![\d./-])(\d{4})-(\d{2})(?:-(\d{2}))?(?![\d./-])')
+DATE_UNITS = re.compile(r'(?<![\d./-])(?:(?P<year>\d{4})\s*년(?:\s*(?P<ymonth>\d{1,2})\s*월(?:\s*(?P<yday>\d{1,2})\s*일)?)?|(?P<month>\d{1,2})\s*월(?:\s*(?P<mday>\d{1,2})\s*일)?|(?P<day>\d{1,2})\s*일)')
+DATE_SEPARATORS = re.compile(r'(?<![\d./-])(?P<year>\d{4})(?P<sep>[./-])(?P<month>\d{1,2})(?:(?P=sep)(?P<day>\d{1,2}))?(?![\d./-])')
 
 
 @dataclass(frozen=True)
@@ -74,6 +78,32 @@ def row_counts(value: Any) -> set[int]:
     return set()
 
 
+def date_spans(answer: str, values: list[str]) -> list[tuple[int, int, bool]]:
+    """실제 날짜 원자 → 단위/구분자 표현의 범위·일치 여부. 구성 요소를 서로 다른 날짜에서 섞지 않는다."""
+    atoms = set()
+    for value in values:
+        for match in DATE_ATOM.finditer(value):
+            year, month, day = int(match[1]), int(match[2]), int(match[3]) if match[3] else None
+            try:
+                date(year, month, day or 1)
+            except ValueError:
+                continue
+            atoms.add((year, month, day))
+    spans = []
+    for pattern in (DATE_UNITS, DATE_SEPARATORS):
+        for match in pattern.finditer(MASK.sub(lambda m: ' ' * len(m[0]), answer)):
+            parts = match.groupdict()
+            requested = (parts.get('year'), parts.get('ymonth') or parts.get('month'),
+                         parts.get('yday') or parts.get('mday') or parts.get('day'))
+            valid = any(all(wanted is None or int(wanted) == actual
+                            for wanted, actual in zip(requested, atom)) for atom in atoms)
+            # 날짜처럼 생긴 소수 금액/비율을 날짜 근거로 허용하지 않는다.
+            if pattern is DATE_SEPARATORS and re.match(r'\s*(?:원|%|달러|만원|억원)', answer[match.end():]):
+                valid = False
+            spans.append((match.start(), match.end(), valid))
+    return spans
+
+
 def validate_answer(answer: str, inputs: dict[str, Any], ctx: RunContext) -> AnswerValidation:
     """요약 → 검증 사유·거절 숫자 반환. 문장은 반환하지 않으며 운영 경로는 사유만 소비한다."""
     if len(answer) > 1500:
@@ -96,7 +126,12 @@ def validate_answer(answer: str, inputs: dict[str, Any], ctx: RunContext) -> Ans
         except json.JSONDecodeError:
             pass
     rejected = []
+    dates = date_spans(answer, [*values, inputs['question']])
     for match in numbers(answer):
+        date_match = next((valid for start, end, valid in dates
+                           if start <= match.start() and match.end() <= end), None)
+        if date_match is True:
+            continue
         if normalize(match[0]) in allowed:
             continue
         # 1) 짧은 일반 개수만 행/작업 수로 허용한다. 원/퍼센트/날짜를 행 수로 정당화하지 않는다.

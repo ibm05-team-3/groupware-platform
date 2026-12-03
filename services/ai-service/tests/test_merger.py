@@ -164,8 +164,8 @@ def test_validation_returns_all_rejected_numbers_only_in_internal_result():
     inputs = merging.build_input(payload(result()), ctx, settings())
     validation = validate_answer('2026년 11월 명세서는 3,000,000원이며 추가 금액은 999원, 888원, 999원입니다.', inputs, ctx)
     assert validation.reason == 'MERGE_UNGROUNDED'
-    # 날짜 규칙은 아직 확장하지 않는다. 거절 원형을 중복 없이 등장 순서대로 제공한다.
-    assert validation.ungrounded_tokens == ['11', '999', '888']
+    # 날짜 표현은 허용하며 새 금액의 거절 원형은 등장 순서대로 제공한다.
+    assert validation.ungrounded_tokens == ['999', '888']
     assert '999' not in repr(validation)
     assert validate_answer('3,000,000원입니다.', inputs, ctx).ungrounded_tokens == []
     assert validate_answer('3,000,001원과 99.9%입니다.', inputs, ctx).ungrounded_tokens == ['3,000,001', '99.9']

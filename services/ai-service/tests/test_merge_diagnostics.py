@@ -29,7 +29,7 @@ async def test_manual_report_captures_rejected_answer_before_template(monkeypatc
     reports = list((tmp_path / 'results').glob('*-merge.md'))
     assert len(reports) == 1
     report = reports[0].read_text(encoding='utf-8')
-    assert raw in report and '["2026", "11", "987654321"]' in report
+    assert raw in report and '["987654321"]' in report
     assert '| payslip | 오답 | TEMPLATE | MERGE_UNGROUNDED |' in report
     assert report.count('LLM 답변 원문') == report.count('거절 토큰:') == 4
     assert '&lt;script&gt;data&lt;/script&gt;' in report and '<script>' not in report
