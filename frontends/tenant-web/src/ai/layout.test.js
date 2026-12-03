@@ -11,14 +11,15 @@ test('기본/최소/최대·잘못된 저장값 복원', () => {
   assert.equal(clampWidth('540', 1440), 540)
   assert.equal(clampWidth(Infinity, 1440), 420)
   assert.equal(clampWidth(100, 1440), 340)
-  assert.equal(clampWidth(999, 1440), 760)
+  assert.equal(clampWidth(999, 1440), 999)
+  assert.equal(clampWidth(2000, 1440), 1280)
 })
-test('뷰포트 변경 후 전체 폭 60%와 상한·최소 제한', () => {
-  assert.deepEqual(widthRange(1000), { min: 340, max: 600 })
-  assert.equal(clampWidth(760, 1000), 600)
+test('뷰포트 변경 후 본문 최소 폭과 패널 최소 제한', () => {
+  assert.deepEqual(widthRange(1000), { min: 340, max: 840 })
+  assert.equal(clampWidth(760, 1000), 760)
   assert.deepEqual(widthRange(0), { min: 0, max: 0 })
   assert.equal(clampWidth(420, 800), 420)
-  assert.equal(clampWidth(600, 768), 768 * 0.6)
+  assert.equal(clampWidth(600, 768), 600)
 })
 test('화면별 추천 3개와 단일 이름', () => {
   assert.equal(ASSISTANT_NAME, '링키')

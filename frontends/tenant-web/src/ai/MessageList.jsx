@@ -33,6 +33,7 @@ export default function MessageList({ chat, children, visible = true }) {
         }}
         className="h-full overflow-y-auto px-5 py-6"
       >
+        <div className="mx-auto w-full max-w-3xl min-h-full">
         {chat.messages.length
           ? chat.messages.map((message) => (
               <Message
@@ -43,11 +44,12 @@ export default function MessageList({ chat, children, visible = true }) {
               />
             ))
           : children}
+        </div>
       </div>
       {unread && (
         <button
           onClick={bottom}
-          className="absolute right-5 bottom-3 flex items-center gap-1 rounded-full border border-line bg-white px-3 py-2 text-xs text-brand"
+          className="absolute left-1/2 -translate-x-1/2 bottom-3 flex items-center gap-1 rounded-full border border-line bg-white px-3 py-2 text-xs text-brand"
         >
           <Icon name="down" />새 답변
         </button>

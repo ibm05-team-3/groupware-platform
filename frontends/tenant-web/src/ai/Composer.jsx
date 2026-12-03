@@ -37,7 +37,7 @@ export default function Composer({ open, busy, send, stop }) {
     <div className="shrink-0 px-4 pt-2 pb-4">
       <form
         onSubmit={submit}
-        className="rounded-3xl border border-line bg-white p-3 shadow-sm focus-within:border-brand focus-within:shadow-md"
+        className="mx-auto w-full max-w-3xl rounded-3xl border border-line bg-white p-3 shadow-sm focus-within:border-brand focus-within:shadow-md"
       >
         <label className="sr-only" htmlFor="ai-message">
           질문

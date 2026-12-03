@@ -1,7 +1,8 @@
 /** 도킹 범위/저장값 복원·기록 날짜 표시. DOM/저장소를 읽지 않는 순수 함수다. */
 export const DEFAULT_WIDTH = 420
+export const MIN_CONTENT_WIDTH = 160
 export function widthRange(containerWidth) {
-  const max = Math.max(0, Math.min(760, containerWidth * 0.6))
+  const max = Math.max(0, containerWidth - MIN_CONTENT_WIDTH)
   return { min: Math.min(340, max), max }
 }
 export function clampWidth(value, containerWidth) {

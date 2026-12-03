@@ -24,7 +24,7 @@ export default function HistoryList({ chat }) {
     }
   }
   return (
-    <nav aria-label="대화 기록 목록" className="space-y-2 py-3">
+    <nav aria-label="대화 기록 목록" className="mx-auto w-full max-w-3xl space-y-2 py-3">
       {!chat.sessions.length && (
         <p className="py-12 text-center text-tool">아직 대화가 없어요</p>
       )}
