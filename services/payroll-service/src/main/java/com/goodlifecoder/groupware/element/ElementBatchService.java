@@ -55,18 +55,25 @@ public class ElementBatchService {
                 .queryForObject(
                     "SELECT EXISTS(SELECT 1 FROM payroll_structure_items WHERE tenant_id=:tenant"
                         + " AND element_id=:id) OR EXISTS(SELECT 1 FROM payroll_run_line_items"
-                        + " WHERE tenant_id=:tenant AND element_id=:id)",
+                        + " WHERE tenant_id=:tenant AND element_id=:id) OR EXISTS(SELECT 1 FROM"
+                        + " payroll_assignment_items WHERE tenant_id=:tenant AND element_id=:id)",
                     p,
                     Boolean.class);
         if (Boolean.TRUE.equals(used)) throw new ElementProblem(409, "ELEMENT_IN_USE");
-        // 기존 보관 정책: 미사용 항목도 물리 삭제하지 않고 사용 안 함 처리한다.
-        if (repository
-                .jdbc()
-                .update(
-                    "UPDATE payroll_elements SET use_yn='N',version=version+1,updated_at=now()"
-                        + " WHERE tenant_id=:tenant AND id=:id AND version=:version",
-                    p)
-            != 1) throw new ElementProblem(409, "VERSION_CONFLICT");
+        // 기본/참조 항목은 위에서 막는다. 미사용 일반 항목만 실제 삭제해 코드를 다시 쓸 수 있게 한다.
+        // 검사 이후 참조가 추가되는 경쟁도 FK가 최종 차단하며 업무 충돌로 바꾼다.
+        try {
+          int removed =
+              repository
+                  .jdbc()
+                  .update(
+                      "DELETE FROM payroll_elements WHERE tenant_id=:tenant AND id=:id AND"
+                          + " version=:version",
+                      p);
+          if (removed == 0) throw new ElementProblem(409, "VERSION_CONFLICT");
+        } catch (DataIntegrityViolationException exception) {
+          throw new ElementProblem(409, "ELEMENT_IN_USE");
+        }
         deleted++;
       } else {
         try {

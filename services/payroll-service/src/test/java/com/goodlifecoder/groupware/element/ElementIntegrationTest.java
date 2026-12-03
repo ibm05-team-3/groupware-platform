@@ -270,16 +270,24 @@ class ElementIntegrationTest {
     batch(t, deletion)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("ELEMENT_IN_USE"));
-    jdbc.update(
-        "DELETE FROM payroll_structure_items WHERE tenant_id=? AND structure_id=?", t, structure);
-    batch(t, deletion).andExpect(status().isOk()).andExpect(jsonPath("$.deleted").value(1));
     assertThat(
             jdbc.queryForObject(
                 "SELECT use_yn FROM payroll_elements WHERE tenant_id=? AND id=?",
                 String.class,
                 t,
                 id))
-        .isEqualTo("N");
+        .isEqualTo("Y");
+    jdbc.update(
+        "DELETE FROM payroll_structure_items WHERE tenant_id=? AND structure_id=?", t, structure);
+    batch(t, deletion).andExpect(status().isOk()).andExpect(jsonPath("$.deleted").value(1));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM payroll_elements WHERE tenant_id=? AND id=?",
+                Long.class,
+                t,
+                id))
+        .isZero();
+    batch(t, create("EDIT")).andExpect(status().isOk());
   }
 
   @Test
@@ -354,5 +362,82 @@ class ElementIntegrationTest {
                 .param("kind", "UNKNOWN")
                 .header("Authorization", token(tenant, "tenant", "payroll:getElements")))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void deleteRollbackAndAllReferenceTables() throws Exception {
+    var t = UUID.randomUUID();
+    batch(t, create("FREE") + "," + create("USED")).andExpect(status().isOk());
+    long free =
+        jdbc.queryForObject(
+            "SELECT id FROM payroll_elements WHERE tenant_id=? AND code='FREE'", Long.class, t);
+    long used =
+        jdbc.queryForObject(
+            "SELECT id FROM payroll_elements WHERE tenant_id=? AND code='USED'", Long.class, t);
+    long structure =
+        jdbc.queryForObject(
+            "INSERT INTO payroll_structures(tenant_id,name,pay_type,pay_day_rule)"
+                + " VALUES(?,'s','MONTHLY','THIS_MONTH_25') RETURNING id",
+            Long.class,
+            t);
+    long assignment =
+        jdbc.queryForObject(
+            "INSERT INTO"
+                + " payroll_assignments(tenant_id,employee_id,structure_id,input_mode,base_amount,start_date)"
+                + " VALUES(?,1,?,'MONTHLY',1,current_date) RETURNING id",
+            Long.class,
+            t,
+            structure);
+    jdbc.update(
+        "INSERT INTO payroll_assignment_items(tenant_id,assignment_id,element_id,action,amount)"
+            + " VALUES(?,?,?,'ADD',1)",
+        t,
+        assignment,
+        used);
+    String d1 = "{\"rowStatus\":\"D\",\"id\":" + free + ",\"version\":0}";
+    String d2 = "{\"rowStatus\":\"D\",\"id\":" + used + ",\"version\":0}";
+    batch(t, d1 + "," + d2)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ELEMENT_IN_USE"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM payroll_elements WHERE tenant_id=? AND id IN (?,?) AND"
+                    + " use_yn='Y'",
+                Long.class,
+                t,
+                free,
+                used))
+        .isEqualTo(2);
+    jdbc.update("DELETE FROM payroll_assignment_items WHERE tenant_id=? AND element_id=?", t, used);
+    long run =
+        jdbc.queryForObject(
+            "INSERT INTO payroll_runs(tenant_id,name,pay_month,pay_date,period_from,period_to)"
+                + " VALUES(?,'r','2026-12',current_date,current_date,current_date) RETURNING id",
+            Long.class,
+            t);
+    long line =
+        jdbc.queryForObject(
+            "INSERT INTO payroll_run_lines(tenant_id,run_id,employee_id,emp_no,employee_name)"
+                + " VALUES(?,?,1,'e','n') RETURNING id",
+            Long.class,
+            t,
+            run);
+    jdbc.update(
+        "INSERT INTO"
+            + " payroll_run_line_items(tenant_id,line_id,element_id,element_name,kind,taxable_yn,calculated_amount,amount)"
+            + " VALUES(?,?,?,'n','PAYMENT','Y',1,1)",
+        t,
+        line,
+        used);
+    batch(t, d2)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ELEMENT_IN_USE"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT use_yn FROM payroll_elements WHERE tenant_id=? AND id=?",
+                String.class,
+                t,
+                used))
+        .isEqualTo("Y");
   }
 }
