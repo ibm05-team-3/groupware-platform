@@ -78,8 +78,10 @@ app:
   frontend:
     url: http://localhost:5173
   cookie:
-    secure: false
-    same-site: Lax
+    # 로컬 테넌트 주소(tenent.localhost)에서 localhost API로 보내는 요청에 세션 쿠키를 싣는다.
+    # 운영은 config 서버 user-service-prod.yaml 의 Strict, Secure 가 이 값을 덮는다.
+    secure: true
+    same-site: None
     session-cookie-name: session
     oauth-transaction-name: oauth_tx
     oauth-transaction-max-age: 10m
