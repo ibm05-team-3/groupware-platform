@@ -22,6 +22,7 @@ class ToolResult(BaseModel):
 
     status: Literal["OK", "FAILED", "WAITING_CONFIRM", "NEED_INFO"]
     output: dict[str, Any] = Field(default_factory=dict)
+    citations: list[dict[str, Any]] = Field(default_factory=list)
     confirmation_id: UUID | None = None
     cards: list[dict[str, Any]] = Field(default_factory=list)
     reason: str | None = None

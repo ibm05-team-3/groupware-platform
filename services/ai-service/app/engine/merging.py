@@ -33,8 +33,14 @@ class MergeOutput(BaseModel):
 
 def private_strings(ctx: RunContext) -> list[str]:
     """보안 필터용 요청 비밀 목록. 프롬프트/trace로 전달하지 않고 로컬 비교에만 사용한다."""
-    return [str(ctx.tenant_id), str(ctx.user_id), ctx.authorization,
+    return [str(ctx.tenant_id), str(ctx.user_id), ctx.authorization, ctx.authorization.partition(' ')[2],
             *[v for v in ctx.pii_tokens.values() if isinstance(v, str) and v]]
+
+
+def protected_markers(ctx: RunContext) -> set[str]:
+    """표시 복원 뒤 주체/인증으로 바뀌는 표시도 차단한다. 일반 이름 표시와 구분한다."""
+    principals = {str(ctx.tenant_id), str(ctx.user_id), ctx.authorization, ctx.authorization.partition(' ')[2]} - {''}
+    return {marker for marker, raw in ctx.pii_tokens.items() if raw in principals}
 
 
 def sanitize(value: Any, ctx: RunContext) -> Any:
@@ -45,6 +51,8 @@ def sanitize(value: Any, ctx: RunContext) -> Any:
         return [sanitize(v, ctx) for v in value]
     if isinstance(value, str):
         # 1) 마스커 구현에 기대지 않고 주체/인증을 먼저 차단한다. 토큰 원문으로 복원하지 않는다.
+        for marker in protected_markers(ctx):
+            value = value.replace(marker, '[비공개]')
         for secret in sorted(private_strings(ctx), key=len, reverse=True):
             if secret:
                 value = value.replace(secret, '[비공개]')

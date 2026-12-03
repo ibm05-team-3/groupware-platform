@@ -86,6 +86,9 @@ async def chat(body: ChatRequest, request: Request,
                 answer, final_status = intent["clarify_question"], "NEED_INFO"
             elif intent["kind"] == "OUT_OF_SCOPE":
                 answer, final_status = OUT_OF_SCOPE_ANSWER, "REJECTED"
+            elif 'merged_answer' in payload:
+                # Merger가 검증·조립한 마스킹 최종 문장/카드를 기존 표시·저장 경로로 전달한다.
+                answer, final_status, cards = payload['merged_answer'], payload['merged_status'], payload['merged_cards']
             elif payload.get("results"):
                 answer, final_status, cards = execution_answer(payload["results"])
             answer, cards = private_value(answer, ctx), private_value(cards, ctx)

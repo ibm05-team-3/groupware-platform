@@ -9,10 +9,10 @@ from decimal import Decimal
 from typing import Any
 
 from app.auth.context import RunContext
-from app.engine.merging import BEARER, OMITTED, PRIVATE_KEY, private_strings
+from app.engine.merging import BEARER, OMITTED, PRIVATE_KEY, private_strings, protected_markers
 
 MASK = re.compile(r'\[[^\[\]\n]+_\d+\]')
-NUMBER = re.compile(r'(?<![\dA-Za-z_])(?:\d{4}-\d{2}(?:-\d{2})?(?![\d-])|[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d,])')
+NUMBER = re.compile(r'(?<!\d)(?:\d{4}-\d{2}(?:-\d{2})?(?![\d-])|[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d,])')
 JSON_VALUE = re.compile(r'"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null')
 COUNT_UNIT = re.compile(r'\s*(?:개|건|명|행|작업|문장|단계)')
 
@@ -69,7 +69,9 @@ def validate_answer(answer: str, inputs: dict[str, Any], ctx: RunContext) -> str
     """요약 → 길이/주체/새 표시/표/수치 검사. 실패 문장·비밀은 반환하거나 기록하지 않는다."""
     if len(answer) > 1500:
         return 'MERGE_TOO_LONG'
-    if PRIVATE_KEY.search(answer) or BEARER.search(answer) or any(s and s in answer for s in private_strings(ctx)):
+    if (PRIVATE_KEY.search(answer) or BEARER.search(answer)
+            or any(s and s in answer for s in private_strings(ctx))
+            or any(marker in answer for marker in protected_markers(ctx))):
         return 'MERGE_PRIVATE_DATA'
     source = '\n'.join(row['output'] for row in inputs['tool_results'])
     if set(MASK.findall(answer)) - set(MASK.findall(source)):
