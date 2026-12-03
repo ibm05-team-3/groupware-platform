@@ -1,0 +1,29 @@
+meta {
+  name: 실패 — 기본 항목 삭제
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/payroll/elements/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "rows": [
+      { "rowStatus": "D", "id": {{pensionId}}, "version": {{pensionVersion}} }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq SYSTEM_ELEMENT_LOCKED
+}
+
+docs {
+  국민연금(system=true) 삭제 → 409 SYSTEM_ELEMENT_LOCKED. 코드·구분·계산 방식 변경도 같은 code.
+  이름·순서·사용 여부는 바꿀 수 있다.
+}

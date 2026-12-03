@@ -1,0 +1,36 @@
+meta {
+  name: 추가한 항목 찾기
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements?q={{newCode}}
+  body: none
+  auth: none
+}
+
+params:query {
+  q: {{newCode}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.content.length: eq 1
+}
+
+tests {
+  const r = res.body.content[0];
+  test("방금 추가한 항목, 일반 항목(system=false), version 0", function() {
+    expect(r.code).to.equal(bru.getVar('newCode'));
+    expect(r.system).to.equal(false);
+    expect(r.version).to.equal(0);
+  });
+  // 06 수정·07 충돌·08 다른 회사·09 삭제에서 사용
+  bru.setVar('elementId', r.id);
+  bru.setVar('elementVersion', r.version);
+}
+
+docs {
+  q는 코드·이름 부분 일치. %, _ 도 글자 그대로 찾는다.
+}

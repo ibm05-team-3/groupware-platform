@@ -1,0 +1,47 @@
+meta {
+  name: 급여 항목 수정
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/payroll/elements/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "rows": [
+      {
+        "rowStatus": "U",
+        "id": {{elementId}},
+        "version": {{elementVersion}},
+        "code": "{{newCode}}",
+        "name": "추가 수당(수정)",
+        "kind": "PAYMENT",
+        "category": "VARIABLE",
+        "taxable": true,
+        "calcType": "MANUAL",
+        "ordinaryWage": false,
+        "sortOrder": 110,
+        "remark": "Bruno 수정",
+        "use": true
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.updated: eq 1
+}
+
+tests {
+  // 저장 응답에는 version이 없다 → 서버 규칙(version + 1)으로 다음 값을 기억
+  bru.setVar('elementVersionAfterUpdate', Number(bru.getVar('elementVersion')) + 1);
+}
+
+docs {
+  U 행은 편집 행 전체를 보낸다. id·version 필수. 저장되면 version + 1.
+}
