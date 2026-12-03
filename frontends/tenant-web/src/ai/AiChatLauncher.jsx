@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { useAiChat } from './useAiChat.js'
+import AiCard from './AiCard.jsx'
+import { appUrl } from '../tenantHost.js'
 
 export default function AiChatLauncher() {
   const [open, setOpen] = useState(false)
@@ -24,8 +26,8 @@ export default function AiChatLauncher() {
     chat.send(draft)
     setDraft('')
   }
-  if (!open) return <button className="fixed bottom-6 right-6 z-50 rounded-full bg-brand p-4 text-white shadow-lg" aria-label="AI 도우미 열기" onClick={() => setOpen(true)}>AI</button>
-  return <aside role="dialog" aria-label="AI 도우미" className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-white text-ink shadow-xl sm:w-[400px]">
+  return <>{!open && <button className="fixed bottom-6 right-6 z-50 rounded-full bg-brand p-4 text-white shadow-lg" aria-label="AI 도우미 열기" onClick={() => setOpen(true)}>AI</button>}
+    <aside role="dialog" aria-label="AI 도우미" aria-hidden={!open} className={`${open ? 'flex' : 'hidden'} fixed inset-y-0 right-0 z-50 w-full flex-col border-l border-line bg-white text-ink shadow-xl sm:w-[400px]`}>
     <header className="flex flex-wrap items-center gap-2 border-b border-line p-3">
       <h2 className="mr-auto font-bold">AI 도우미</h2>
       <button onClick={chat.list}>대화 목록</button><button onClick={chat.reset}>새 대화</button>
@@ -35,9 +37,11 @@ export default function AiChatLauncher() {
       {chat.messages.map(m => <article key={m.key ?? m.id} className="mb-4 rounded border border-line p-3">
         <strong>{m.role === 'USER' ? '나' : 'AI'}</strong><p className="whitespace-pre-wrap break-words">{m.content}</p>
         {m.stopped && <p>중단됨</p>}
+        {(m.cards || []).map((card,i) => <AiCard key={`${card.confirmationId || i}`} card={card} historical={m.historical} />)}
       </article>)}
       <p aria-live="polite">{chat.progress}</p>
       {chat.error && <p role="alert">{chat.error}</p>}
+      {chat.login && <a href={appUrl('/login',window.location)}>로그인 화면으로</a>}
       <div ref={bottom} />
     </div>
     <form onSubmit={submit} className="border-t border-line p-3">
@@ -48,5 +52,5 @@ export default function AiChatLauncher() {
       <div className="flex items-center justify-between"><span className="text-tool">{draft.length}/10,000</span>
         <button disabled={chat.busy || !draft.trim()} className="rounded bg-brand px-4 py-2 text-white disabled:opacity-50">보내기</button></div>
     </form>
-  </aside>
+  </aside></>
 }
