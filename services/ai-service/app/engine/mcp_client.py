@@ -6,29 +6,19 @@
 
 import asyncio
 from contextlib import asynccontextmanager
-from contextvars import ContextVar
 import json
-import logging
 import re
 from typing import Any, AsyncIterator
 
 import httpx2
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
-from mcp.shared.exceptions import McpError
-from mcp.types import CallToolResult
+from mcp.shared.exceptions import MCPError
+from mcp.types import CallToolResult, PaginatedRequestParams
 
 from app.config import Settings
 from app.registry.invoker import ToolResult
-
-_private_mcp = ContextVar('private_mcp', default=False)
-
-
-class PrivateMcpLogs(logging.Filter):
-    """SDK/전송 라이브러리 자동 로그 → 도구 호출 문맥에서는 원문을 출력하지 않는다."""
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        return not _private_mcp.get()
+from app.privacy.mcp_logging import private_mcp, install_log_filters
 
 
 class McpFailure(Exception):
@@ -47,12 +37,19 @@ class LimitedStream(httpx2.AsyncByteStream):
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
         size = 0
-        async for chunk in self.response.aiter_bytes():
-            size += len(chunk)
-            if size > self.limit:
-                self.owner.failure = 'RESPONSE_TOO_LARGE'
-                raise McpFailure(self.owner.failure)
-            yield chunk
+        try:
+            async for chunk in self.response.aiter_bytes():
+                size += len(chunk)
+                if size > self.limit:
+                    self.owner.failure = 'RESPONSE_TOO_LARGE'
+                    raise McpFailure(self.owner.failure)
+                yield chunk
+        except httpx2.TimeoutException:
+            self.owner.failure = 'TIMEOUT'
+            raise McpFailure(self.owner.failure) from None
+        except httpx2.RequestError:
+            self.owner.failure = 'SERVICE_UNAVAILABLE'
+            raise McpFailure(self.owner.failure) from None
 
     async def aclose(self) -> None:
         await self.response.aclose()
@@ -104,23 +101,14 @@ class McpHttpClient(httpx2.AsyncClient):
                                stream=LimitedStream(response, self, self.max_bytes))
 
 
-def _install_log_filters() -> None:
-    """현재 로드된 SDK/HTTP 로그에 문맥 필터를 붙인다. 다른 요청의 로깅 수준은 바꾸지 않는다."""
-    for name in list(logging.Logger.manager.loggerDict):
-        if name.startswith(('mcp', 'httpx', 'httpcore')):
-            logger = logging.getLogger(name)
-            if not any(isinstance(f, PrivateMcpLogs) for f in logger.filters):
-                logger.addFilter(PrivateMcpLogs())
-
-
 @asynccontextmanager
-async def open_session(server: str, authorization: str, settings: Settings, *, transport: Any = None):
+async def open_session(server: str, authorization: str, settings: Settings, *, transport: Any = None) -> AsyncIterator[ClientSession]:
     """서버 키·원본 헤더 → 초기화된 호출 전용 세션. 종료/예외도 SDK 로그에 원문을 남기지 않는다."""
     endpoint = settings.mcp_servers.get(server)
     if endpoint is None:
         raise McpFailure('MCP_SERVER_NOT_CONFIGURED')
-    _install_log_filters()
-    marker = _private_mcp.set(True)
+    install_log_filters()
+    marker = private_mcp.set(True)
     client = McpHttpClient(str(endpoint), authorization, settings, transport=transport)
     try:
         async with client, streamable_http_client(str(endpoint), http_client=client,
@@ -135,7 +123,7 @@ async def open_session(server: str, authorization: str, settings: Settings, *, t
     except Exception as exc:
         raise McpFailure(client.failure or error_reason(exc)) from None
     finally:
-        _private_mcp.reset(marker)
+        private_mcp.reset(marker)
 
 
 def error_reason(exc: BaseException) -> str:
@@ -146,7 +134,7 @@ def error_reason(exc: BaseException) -> str:
     if isinstance(exc, McpFailure): return exc.reason
     if isinstance(exc, (TimeoutError, httpx2.TimeoutException)): return 'TIMEOUT'
     if isinstance(exc, httpx2.RequestError): return 'SERVICE_UNAVAILABLE'
-    if isinstance(exc, McpError) and exc.error.code == -32601: return 'NOT_FOUND'
+    if isinstance(exc, MCPError) and exc.error.code == -32601: return 'NOT_FOUND'
     return 'MCP_PROTOCOL_ERROR'
 
 
@@ -176,6 +164,17 @@ async def call(server: str, tool: str, args: dict[str, Any], authorization: str,
     try:
         async with asyncio.timeout(settings.mcp_timeout_seconds):
             async with open_session(server, authorization, settings, transport=transport) as session:
+                # 1) SDK 2.3 서버는 없는 도구도 isError 텍스트로 돌려줄 수 있다. 본문 해석 대신 목록으로 확인한다.
+                cursor, found = None, False
+                for _ in range(20):
+                    page = await session.list_tools(params=PaginatedRequestParams(cursor=cursor))
+                    if any(item.name == tool for item in page.tools):
+                        found = True
+                        break
+                    cursor = page.next_cursor
+                    if not cursor: break
+                if not found:
+                    return ToolResult(status='FAILED', reason='NOT_FOUND')
                 result = await session.call_tool(tool, args)
                 if not isinstance(result, CallToolResult):
                     raise McpFailure('MCP_PROTOCOL_ERROR')

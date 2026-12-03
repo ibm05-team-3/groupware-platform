@@ -7,11 +7,20 @@ import argparse
 import asyncio
 from pathlib import Path
 from typing import Any
+from mcp.types import PaginatedRequestParams
 
 from app.config import Settings
 from app.engine.mcp_client import open_session, error_reason
 from app.registry import load_registry
 from app.registry.input_schema import parse_input_schema
+
+
+class SafeArgumentParser(argparse.ArgumentParser):
+    """잘못된 CLI 인자도 원문을 반사하지 않는다. 토큰을 실수로 인자에 넣어도 재출력하지 않는다."""
+
+    def error(self, message: str) -> None:
+        print('MCP_CHECK_ARGUMENTS_INVALID')
+        raise SystemExit(2)
 
 
 async def check(settings: Settings, authorization: str) -> list[dict[str, Any]]:
@@ -28,7 +37,7 @@ async def check(settings: Settings, authorization: str) -> list[dict[str, Any]]:
                 async with open_session(server, authorization, settings) as session:
                     cursor = None
                     for _ in range(20):
-                        page = await session.list_tools(cursor=cursor)
+                        page = await session.list_tools(params=PaginatedRequestParams(cursor=cursor))
                         tools.update({tool.name: tool for tool in page.tools})
                         cursor = page.next_cursor
                         if not cursor: break
@@ -49,7 +58,7 @@ async def check(settings: Settings, authorization: str) -> list[dict[str, Any]]:
 
 def main() -> None:
     """python -m app.registry.check_mcp --token-file 파일 → 비밀 값 없는 표. 실패면 종료 코드 1."""
-    parser = argparse.ArgumentParser(description='MCP 등록 이름·입력 키 수동 점검')
+    parser = SafeArgumentParser(description='MCP 등록 이름·입력 키 수동 점검')
     parser.add_argument('--token-file', type=Path, required=True)
     args = parser.parse_args()
     try:

@@ -4,7 +4,7 @@
 """
 
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -60,7 +60,7 @@ class Settings(BaseSettings):
 
     @field_validator('eureka_instance_port', mode='before')
     @classmethod
-    def empty_eureka_port(cls, value):
+    def empty_eureka_port(cls, value: Any) -> Any:
         """빈 환경 값 → 실제 실행 포트 대체. 포트 범위는 필드 검증으로 제한한다."""
         return None if value == '' else value
 

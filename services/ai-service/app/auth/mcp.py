@@ -12,6 +12,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from app.auth.context import RunContext
 from app.auth.jwt import Authenticator
 from app.errors import Problem
+from app.privacy.mcp_logging import private_mcp, install_log_filters
 
 _context: ContextVar[RunContext | None] = ContextVar('verified_mcp_context', default=None)
 
@@ -47,8 +48,11 @@ class McpJwtMiddleware:
             await response(scope, receive, send)
             return
         marker = _context.set(ctx)
+        install_log_filters()
+        log_marker = private_mcp.set(True)
         scope.setdefault('state', {})['mcp_context'] = ctx
         try:
             await self.app(scope, receive, send)
         finally:
             _context.reset(marker)
+            private_mcp.reset(log_marker)

@@ -1,6 +1,6 @@
 """[앱] uvicorn → 공개 health·기존 호환 API·인증 chat·MCP 마운트를 구성한다.
 
-lifespan은 설정·JWT·DB를 준비하고 MCP 세션을 유지한다. 호환 API 인증 정책은 변경하지 않는다.
+lifespan은 설정·JWT·DB·Eureka와 MCP 수명을 관리한다. health 이외의 등록 경로는 JWT를 검증한다.
 """
 
 from collections.abc import AsyncIterator
@@ -86,12 +86,12 @@ def health() -> dict[str, str]:
 
 
 def create_task(body: TaskRequest) -> TaskResponse:
-    """기존 POST /tasks → 기존 키워드 라우팅. GP-63의 새 인증/SSE 경로와 별도로 호환을 유지한다."""
+    """POST /ai-service/tasks → tenant JWT 검증 후 기존 키워드 라우팅. ai 권한 이름은 팀 확정 필요다."""
     return run_task(body.message)
 
 
 def create_report() -> ComplianceReport:
-    """기존 POST /compliance/reports → 기존 준수 점검 스텁. 인증 정책과 응답은 유지한다."""
+    """POST /ai-service/compliance/reports → tenant JWT 검증 후 기존 고정 보고서. ai 권한 이름은 미확정이다."""
     return build_report()
 
 

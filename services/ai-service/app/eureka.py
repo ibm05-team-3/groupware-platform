@@ -6,6 +6,7 @@
 import asyncio
 import logging
 import sys
+from typing import Any
 
 from py_eureka_client.eureka_client import EurekaClient
 from py_eureka_client.logger import set_custom_logger
@@ -41,7 +42,7 @@ class EurekaRegistration:
                                   instance_host=settings.eureka_instance_host, instance_port=runtime_port(settings),
                                   health_check_url='/health', should_discover=False, on_error=self.on_error)
 
-    async def on_error(self, *args) -> None:
+    async def on_error(self, *args: Any) -> None:
         """등록/하트비트 실패 → 같은 수명에서 안전 경고 한 번. 라이브러리 인자를 문자열화하지 않는다."""
         if not self.warned:
             logger.warning('EUREKA_REGISTRATION_UNAVAILABLE')
