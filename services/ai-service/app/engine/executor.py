@@ -29,8 +29,9 @@ async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
             elif not ctx.has_permission(definition.permission):
                 result = ToolResult(status="FAILED", reason="PERMISSION_DENIED")
             elif definition.requires_confirmation:
-                # 1) 확인 저장 연결 전에도 쓰기 도구를 직접 실행하지 않는다.
-                result = ToolResult(status="FAILED", reason="CONFIRMATION_UNAVAILABLE")
+                if ctx.confirmations is None:
+                    raise RuntimeError("확인 저장소가 필요합니다.")
+                result = await ctx.confirmations.create(definition, task["args"], ctx)
             elif ctx.runner is None:
                 raise RuntimeError("공통 실행기가 필요합니다.")
             else:

@@ -18,6 +18,7 @@ from app.config import get_settings
 from app.db import Database
 from app.engine.memory import MemoryService
 from app.engine.runner import ToolRunner
+from app.engine.confirmation_store import ConfirmationStore
 from app.engine.memory_repository import MemoryRepository
 from app.engine.memory_store import RedisMemoryStore
 from app.engine.summarizer import LlmSummarizer, NoopSummarizer
@@ -42,6 +43,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.db = Database(settings)
     application.state.tool_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
     application.state.runner = ToolRunner(application.state.tool_client, settings)
+    application.state.confirmations = ConfirmationStore(application.state.db, settings)
     # 1) Redis는 캐시다. 미설정·잘못된 접속 설정도 주소 원문 없이 경고하고 DB 대체로 기동한다.
     store = None
     if settings.redis_url.get_secret_value():

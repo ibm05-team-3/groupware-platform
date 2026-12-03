@@ -21,6 +21,7 @@ from app.auth import RunContext, require_context
 from app.engine.graph import run_graph
 from app.engine.intent import OUT_OF_SCOPE_ANSWER
 from app.engine.memory_store import Turn
+from app.engine.runner import private_value
 from app.trace import TraceRecorder
 
 router = APIRouter(prefix="/ai")
@@ -49,6 +50,9 @@ async def chat(body: ChatRequest, request: Request,
     # 1) 경로도 사용자 입력이므로 저장 전 마스킹한다. 인증 주체는 body에서 읽지 않는다.
     ctx.entry_route = masker.mask(body.context.route, ctx).text[:255]
     masked = masker.mask(body.message, ctx)
+    ctx.masker, ctx.pii_tokens = masker, dict(masked.tokens)
+    ctx.runner = request.app.state.runner
+    ctx.confirmations = request.app.state.confirmations
     trace = TraceRecorder(db, masker, ctx)
     ctx.trace = trace
     ctx.registry = request.app.state.registry
@@ -86,6 +90,9 @@ async def chat(body: ChatRequest, request: Request,
             for offset in range(0, len(display), 12):
                 yield event("delta", {"text": display[offset:offset + 12]})
                 await asyncio.sleep(0)
+            cards = [card for result in payload.get("results", []) for card in result.get("cards", [])]
+            for card in cards:
+                yield event("card", private_value(card, ctx, restore=True))
             # 5) 원문 복원된 표시값은 저장하지 않는다. 메시지와 분류별 종료 상태는 한 번에 commit한다.
             async with db.sessions() as session, session.begin():
                 message_id = await save_message(session, ctx, "ASSISTANT", answer, masker)
