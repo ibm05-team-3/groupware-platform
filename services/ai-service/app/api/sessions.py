@@ -2,17 +2,43 @@
 
 from uuid import UUID
 from typing import Any
+import logging
+from dataclasses import replace
 
-from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Query, Request, Response
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.repository import owner_scope, require_owned_session, set_feedback
 from app.api.schemas import FeedbackRequest
 from app.auth import RunContext, require_context
 from app.db import get_session, messages, sessions
+from app.errors import Problem
+from app.engine.memory_store import memory_key
 
 router = APIRouter(prefix="/ai/chat")
+
+
+@router.delete('/sessions/{id}', status_code=204)
+async def delete_session(id: UUID, request: Request, ctx: RunContext = Depends(require_context),
+                         session: AsyncSession = Depends(get_session)) -> Response:
+    """POST 패널 삭제 버튼 → DELETE /ai-service/ai/chat/sessions/{id} → 본인 대화 숨김.
+
+    tenant 본인만 허용. 204(본문 없음), 404 SESSION_NOT_FOUND, 기존 인증/DB 오류 계약.
+    메시지/실행은 보존하고 요약을 지운다. DB commit 이후 자기 Redis 키만 삭제하며 캐시 실패는 204를 유지한다.
+    """
+    async with session.begin():
+        changed = (await session.execute(update(sessions).where(owner_scope(ctx), sessions.c.id == id)
+                   .values(use_yn='N', summary=None).returning(sessions.c.id))).scalar_one_or_none()
+        if changed is None:
+            raise Problem(404, 'SESSION_NOT_FOUND', '대화를 찾을 수 없습니다.')
+    store = request.app.state.memory.store
+    if store is not None:
+        try:
+            await store.delete(memory_key(replace(ctx, session_id=id)))
+        except Exception:
+            logging.getLogger(__name__).warning('MEMORY_DELETE_SKIPPED')
+    return Response(status_code=204)
 
 
 @router.get("/sessions")

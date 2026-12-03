@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router'
 
 import UserLayout from './components/UserLayout'
 import SubdomainHeader from './components/SubdomainHeader'
+import AiDock from './ai/AiDock'
 
 import HomePage from './pages/user/HomePage'
 import SubdomainPage from './pages/SubdomainPage'
@@ -32,7 +33,8 @@ function SubdomainApp() {
   return (
     <div className="flex min-h-dvh flex-col bg-white text-ink">
       <SubdomainHeader />
-      <main className="flex flex-1 flex-col">
+      <AiDock>
+      <main className="flex min-h-full flex-col">
         <Routes>
           <Route path="/members" element={<HelloPage title="조직원 관리" />} />
           <Route path="/payroll" element={<HelloPage title="급여 관리" />} />
@@ -52,6 +54,7 @@ function SubdomainApp() {
           <Route path="*" element={<SubdomainPage />} />
         </Routes>
       </main>
+      </AiDock>
     </div>
   )
 }
