@@ -114,6 +114,14 @@ class HttpRequest(BaseModel):
         return self
 
 
+class McpRequest(BaseModel):
+    """명시적 MCP 등록 → 서버 키·도구 이름만 허용. HTTP 요청 필드를 섞거나 주소를 받지 않는다."""
+
+    model_config = ConfigDict(extra='forbid', strict=True)
+    server: str = Field(pattern=DOMAIN_PATTERN)
+    tool: str = Field(pattern=r'^[A-Za-z0-9_\-.]{1,64}$')
+
+
 class ToolDefinition(Definition):
     """http/mcp/python 도구 등록. kind에 필요한 실행 정의 누락은 기동 실패다."""
 
@@ -140,6 +148,8 @@ class ToolDefinition(Definition):
                 for name in placeholders
             ):
                 raise ValueError("HTTP 자리표시자를 입력 스키마에 등록하세요.")
+        elif self.kind == 'mcp':
+            McpRequest.model_validate(self.request)
         return self
 
 
