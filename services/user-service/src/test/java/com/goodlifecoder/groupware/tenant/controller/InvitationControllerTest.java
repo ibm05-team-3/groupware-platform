@@ -13,6 +13,7 @@ import com.goodlifecoder.groupware.security.session.LoginEntrance;
 import com.goodlifecoder.groupware.tenant.dto.InvitationAcceptRequest;
 import com.goodlifecoder.groupware.tenant.dto.InvitationCreateRequest;
 import com.goodlifecoder.groupware.tenant.dto.InvitationResponse;
+import com.goodlifecoder.groupware.tenant.dto.PendingInvitationResponse;
 import com.goodlifecoder.groupware.tenant.dto.TenantResponse;
 import com.goodlifecoder.groupware.tenant.service.InvitationService;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.AlreadyMemberException;
@@ -202,6 +203,30 @@ class InvitationControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(response.getBody()).isNull();
+    }
+
+    @Test
+    void listsPendingInvites() {
+        HttpServletRequest request = signedInWith(List.of("user:listInvitations"));
+        List<PendingInvitationResponse> invites = List.of(new PendingInvitationResponse("person@example.com", 15L));
+        when(invitationService.list(USER_ID, TENANT_ID, List.of("user:listInvitations"))).thenReturn(invites);
+
+        ResponseEntity<?> response = controller.list(request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(invites);
+    }
+
+    @Test
+    void mapsAMissingListPermissionToForbidden() {
+        HttpServletRequest request = signedInWith(List.of("user:listInvitations"));
+        when(invitationService.list(USER_ID, TENANT_ID, List.of("user:listInvitations")))
+                .thenThrow(new InvitationForbiddenException());
+
+        ResponseEntity<?> response = controller.list(request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getBody()).isEqualTo(Map.of("code", "FORBIDDEN"));
     }
 
     @Test

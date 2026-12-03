@@ -5,6 +5,7 @@ import com.goodlifecoder.groupware.security.dao.RefreshTokenDAO;
 import com.goodlifecoder.groupware.security.mail.InvitationMailSender;
 import com.goodlifecoder.groupware.security.service.SignupService;
 import com.goodlifecoder.groupware.tenant.dto.InvitationResponse;
+import com.goodlifecoder.groupware.tenant.dto.PendingInvitationResponse;
 import com.goodlifecoder.groupware.tenant.dto.TenantResponse;
 import com.goodlifecoder.groupware.tenant.entity.InvitationEntity;
 import com.goodlifecoder.groupware.tenant.entity.MembershipStatus;
@@ -17,6 +18,7 @@ import com.goodlifecoder.groupware.tenant.repository.UserTenantMembershipReposit
 import com.goodlifecoder.groupware.user.entity.UserEntity;
 import com.goodlifecoder.groupware.user.repository.UserRepository;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +45,7 @@ public class InvitationService {
 
     static final String CREATE_PERMISSION = "user:createInvitation";
     static final String DELETE_PERMISSION = "user:deleteInvitation";
+    static final String LIST_PERMISSION = "user:listInvitations";
     private static final String SERVICE_WILDCARD = "user:*";
 
     /**
@@ -158,6 +161,18 @@ public class InvitationService {
         InvitationEntity invitation = invitations.findByTenant_IdAndEmail(membership.getTenant().getId(), normalized)
                 .orElseThrow(InvitationNotFoundException::new);
         invitations.delete(invitation);
+    }
+
+    /**
+     * 세션 테넌트의 수락 전 초대를 이메일 순으로 돌려준다.
+     * 직원 번호가 비어 있으면 미배정 초대다. 초대가 없으면 빈 목록이다.
+     */
+    @Transactional(readOnly = true)
+    public List<PendingInvitationResponse> list(UUID userId, UUID tenantId, Collection<String> permissions) {
+        UserTenantMembershipEntity membership = requirePermission(userId, tenantId, permissions, LIST_PERMISSION);
+        return invitations.findByTenant_IdOrderByEmailAsc(membership.getTenant().getId()).stream()
+                .map(invitation -> new PendingInvitationResponse(invitation.getEmail(), invitation.getEmployeeId()))
+                .toList();
     }
 
     /** 토큰 권한과 활성 소속이 있을 때만 통과시킨다. user:* 는 이 서비스 안에서 통과한다. */

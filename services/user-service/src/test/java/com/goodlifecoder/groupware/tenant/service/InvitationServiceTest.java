@@ -12,6 +12,7 @@ import com.goodlifecoder.groupware.common.config.MailProperties;
 import com.goodlifecoder.groupware.security.dao.RefreshTokenDAO;
 import com.goodlifecoder.groupware.security.mail.InvitationMailSender;
 import com.goodlifecoder.groupware.tenant.dto.InvitationResponse;
+import com.goodlifecoder.groupware.tenant.dto.PendingInvitationResponse;
 import com.goodlifecoder.groupware.tenant.dto.TenantResponse;
 import com.goodlifecoder.groupware.tenant.entity.InvitationEntity;
 import com.goodlifecoder.groupware.tenant.entity.MembershipStatus;
@@ -340,6 +341,38 @@ class InvitationServiceTest {
         assertThat(existing.getEmployeeId()).isEqualTo(15L);
         assertThat(existing.getTokenHash()).isEqualTo("old-hash");
         verify(invitations, never()).delete(any());
+    }
+
+    @Test
+    void listReturnsPendingInvitesForTheTenant() {
+        when(memberships.findByIdUserIdAndIdTenantId(USER_ID, TENANT_ID)).thenReturn(Optional.of(root()));
+        when(invitations.findByTenant_IdOrderByEmailAsc(TENANT_ID)).thenReturn(List.of(
+                pendingInvite("assigned@example.com", 15L),
+                pendingInvite("open@example.com", null)));
+
+        List<PendingInvitationResponse> response = service(true).list(
+                USER_ID, TENANT_ID, List.of(InvitationService.LIST_PERMISSION));
+
+        assertThat(response).containsExactly(
+                new PendingInvitationResponse("assigned@example.com", 15L),
+                new PendingInvitationResponse("open@example.com", null));
+    }
+
+    @Test
+    void listIsEmptyWhenTheTenantHasNoInvites() {
+        when(memberships.findByIdUserIdAndIdTenantId(USER_ID, TENANT_ID)).thenReturn(Optional.of(root()));
+        when(invitations.findByTenant_IdOrderByEmailAsc(TENANT_ID)).thenReturn(List.of());
+
+        assertThat(service(true).list(USER_ID, TENANT_ID, List.of("user:*"))).isEmpty();
+    }
+
+    @Test
+    void listRejectsCreatePermissionAlone() {
+        when(memberships.findByIdUserIdAndIdTenantId(USER_ID, TENANT_ID)).thenReturn(Optional.of(root()));
+
+        assertThatThrownBy(() -> service(true).list(USER_ID, TENANT_ID, PERMISSIONS))
+                .isInstanceOf(InvitationForbiddenException.class);
+        verify(invitations, never()).findByTenant_IdOrderByEmailAsc(any());
     }
 
     @Test

@@ -23,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -70,6 +71,27 @@ public class InvitationController {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("code", "MAIL_DISABLED"));
         } catch (InvitationMailException ex) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("code", "MAIL_SEND_FAILED"));
+        }
+    }
+
+    /**
+     * 세션 테넌트의 수락 전 초대를 돌려준다.
+     * 세션이 없으면 401, 권한이 없으면 403. 초대가 없으면 빈 목록이다.
+     */
+    @GetMapping("/user/invitations")
+    public ResponseEntity<?> list(HttpServletRequest request) {
+        CurrentSessionUser.Principal principal = currentSessionUser.principal(request).orElse(null);
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        List<String> permissions = currentSessionUser.permissions(request).orElse(null);
+        if (permissions == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        try {
+            return ResponseEntity.ok(invitationService.list(principal.userId(), principal.tenantId(), permissions));
+        } catch (InvitationForbiddenException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("code", "FORBIDDEN"));
         }
     }
 
