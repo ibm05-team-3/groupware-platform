@@ -7,7 +7,7 @@ from typing import Any
 
 
 def execution_answer(results: list[dict[str, Any]]) -> tuple[str, str, list[dict[str, Any]]]:
-    """마스킹 results → 마스킹 답변/카드. 확인 대기 → 되묻기 → 실패 안내 → 조회 완료 순서로 선택한다."""
+    """마스킹 results → 후속 입력 누락/기존 상태별 안내·카드. SKIPPED는 실패 집계에서 제외한다."""
     cards = [card for result in results for card in result.get("cards", [])]
     skipped = [r for r in results if r['status'] == 'SKIPPED']
     notices = ' '.join(r['target'] + ': 앞 단계가 끝나지 않아 실행하지 않았습니다.'

@@ -1,8 +1,8 @@
-﻿"""[GP-72 배정] planner → 권한 재검사·인자 검증 → tasks → executor. 실제 실행은 GP-73."""
+﻿"""[배정] Planner → 첫 wave/독립 작업 → 현재 권한·인자 검증 → Executor. 이후 wave도 prepare_step을 공유한다."""
 from dataclasses import dataclass, field
 from typing import Any
 from app.auth.context import RunContext
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.engine import dispatching
 from app.engine.intent import Intent
 from app.registry.input_schema import parse_input_schema, validate_args
@@ -19,7 +19,7 @@ class PreparedStep:
     reason: str | None = None
 
 
-async def prepare_step(step: dict[str, Any], payload: dict[str, Any], ctx: RunContext, settings: Any) -> PreparedStep:
+async def prepare_step(step: dict[str, Any], payload: dict[str, Any], ctx: RunContext, settings: Settings) -> PreparedStep:
     """계획 단계·이전 결과 → 현재 정의/권한 재검사 → 인자 추출/검증 → step_id가 붙은 작업."""
     definition, kind = None, 'tool'
     if ctx.registry:

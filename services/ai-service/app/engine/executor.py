@@ -1,4 +1,4 @@
-"""[GP-73 실행] Dispatcher → 최대 3개 독립 작업 병렬 실행 → 마스킹 results → Memory.
+"""[실행] Dispatcher → wave별 최대 3개 병렬 실행·선행 결과 배정 → 마스킹 results → Memory.
 
 작업별 trace는 값 없는 요약이며 공개 SSE step은 상위 EXECUTE 하나만 유지한다.
 """
@@ -14,7 +14,7 @@ from app.registry.invoker import ToolResult
 
 
 async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
-    """tasks → 순서를 보존한 results. 개별 실패는 다른 작업 결과를 취소하지 않는다."""
+    """tasks/pending_steps → 최대 3 wave·전체 제한 → results. 독립 작업 실패는 다른 결과를 취소하지 않는다."""
     if ctx.trace is None:
         raise RuntimeError("실행 기록기가 필요합니다.")
     tasks = payload.get("tasks") or []
@@ -22,6 +22,8 @@ async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
     settings = get_settings() if plan else None
     completed: dict[str, dict[str, Any]] = {}
     recorded: set[str] = set()
+    preparing: dict[str, dict[str, Any]] = {}
+    dispatched: set[str] = set()
     limit = asyncio.Semaphore(3)
 
     async def execute(task: dict[str, Any]) -> dict[str, Any]:
@@ -73,12 +75,14 @@ async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
 
     async def prepare_next(step: dict[str, Any]) -> dict[str, Any] | None:
         """OK 의존 단계만 → 앞 결과를 인자 모델에 전달 → 값 없는 추가 DISPATCH 행."""
+        preparing[step['id']] = step
         previous = [completed[parent] for parent in step['depends_on']]
         prepared = await prepare_step(step, {**payload, 'previous_results': previous}, ctx, settings)
         await ctx.trace.step('DISPATCH', step['capability'], None, {
             'step_id': step['id'], 'arg_keys': list(prepared.task['args']) if prepared.task else [],
             'missing': prepared.missing,
         }, 'FAILED' if prepared.reason else 'OK', prepared.reason)
+        dispatched.add(step['id'])
         if prepared.task:
             return prepared.task
         result = ToolResult(status='FAILED' if prepared.reason else 'NEED_INFO', reason=prepared.reason or prepared.question,
@@ -117,6 +121,11 @@ async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
             async with asyncio.timeout(settings.plan_execution_timeout_seconds):
                 await waves()
         except TimeoutError:
+            # 3) 전체 제한으로 인자 모델이 취소되어도 시도한 DISPATCH 기록을 빠뜨리지 않는다.
+            for step in preparing.values():
+                if step['id'] not in dispatched:
+                    await ctx.trace.step('DISPATCH', step['capability'], None,
+                                         {'step_id': step['id'], 'arg_keys': [], 'missing': []}, 'FAILED', 'PLAN_TIMEOUT')
             for step in plan['steps']:
                 if step['id'] not in completed:
                     await skip(step, 'PLAN_TIMEOUT')

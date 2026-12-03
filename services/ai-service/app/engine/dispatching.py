@@ -38,14 +38,14 @@ def bounded_previous_results(results: list[dict[str, Any]], ctx: RunContext) -> 
     """
     def clean(value: Any) -> Any:
         if isinstance(value, dict):
-            return {key: clean(item) for key, item in value.items()
+            return {clean(key): clean(item) for key, item in value.items()
                     if not forbidden_key(key) and key.replace('_', '').lower() not in
                     {'role', 'permission', 'tokens', 'piitokens'}}
         if isinstance(value, list):
             return [clean(item) for item in value]
         if isinstance(value, str):
             value = private_value(value, ctx)
-            for secret in (ctx.authorization, str(ctx.tenant_id), str(ctx.user_id)):
+            for secret in (ctx.authorization, ctx.authorization.partition(' ')[2], str(ctx.tenant_id), str(ctx.user_id)):
                 if secret:
                     value = value.replace(secret, '[인증정보]')
         return value
