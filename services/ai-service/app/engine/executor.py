@@ -84,7 +84,8 @@ async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
         result = ToolResult(status='FAILED' if prepared.reason else 'NEED_INFO', reason=prepared.reason or prepared.question,
                             need_info=not bool(prepared.reason))
         completed[step['id']] = {'task_id': f"t{step['id'][1:]}", 'step_id': step['id'],
-                                  'target': step['capability'], **result.model_dump(mode='json')}
+                                  'target': step['capability'], 'argument_missing': bool(prepared.missing),
+                                  **result.model_dump(mode='json')}
         await record_result(ctx, step['capability'], {}, result)
         recorded.add(step['id'])
         return None
