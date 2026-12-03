@@ -5,8 +5,8 @@ import org.springframework.web.service.annotation.HttpExchange;
 
 import java.time.LocalDate;
 
-/* user-service 호출. 받은 토큰(sub, tenant_id)으로 내 직원 ID를 찾는다 */
-@HttpExchange("/internal/hr/employees")
+/* hr-service 호출. 받은 토큰(sub, tenant_id)으로 내 직원 ID를 찾는다 */
+@HttpExchange("/internal/employees")
 public interface HrClient {
 
     @GetExchange("/me")

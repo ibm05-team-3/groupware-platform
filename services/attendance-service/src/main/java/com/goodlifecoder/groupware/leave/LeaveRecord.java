@@ -1,7 +1,9 @@
 package com.goodlifecoder.groupware.leave;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 import java.util.UUID;
@@ -9,6 +11,7 @@ import java.util.UUID;
 @Entity
 @Getter
 @Table(name = "leave_record")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class LeaveRecord {
 
     @Id
@@ -21,8 +24,9 @@ public class LeaveRecord {
     @Column(nullable = false)
     private Long empId;
 
-    @Column(nullable = false, length =  20)
-    private String leaveType ;
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    private LeaveType leaveType;
 
     @Column(nullable = false)
     private LocalDate startDate;
@@ -33,5 +37,13 @@ public class LeaveRecord {
     @Column(nullable = false)
     private  Long approvalDocumentId;
 
-
+    public LeaveRecord(UUID tenantId, Long empId, LeaveType leaveType, LocalDate startDate,
+                       LocalDate endDate, Long approvalDocumentId) {
+        this.tenantId = tenantId;
+        this.empId = empId;
+        this.leaveType = leaveType;
+        this.startDate = startDate;
+        this.endDate = endDate;
+        this.approvalDocumentId = approvalDocumentId;
+    }
 }

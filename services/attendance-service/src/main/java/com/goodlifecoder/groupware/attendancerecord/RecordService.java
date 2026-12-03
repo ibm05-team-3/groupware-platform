@@ -121,7 +121,7 @@ public class RecordService {
         //날짜 -> 휴가 유형 (기간을 하루씩 펼침)
         Map<LocalDate, String> leaveMap = new HashMap<>();
         for (LeaveRecord l : leaves.findByTenantIdAndEmpIdAndStartDateLessThanEqualAndEndDateGreaterThanEqual(tenantId, empId, to, from)) {
-            l.getStartDate().datesUntil(l.getEndDate().plusDays(1)).forEach(d -> leaveMap.put(d, l.getLeaveType()));
+            l.getStartDate().datesUntil(l.getEndDate().plusDays(1)).forEach(d -> leaveMap.put(d, l.getLeaveType().getLabel()));
         }
 
         // 1일 ~ 말일 하루씩
