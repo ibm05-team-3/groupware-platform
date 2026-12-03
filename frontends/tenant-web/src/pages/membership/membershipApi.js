@@ -6,6 +6,8 @@
  * 작성일: 2026-12-03
  */
 
+import { isAdminTenantHost, MOCK_ADMIN_EMPLOYEES } from './mockEmployees.js'
+
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
 export class MembershipApiError extends Error {
@@ -140,19 +142,23 @@ function normalizeMembers(body) {
   return rows
 }
 
-/** 직원, 초대 중, 가입자 목록을 한 번에 받는다. */
+/** 직원, 초대 중, 가입자 목록을 한 번에 받는다. admin 테넌트에서 직원 API가 막히면 Mock을 쓴다. */
 export async function loadInvitationScreen() {
-  const [employeesBody, invitationsBody, membersBody] = await Promise.all([
-    request('/hr-service/employees'),
+  const [invitationsBody, membersBody] = await Promise.all([
     request('/user-service/user/invitations'),
     request('/user-service/user/memberships'),
   ])
-  const { employees, missingUserLink } = normalizeEmployees(employeesBody)
-  return {
-    employees,
-    invitations: normalizeInvitations(invitationsBody),
-    members: normalizeMembers(membersBody),
-    missingUserLink,
+  const invitations = normalizeInvitations(invitationsBody)
+  const members = normalizeMembers(membersBody)
+  try {
+    const employeesBody = await request('/hr-service/employees')
+    const { employees, missingUserLink } = normalizeEmployees(employeesBody)
+    return { employees, invitations, members, missingUserLink }
+  } catch (error) {
+    if (error instanceof MembershipApiError && error.status === 403 && isAdminTenantHost()) {
+      return { employees: MOCK_ADMIN_EMPLOYEES, invitations, members, missingUserLink: false }
+    }
+    throw error
   }
 }
 
