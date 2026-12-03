@@ -111,16 +111,16 @@ async def test_success_calls_once_with_model_override(monkeypatch, count):
 def test_answer_grounding(answer, reason):
     ctx = context()
     inputs = merging.build_input(payload(result()), ctx, settings())
-    assert validate_answer(answer, inputs, ctx) == reason
+    assert validate_answer(answer, inputs, ctx).reason == reason
 
 
 def test_counts_only_visible_rows_and_question_not_memory():
     ctx = context()
     inputs = merging.build_input({**payload(result(output={'rows': [{'x': 'a'}, {'x': 'b'}]})),
                                  'memory': {'summary': '지난 금액은 999원'}}, ctx, settings())
-    assert validate_answer('2개를 조회했습니다.', inputs, ctx) is None
-    assert validate_answer('999원입니다.', inputs, ctx) == 'MERGE_UNGROUNDED'
-    assert validate_answer('2%입니다.', inputs, ctx) == 'MERGE_UNGROUNDED'
+    assert validate_answer('2개를 조회했습니다.', inputs, ctx).reason is None
+    assert validate_answer('999원입니다.', inputs, ctx).reason == 'MERGE_UNGROUNDED'
+    assert validate_answer('2%입니다.', inputs, ctx).reason == 'MERGE_UNGROUNDED'
 
 
 def test_input_security_order_truncation_and_tag_escape():
@@ -139,8 +139,8 @@ def test_input_security_order_truncation_and_tag_escape():
     assert all(len(r['output']) == 4000 and r['output'].endswith('…(생략)') for r in inputs['tool_results'])
     assert inputs['tool_results'][0]['output'].startswith('{"first":')
     assert '</tool_results>' not in inputs['tool_results'][0]['output']
-    assert validate_answer(f'주체는 {ctx.tenant_id}입니다.', inputs, ctx) == 'MERGE_PRIVATE_DATA'
-    assert validate_answer('원문이름입니다.', inputs, ctx) == 'MERGE_PRIVATE_DATA'
+    assert validate_answer(f'주체는 {ctx.tenant_id}입니다.', inputs, ctx).reason == 'MERGE_PRIVATE_DATA'
+    assert validate_answer('원문이름입니다.', inputs, ctx).reason == 'MERGE_PRIVATE_DATA'
 
 
 def test_truncated_values_never_use_incomplete_numbers_or_key_names():
@@ -148,7 +148,7 @@ def test_truncated_values_never_use_incomplete_numbers_or_key_names():
     assert visible_values('{"amount": 300, "other": "부분…(생략)') == ['300']
     ctx = context()
     inputs = {'question': '', 'tool_results': [{'output': '{"amount": 300…(생략)'}]}
-    assert validate_answer('300원입니다.', inputs, ctx) == 'MERGE_UNGROUNDED'
+    assert validate_answer('300원입니다.', inputs, ctx).reason == 'MERGE_UNGROUNDED'
 
 
 def test_subject_marker_cannot_leak_after_display_unmask():
@@ -156,7 +156,29 @@ def test_subject_marker_cannot_leak_after_display_unmask():
     ctx.pii_tokens = {'[식별자_1]': str(ctx.tenant_id), '[이름_1]': '이름원문'}
     inputs = merging.build_input(payload(result(output={'name': '[식별자_1]', 'author': '[이름_1]'})), ctx, settings())
     assert '[식별자_1]' not in str(inputs) and '[이름_1]' in str(inputs)
-    assert validate_answer('[식별자_1]입니다.', inputs, ctx) == 'MERGE_PRIVATE_DATA'
+    assert validate_answer('[식별자_1]입니다.', inputs, ctx).reason == 'MERGE_PRIVATE_DATA'
+
+
+def test_validation_returns_all_rejected_numbers_only_in_internal_result():
+    ctx = context()
+    inputs = merging.build_input(payload(result()), ctx, settings())
+    validation = validate_answer('2026년 11월 명세서는 3,000,000원이며 추가 금액은 999원, 888원, 999원입니다.', inputs, ctx)
+    assert validation.reason == 'MERGE_UNGROUNDED'
+    # 날짜 규칙은 아직 확장하지 않는다. 거절 원형을 중복 없이 등장 순서대로 제공한다.
+    assert validation.ungrounded_tokens == ['11', '999', '888']
+    assert '999' not in repr(validation)
+    assert validate_answer('3,000,000원입니다.', inputs, ctx).ungrounded_tokens == []
+    assert validate_answer('3,000,001원과 99.9%입니다.', inputs, ctx).ungrounded_tokens == ['3,000,001', '99.9']
+
+
+async def test_rejected_tokens_do_not_enter_operational_payload_or_trace(monkeypatch, caplog):
+    ctx, model = context(), Model({'answer': '추가 금액은 987654321원입니다.'})
+    monkeypatch.setattr(merger, 'get_settings', lambda: settings())
+    monkeypatch.setattr(merging, 'get_chat_model', lambda **kw: model)
+    data = await merger.run(payload(result()), ctx)
+    assert data['merged_answer'] == execution_answer([result()])[0]
+    assert ctx.trace.step.await_args.args[3]['reason'] == 'MERGE_UNGROUNDED'
+    assert '987654321' not in str(data) + str(ctx.trace.step.await_args_list) + caplog.text
 
 
 @pytest.mark.parametrize('outputs,expected,calls', [

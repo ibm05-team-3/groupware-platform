@@ -32,7 +32,8 @@ async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
             if inputs and inputs['tool_results']:
                 summary, reason = await merging.generate(inputs, ctx, settings)
                 if summary is not None:
-                    reason = validate_answer(summary, inputs, ctx)
+                    # 운영 경로는 진단 숫자를 payload/trace/로그에 전달하지 않고 사유만 소비한다.
+                    reason = validate_answer(summary, inputs, ctx).reason
                     if reason:
                         summary = None
                     else:

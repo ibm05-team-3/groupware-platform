@@ -5,6 +5,7 @@
 
 import json
 import re
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
@@ -15,6 +16,14 @@ MASK = re.compile(r'\[[^\[\]\n]+_\d+\]')
 NUMBER = re.compile(r'(?<!\d)(?:\d{4}-\d{2}(?:-\d{2})?(?![\d-])|[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d,])')
 JSON_VALUE = re.compile(r'"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null')
 COUNT_UNIT = re.compile(r'\s*(?:개|건|명|행|작업|문장|단계)')
+
+
+@dataclass(frozen=True)
+class AnswerValidation:
+    """검증 내부 반환값. 거절 숫자는 수동 가짜 자료 진단용이며 운영 trace/payload로 보내지 않는다."""
+
+    reason: str | None = None
+    ungrounded_tokens: list[str] = field(default_factory=list, repr=False)
 
 
 def normalize(number: str) -> str:
@@ -65,19 +74,19 @@ def row_counts(value: Any) -> set[int]:
     return set()
 
 
-def validate_answer(answer: str, inputs: dict[str, Any], ctx: RunContext) -> str | None:
-    """요약 → 길이/주체/새 표시/표/수치 검사. 실패 문장·비밀은 반환하거나 기록하지 않는다."""
+def validate_answer(answer: str, inputs: dict[str, Any], ctx: RunContext) -> AnswerValidation:
+    """요약 → 검증 사유·거절 숫자 반환. 문장은 반환하지 않으며 운영 경로는 사유만 소비한다."""
     if len(answer) > 1500:
-        return 'MERGE_TOO_LONG'
+        return AnswerValidation('MERGE_TOO_LONG')
     if (PRIVATE_KEY.search(answer) or BEARER.search(answer)
             or any(s and s in answer for s in private_strings(ctx))
             or any(marker in answer for marker in protected_markers(ctx))):
-        return 'MERGE_PRIVATE_DATA'
+        return AnswerValidation('MERGE_PRIVATE_DATA')
     source = '\n'.join(row['output'] for row in inputs['tool_results'])
     if set(MASK.findall(answer)) - set(MASK.findall(source)):
-        return 'MERGE_UNKNOWN_TOKEN'
+        return AnswerValidation('MERGE_UNKNOWN_TOKEN')
     if '|' in answer or re.search(r'<\s*(?:table|tr|td)\b|```', answer, re.I):
-        return 'MERGE_INVALID'
+        return AnswerValidation('MERGE_INVALID')
     values = [v for row in inputs['tool_results'] for v in visible_values(row['output'])]
     allowed = {normalize(m[0]) for value in [*values, inputs['question']] for m in numbers(value)}
     counts = {len(inputs['tool_results'])}
@@ -86,11 +95,13 @@ def validate_answer(answer: str, inputs: dict[str, Any], ctx: RunContext) -> str
             counts |= row_counts(json.loads(row['output']))
         except json.JSONDecodeError:
             pass
+    rejected = []
     for match in numbers(answer):
         if normalize(match[0]) in allowed:
             continue
         # 1) 짧은 일반 개수만 행/작업 수로 허용한다. 원/퍼센트/날짜를 행 수로 정당화하지 않는다.
         if re.fullmatch(r'\d{1,2}', match[0]) and int(match[0]) in counts and COUNT_UNIT.match(answer[match.end():]):
             continue
-        return 'MERGE_UNGROUNDED'
-    return None
+        if match[0] not in rejected:
+            rejected.append(match[0])
+    return AnswerValidation('MERGE_UNGROUNDED', rejected) if rejected else AnswerValidation()
