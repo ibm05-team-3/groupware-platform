@@ -45,7 +45,13 @@ export default function AiPanel({ open, setOpen, expanded, onExpand }) {
       className="flex h-full min-w-0 flex-col bg-white text-sm leading-relaxed text-ink"
     >
       <header className="flex h-16 shrink-0 items-center gap-2 px-4">
-        {chat.sessions ? <IconButton name="back" label="대화로 돌아가기" onClick={chat.back} /> : <span className="text-brand"><Icon name="sparkle" className="h-5 w-5" /></span>}
+        {chat.sessions ? (
+          <IconButton name="back" label="대화로 돌아가기" onClick={chat.back} />
+        ) : (
+          <span className="text-brand">
+            <Icon name="sparkle" className="h-5 w-5" />
+          </span>
+        )}
         <h2 className="mr-auto text-base font-semibold">
           {chat.sessions ? '대화 기록' : ASSISTANT_NAME}
         </h2>

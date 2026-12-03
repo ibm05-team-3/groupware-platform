@@ -100,7 +100,7 @@ export default function AiDock({ children }) {
         {children}
       </div>
       <div
-        className={`relative flex h-full shrink-0 ${transition} ${open ? 'border-l border-line' : ''} ${mobile && open ? 'absolute inset-0 z-40 bg-white' : ''}`}
+        className={`relative flex h-full shrink-0 ${transition} ${open && !mobile ? 'border-l border-line' : ''} ${mobile && open ? 'fixed inset-0 z-50 bg-white' : ''}`}
         style={{ width: open ? (mobile ? containerWidth : actualWidth) : 0 }}
       >
         {open && !mobile && (

@@ -9,10 +9,24 @@ export default function Composer({ open, busy, send, stop }) {
     if (open) input.current?.focus()
   }, [open])
   useEffect(() => {
+    if (!open) return
     const element = input.current
-    element.style.height = 'auto'
-    element.style.height = `${Math.min(192, Math.max(24, element.scrollHeight))}px`
-  }, [draft])
+    function resize() {
+      element.style.height = 'auto'
+      element.style.height = `${Math.min(192, Math.max(24, element.scrollHeight))}px`
+    }
+    let previousWidth = -1
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0].contentRect.width
+      if (width !== previousWidth) {
+        previousWidth = width
+        resize()
+      }
+    })
+    observer.observe(element)
+    resize()
+    return () => observer.disconnect()
+  }, [draft, open])
   function submit(event) {
     event.preventDefault()
     if (busy || !draft.trim()) return
