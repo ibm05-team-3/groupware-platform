@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     llm_model_classify: str = ""
     llm_model_dispatch: str = ""
+    llm_model_plan: str = ""
+    plan_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
+    plan_execution_timeout_seconds: float = Field(default=30.0, gt=0, allow_inf_nan=False)
     dispatch_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     tool_timeout_seconds: float = Field(default=3.0, gt=0, allow_inf_nan=False)
     agent_timeout_seconds: float = Field(default=20.0, gt=0, allow_inf_nan=False)

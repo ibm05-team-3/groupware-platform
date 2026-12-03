@@ -11,6 +11,6 @@ async def pass_through(stage: str, payload: dict[str, Any], ctx: RunContext) -> 
         raise RuntimeError("실행 기록기가 필요합니다.")
     # 1) 실행 뒤 통과 단계가 도구 인자/출력 전체를 다시 기록하지 않게 개수만 남긴다.
     summary = ({"task_count": len(payload.get("tasks", [])), "result_count": len(payload["results"])}
-               if payload.get("results") else payload)
+               if payload.get("results") or payload.get("plan") else payload)
     await ctx.trace.step(stage, "baseline", summary, summary, "OK", None)
     return dict(payload)

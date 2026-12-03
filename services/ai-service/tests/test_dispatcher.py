@@ -50,7 +50,7 @@ def test_optional_http_path_rejected():
                        input_schema={'item':'integer?'},request={'service':'sample','method':'GET','path':'/sample/{item}'})
 
 def test_fixture_and_sample_schemas():
-    assert len(load_registry(service_root=FIXTURE_ROOT).tools)==4
+    assert len(load_registry(service_root=FIXTURE_ROOT).tools)==6
     root=Path(__file__).parents[1]
     for path in list((root/'agents').glob('*.sample'))+list((root/'tools').glob('*.sample'))+list((root/'domains').rglob('*.sample')):
         data=yaml.safe_load(path.read_text(encoding='utf-8'))
