@@ -1,7 +1,9 @@
 package com.goodlifecoder.groupware.element;
+
 /** 빈 회사 첫 조회 → 시드와 같은 12개. GP-35 요청에 따라 지급도 system=Y. 충돌은 무시한다. */
 final class ElementDefaults {
- static final String INSERT = """
+  static final String INSERT =
+      """
 INSERT INTO payroll_elements
     (tenant_id, code, name, kind, category, taxable_yn, nontax_code, nontax_limit,
      calc_type, calc_rate, formula_text, ordinary_wage_yn, system_yn, sort_order, remark)
@@ -22,5 +24,6 @@ VALUES
     (:tenant, 'LOCAL_INCOME_TAX',     '지방소득세',   'DEDUCTION', 'INCOME_TAX', 'N', NULL, NULL, 'SYSTEM', NULL, '소득세 × 10%',               'N', 'Y', 25, NULL)
 ON CONFLICT (tenant_id, code) DO NOTHING;
 """;
- private ElementDefaults() {}
+
+  private ElementDefaults() {}
 }
