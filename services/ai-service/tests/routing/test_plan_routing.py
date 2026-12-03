@@ -13,18 +13,20 @@ from app.config import Settings
 from app.engine import planner
 from app.registry import load_registry
 from test_classifier import FIXTURE_ROOT, RecordingTrace
+from routing.llm_support import begin_case, report_reason, manual_settings
 
 pytestmark = [pytest.mark.llm, pytest.mark.skipif(os.getenv('RUN_LLM_TESTS') != '1', reason='RUN_LLM_TESTS=1 전용')]
 
 
 async def test_plan_cases():
     """실제 모델로만 정답률 파일을 만든다. 값·토큰·예외 원문 없이 케이스 ID/성공 여부만 기록한다."""
-    settings = Settings()
+    settings = manual_settings()
     if not settings.google_api_key.get_secret_value():
         pytest.skip('LLM 키 미설정')
     cases = yaml.safe_load((Path(__file__).parent / 'plan_cases.yaml').read_text(encoding='utf-8'))
     rows, wrong = [], []
     for case in cases:
+        begin_case()
         ctx = RunContext(uuid4(), uuid4(), {'mock:*'}, '', trace=RecordingTrace(),
                          registry=load_registry(service_root=FIXTURE_ROOT))
         result = await planner.run({'question': case['question'], 'memory': {}, 'intent': {
@@ -33,7 +35,7 @@ async def test_plan_cases():
         actual = ([{key: s[key] for key in ('id', 'capability', 'depends_on')} for s in result['plan']['steps']]
                   if result['plan'] else None)
         correct = actual == case['expected']
-        rows.append(f"| {case['id']} | {'정답' if correct else '오답'} | {ctx.trace.steps[-1]['reason'] or '-'} |")
+        rows.append(f"| {case['id']} | {'정답' if correct else '오답'} | {report_reason(ctx.trace.steps[-1]['reason'])} |")
         if not correct:
             wrong.append(case['id'])
     now = datetime.now(timezone(timedelta(hours=9)))
