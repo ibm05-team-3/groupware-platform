@@ -3,19 +3,26 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { json, errorText } from './api.js'
 import { shortcutPath, citationUrl, text } from './cardRules.js'
+function failure(reason = '') {
+  if (reason.startsWith('PERMISSION_DENIED')) return '권한이 없어요'
+  if (reason.startsWith('NOT_FOUND')) return '요청한 내용을 찾을 수 없어요'
+  if (reason.startsWith('BAD_REQUEST')) return '입력 내용을 확인해 주세요'
+  return '처리하지 못했습니다. 잠시 후 확인해 주세요.'
+}
 
 function Confirmation({ card, historical }) {
-  const [now, setNow] = useState(Date.now()), [status, setStatus] = useState('')
+  const [now, setNow] = useState(() => Date.now()), [status, setStatus] = useState('')
   const locked = useRef(false)
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()),1000); return () => clearInterval(timer) }, [])
   const remaining = Math.max(0, Math.floor((Date.parse(card.expiresAt)-now)/1000))
-  const disabled = historical || locked.current || !Number.isFinite(remaining) || remaining <= 0 || !card.confirmationId
+  const disabled = historical || status !== '' || !Number.isFinite(remaining) || remaining <= 0 || !card.confirmationId
   async function decide(decision) {
     if (disabled || locked.current) return
     locked.current = true; setStatus('처리 중…')
     try {
       const data = await json(`/confirmations/${encodeURIComponent(card.confirmationId)}`, {method:'POST',body:JSON.stringify({decision})})
       setStatus(({EXECUTED:'실행했어요',CANCELLED:'취소했어요',FAILED:'실행하지 못했어요 (처리하지 못했습니다. 잠시 후 확인해 주세요.)'})[data.status] || '처리 상태를 확인해 주세요')
+      if (data.status === 'FAILED') setStatus(`실행하지 못했어요 (${failure(data.reason)})`)
       if (data.status === 'EXECUTED' && data.result) setStatus('실행했어요: '+text(data.result))
     } catch (e) { setStatus(errorText(e)) }
   }

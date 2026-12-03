@@ -3,7 +3,7 @@ export function shortcutPath(path) {
   if (typeof path !== 'string') return null
   let decoded
   try { decoded = decodeURIComponent(path) } catch { return null }
-  return /^\/(?!\/)/.test(decoded) && !/[\\\s\u0000-\u001f\u007f]/.test(decoded) ? path : null
+  return /^\/(?!\/)/.test(decoded) && !/[\\\s]/.test(decoded) && ![...decoded].some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) ? path : null
 }
 export function citationUrl(url) {
   try { const value = new URL(url); return value.protocol === 'https:' ? value.href : null } catch { return null }

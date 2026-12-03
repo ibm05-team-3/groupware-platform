@@ -17,6 +17,11 @@ export function useAiChat(open, route) {
   function begin() { stop(); const controller = new AbortController(); job.current = controller; setError(''); setLogin(false); return controller }
   function failed(e) { setError(errorText(e)); setLogin(e.status === 401) }
   function reset() { stop(); remember(null); setMessages([]); setSessions(null); setError('') }
+  function deleted(id) {
+    // 삭제 응답이 늦어도 사용자가 새로 선택한 대화/전송은 중단하지 않는다.
+    if (session.current === id) { stop(); remember(null); setMessages([]); setError('') }
+    setSessions(old => old?.filter(item => item.id !== id) ?? null)
+  }
   async function send(text) {
     if (job.current || !text.trim()) return
     const controller = begin(), key = crypto.randomUUID()
@@ -61,6 +66,8 @@ export function useAiChat(open, route) {
     catch (e) { if (job.current === controller && e.name !== 'AbortError') failed(e) }
     finally { if (job.current === controller) { job.current = null; setBusy(false) } }
   }
+  // 패널 열림 전환에만 외부 요청을 시작/취소한다. 메시지 변경으로 조회를 재시작하지 않는다.
+  // eslint-disable-next-line react/set-state-in-effect, react-hooks/exhaustive-deps
   useEffect(() => { if (!open) stop(); else if (session.current && !messages.length) load(session.current); return () => { job.current?.abort(); job.current = null } }, [open])
-  return { messages, setMessages, sessions, session, busy, progress, error, login, list, load, reset, send, failed, stop }
+  return { messages, setMessages, sessions, session, busy, progress, error, login, list, load, reset, send, failed, stop, deleted }
 }

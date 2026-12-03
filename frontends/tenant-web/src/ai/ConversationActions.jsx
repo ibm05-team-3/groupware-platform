@@ -20,7 +20,7 @@ export function ConversationList({ chat }) {
     if (lock.current || !window.confirm('이 대화를 삭제할까요?')) return
     lock.current = true; setDeleting(id)
     if (chat.session.current === id) chat.stop()
-    try { await json(`/sessions/${encodeURIComponent(id)}`,{method:'DELETE'}); if (chat.session.current === id) chat.reset(); await chat.list() }
+    try { await json(`/sessions/${encodeURIComponent(id)}`,{method:'DELETE'}); chat.deleted(id) }
     catch (e) { chat.failed(e) }
     finally { lock.current = false; setDeleting(null) }
   }
