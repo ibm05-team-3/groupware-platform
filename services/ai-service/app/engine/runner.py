@@ -124,6 +124,7 @@ class ToolRunner:
                     handler = ctx.registry.handlers[definition.handler]
                     sub = SubResult.model_validate(await handler(checked, ctx.for_agent(definition)))
                     result = ToolResult(status=sub.status, output=sub.output, cards=sub.cards,
+                                        citations=sub.citations,
                                         reason=sub.reason, need_info=sub.status == "NEED_INFO")
                 elif isinstance(definition, ToolDefinition) and definition.kind == "http":
                     marker = _private_http.set(True)
@@ -149,6 +150,8 @@ class ToolRunner:
                 result.reason = private_value(result.reason, ctx)
             result.output = private_value(result.output, ctx)
             result.cards = private_value(result.cards, ctx)
+            # GP-75: 에이전트 근거도 같은 마스킹 경로를 지나 Merger의 citation 카드로 이동한다.
+            result.citations = private_value(result.citations, ctx)
             json_bytes(result.output)
             return result
         except (TimeoutError, httpx.TimeoutException):
