@@ -22,6 +22,7 @@ from app.engine.graph import run_graph
 from app.engine.intent import OUT_OF_SCOPE_ANSWER
 from app.engine.memory_store import Turn
 from app.engine.runner import private_value
+from app.engine.execution_answer import execution_answer
 from app.trace import TraceRecorder
 
 router = APIRouter(prefix="/ai")
@@ -39,7 +40,7 @@ async def chat(body: ChatRequest, request: Request,
     """채팅 전송
     - URL: POST /ai-service/ai/chat (직접 :8100/ai/chat), 권한: 검증된 context=tenant의 본인 대화
     - 요청: {sessionId?, message, context:{route, selection?}} / 응답: 200 text/event-stream
-    - 이벤트: run → step(7개) → delta(여러 개) → done. 스트림 중 실패는 error로 종료
+    - 이벤트: run → step(7개) → delta(여러 개) → card(선택) → done. 스트림 중 실패는 error로 종료
     - 에러: 400 VALIDATION_FAILED / 401 AUTHENTICATION_REQUIRED / 403 ACCESS_DENIED
       / 404 SESSION_NOT_FOUND / 503 SERVICE_UNAVAILABLE. 스트림 오류: ENGINE_FAILED 또는 SERVICE_UNAVAILABLE
     - 처리: JWT 주체 → 마스킹 → 대화·질문·run commit → 분류 포함 graph/trace → 답변 commit → done
@@ -79,23 +80,25 @@ async def chat(body: ChatRequest, request: Request,
                 summary = summary[:100] + "…"
             answer = "아직 준비 중인 기능입니다: " + summary
             final_status = "SUCCESS"
+            cards = []
             intent = payload["intent"]
             if intent["kind"] == "NEED_INFO":
                 answer, final_status = intent["clarify_question"], "NEED_INFO"
             elif intent["kind"] == "OUT_OF_SCOPE":
                 answer, final_status = OUT_OF_SCOPE_ANSWER, "REJECTED"
-            elif payload.get("tasks"):
-                answer = "다음 기능으로 처리할 예정입니다: " + ", ".join(task["target"] for task in payload["tasks"])
-            display = masker.unmask(answer, masked.tokens)
+            elif payload.get("results"):
+                answer, final_status, cards = execution_answer(payload["results"])
+            answer, cards = private_value(answer, ctx), private_value(cards, ctx)
+            display = private_value(answer, ctx, restore=True)
             for offset in range(0, len(display), 12):
                 yield event("delta", {"text": display[offset:offset + 12]})
                 await asyncio.sleep(0)
-            cards = [card for result in payload.get("results", []) for card in result.get("cards", [])]
             for card in cards:
-                yield event("card", private_value(card, ctx, restore=True))
+                # 5) 확인 preview는 SSE에서도 마스킹한다. 조회 표 등은 최종 표시 직전에만 복원한다.
+                yield event("card", card if card["type"] == "confirm" else private_value(card, ctx, restore=True))
             # 5) 원문 복원된 표시값은 저장하지 않는다. 메시지와 분류별 종료 상태는 한 번에 commit한다.
             async with db.sessions() as session, session.begin():
-                message_id = await save_message(session, ctx, "ASSISTANT", answer, masker)
+                message_id = await save_message(session, ctx, "ASSISTANT", answer, masker, cards=cards)
                 await trace.finish(session, final_status)
             completed = True
             # 6) DB 커밋 뒤에만 턴을 캐시에 반영한다. 요약/후처리 실패로 저장된 답변을 되돌리지 않는다.
