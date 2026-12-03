@@ -19,12 +19,27 @@ import yaml
 from app.auth import RunContext
 from app.config import Settings
 from app.engine import merger, merging
-from app.engine.merge_validation import AnswerValidation, normalize, numbers, validate_answer
+from app.engine.merge_validation import AnswerValidation, DATE_UNITS, DATE_SEPARATORS, date_spans, normalize, numbers, validate_answer
 from app.llm import get_chat_model
 from app.registry.loader import Registry
 from app.registry.schemas import ToolDefinition
 
 pytestmark = [pytest.mark.llm, pytest.mark.skipif(os.getenv('RUN_LLM_TESTS') != '1', reason='RUN_LLM_TESTS=1 전용')]
+
+
+def scoring_numbers(answer: str) -> set[str]:
+    """검증기의 같은 날짜 패턴/원자 일치 검사를 재사용해 채점용 날짜 원자를 추가한다."""
+    actual = {normalize(m[0]) for m in numbers(answer)}
+    for pattern in (DATE_UNITS, DATE_SEPARATORS):
+        for match in pattern.finditer(answer):
+            parts = match.groupdict()
+            year, month = parts.get('year'), parts.get('ymonth') or parts.get('month')
+            day = parts.get('yday') or parts.get('mday') or parts.get('day')
+            if year and month:
+                atom = f'{int(year):04d}-{int(month):02d}' + (f'-{int(day):02d}' if day else '')
+                if any(valid for _, _, valid in date_spans(match[0], [atom])):
+                    actual.add(atom)
+    return actual
 
 
 class SpacedModel:
@@ -79,7 +94,7 @@ async def test_merge_cases(monkeypatch):
                 'intent': {'kind': 'USE_CAPABILITY'}, 'results': case['results']}, ctx)
         trace = ctx.trace.step.await_args.args[3]
         answer = data['merged_answer']
-        actual = {normalize(m[0]) for m in numbers(answer)}
+        actual = scoring_numbers(answer)
         correct = (trace['mode'] == 'LLM' and {normalize(str(n)) for n in case['required_numbers']} <= actual
                    and (not case.get('required_notice') or case['required_notice'] in answer)
                    and not any(text in answer for text in case.get('forbidden_text', [])))

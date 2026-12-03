@@ -8,6 +8,13 @@ from app.config import Settings
 from app import eureka
 
 
+@pytest.fixture(autouse=True)
+def isolated_eureka_environment(monkeypatch):
+    """각 테스트에서 실행 셸의 등록 설정을 지우고 테스트가 필요한 값만 지정한다."""
+    for name in ('EUREKA_SERVER_URL', 'EUREKA_INSTANCE_HOST', 'EUREKA_INSTANCE_PORT'):
+        monkeypatch.delenv(name, raising=False)
+
+
 async def test_empty_configuration_never_creates_client(monkeypatch):
     def forbidden(**kwargs): pytest.fail('빈 설정에서 Eureka 등록 금지')
     monkeypatch.setattr(eureka, 'EurekaClient', forbidden)

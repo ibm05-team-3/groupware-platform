@@ -22,7 +22,7 @@ def error_kind(exc: BaseException) -> str:
         return f'LLM_ERROR({status})'
     if type(exc).__name__ in ('BlockedPromptException', 'StopCandidateException') or getattr(exc, 'block_reason', None) == 'SAFETY':
         return 'LLM_ERROR(SAFETY)'
-    return 'LLM_ERROR(UNKNOWN)'
+    return f'LLM_ERROR(UNKNOWN:{type(exc).__name__})'
 
 
 class RequestGate:

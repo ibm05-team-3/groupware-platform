@@ -34,3 +34,17 @@ async def test_manual_report_captures_rejected_answer_before_template(monkeypatc
     assert report.count('LLM 답변 원문') == report.count('거절 토큰:') == 4
     assert '&lt;script&gt;data&lt;/script&gt;' in report and '<script>' not in report
     assert '요청하신 내용을 조회했습니다.' not in report
+
+
+def test_scoring_reuses_validator_korean_date_normalization():
+    assert '2026-12-25' in manual.scoring_numbers('2026년 12월 25일 성탄절')
+    assert '2026-12' in manual.scoring_numbers('2026년 12월')
+    assert '2026-12-25' in manual.scoring_numbers('2026/12/25')
+    assert '2026-12-25' not in manual.scoring_numbers('25일')
+
+
+def test_unknown_error_records_class_without_message():
+    from routing.llm_support import error_kind
+    class ServerError(Exception):
+        pass
+    assert error_kind(ServerError('PRIVATE_MESSAGE')) == 'LLM_ERROR(UNKNOWN:ServerError)'
