@@ -72,7 +72,7 @@
 셀 수정 → 행 상태 U (행 왼쪽에 작은 표시)     [행 추가] → 맨 위에 빈 행, 상태 C
 체크 후 [삭제] → 상태 D(row-deleted 취소선, 다시 누르면 취소)
 [저장] → 필수 칸 검사(빈 칸 빨간 테두리) → 변경된 행만 한 번에 전송
-       POST /payroll-service/admin/{리소스}/batch  { rows: [{ rowStatus: "C"|"U"|"D", id, version, ... }] }
+       POST /payroll-service/payroll/{리소스}/batch  { rows: [{ rowStatus: "C"|"U"|"D", id, version, ... }] }
        → 성공: 다시 조회 + "저장했습니다"   → 409 VERSION_CONFLICT: "다른 사람이 먼저 수정했습니다" 후 다시 조회
        → 400: ProblemDetail의 errors[{rowIndex, field, code}]로 해당 셀 빨간 테두리
 ```
@@ -93,7 +93,7 @@
 |---|---|
 | 조회 조건 | 구분(전체/지급/공제), 분류, 사용여부(전체/사용/미사용), 항목명·코드 |
 | 그리드 | ☐ · 코드* · 항목명* · 구분*(콤보) · 분류*(콤보, 구분에 따라 목록 바뀜) · 과세(☑) · 비과세 유형(콤보) · 비과세 월 한도 · 계산 방식*(콤보) · 배율·요율 · 통상임금(☑) · 계산 방법 문구 · 표시 순서 · 사용(☑) |
-| 잠금 | 기본 항목(4대보험·소득세·지방소득세, `system`)은 코드·구분·계산 방식 `cell-readonly`, 삭제 불가 |
+| 잠금 | 새 회사의 기본 12개는 모두 system — 코드·구분·계산 방식 잠금, 삭제 대신 사용 안 함. 직접 추가한 항목만 삭제 가능 |
 | 버튼 | [초기화] [엑셀] [조회]. [행 추가]·[삭제]·[저장]은 payroll:saveElements(승인)만 표시/실행, 초안은 조회만 |
 | 규칙 | 과세 해제 시 비과세 유형 필수. 정산에 쓰인 항목 삭제 → 409 `ELEMENT_IN_USE` → "사용 안 함으로 바꾸세요" |
 | API | `GET /payroll-service/payroll/elements?kind=&category=&use=&q=` / `POST /payroll-service/payroll/elements/batch` |
@@ -117,7 +117,7 @@
 | 오른쪽 | 기본 설정 폼 / 지급 항목·공제 항목 그리드(편집). [항목 추가] → 팝업: 급여 항목 그리드에서 체크해 추가 |
 | 버튼 | 툴바 [신규] [복사] [삭제] [조회] [저장] — 저장은 폼 + 두 탭 변경을 함께 |
 | 규칙 | 작성 중인 정산이 있으면 저장 후 "다음 정산부터 반영 / 작성 중 정산은 다시 불러오기 필요" 안내 |
-| API | `GET /admin/structures`, `GET /admin/structures/{id}`, `PUT /admin/structures/{id}`(폼+항목 전체), `POST /admin/structures`, `POST /admin/structures/{id}/copy`, `DELETE …` |
+| API | `GET /payroll-service/payroll/structures`, `GET /payroll-service/payroll/structures/{id}`, `PUT /payroll-service/payroll/structures/{id}`(폼+항목 전체), `POST /payroll-service/payroll/structures`, `POST /payroll-service/payroll/structures/{id}/copy`, `DELETE …` |
 
 ### 3-3. 직원별 급여 — `/payroll/assignments` · GP-38(+GP-36 세금 정보) · 유형 B
 
@@ -131,7 +131,7 @@
 | 오른쪽 탭 | [개인 항목] 체계 항목 그리드(제외 ☑ — 필수는 잠금) + 개인 추가 항목(항목·금액) / [배정 이력] 읽기 그리드 |
 | 아래 상자 | **고정 지급 예상**: 지급 합계 · 공제 합계(4대보험·소득세) · 실지급 — 값 바꿀 때마다 계산 API 호출 |
 | 버튼 | [일괄 배정](체크한 직원 → 팝업: 체계·적용일) [엑셀] [조회] [저장] |
-| API | `GET /admin/assignments?…`, `GET /admin/employees/{id}/assignment`, `PUT …`, `POST /admin/assignments/bulk`, `POST /admin/calculations/preview`(저장 없음) |
+| API | `GET /payroll-service/payroll/assignments?…`, `GET /payroll-service/payroll/assignments/employees/{id}`, `PUT …`, `POST /payroll-service/payroll/assignments/bulk`, `POST /payroll-service/payroll/calculations/preview`(저장 없음) |
 
 ### 3-4. 원천징수·4대보험 — `/payroll/settings/withholding` · GP-36 · 유형 A(읽기 위주)
 
@@ -142,7 +142,7 @@
 | 4대보험 요율 | 그리드: 보험 · 적용 시작 · 종료 · 근로자(%) · 사업주(%) · 기준소득 하한 · 상한 · 비고 (읽기) |
 | 계산 미리보기 | 폼: 과세 급여 · 공제대상가족 수 · 자녀 수 · 비율 → 결과 표: 소득세 · 지방소득세(10%) · 국민연금 · 건강 · 장기요양 · 고용 |
 - 수정·CSV 업로드는 **본사 화면**(`/platform/...`)에서만 — 테넌트 화면에는 버튼을 숨기고 서버도 막는다.
-- API: `GET /admin/tax-tables?effectiveFrom=`, `GET /admin/insurance-rates`, `POST /admin/calculations/withholding-preview`
+- API: `GET /payroll-service/payroll/tax-tables?effectiveDate=`, `GET /payroll-service/payroll/insurance-rates`, `POST /payroll-service/payroll/calculations/withholding-preview`
 
 ### 3-5. 급여 정산 — `/payroll/runs`, `/payroll/runs/:runId` · GP-37 · 유형 C
 
@@ -163,10 +163,10 @@
 | ④ 확정 | 요약 + 확인 필요 목록 | [확정] (확인 필요 건이 있으면 사유 입력 팝업) |
 | ⑤ 발송 | 명세서 발급 결과 → 명세서 화면으로 이동 | [명세서 발급] |
 - 단계 확정 = 앞 단계 잠금(그리드 전체 `cell-readonly`), [이전 단계]는 잠금 해제 + 기록.
-- API: `GET/POST /admin/payroll-runs`, `GET /admin/payroll-runs/{id}`, `POST …/{id}/steps/{step}/lock|unlock`, `GET …/{id}/lines?step=`, `POST …/{id}/lines/batch`(근태·금액 수정), `POST …/{id}/calculate`, `POST …/{id}/confirm`, `POST …/{id}/payslips`
+- API: `GET/POST /payroll-service/payroll/runs`, `GET /payroll-service/payroll/runs/{id}`, `POST …/{id}/steps/{step}/lock|unlock`, `GET …/{id}/lines?step=`, `POST …/{id}/lines/batch`(근태·금액 수정), `POST …/{id}/calculate`, `POST …/{id}/confirm`, `POST …/{id}/payslips`
 
 ### 3-6. 추가 급여 — `/payroll/extra-runs` · GP-40 · 유형 C (단계 축소)
-① 대상·항목 선택(정산 종류: 상여/성과급/소급, 지급 항목 선택) → ② 금액 입력(그리드 편집·엑셀 업로드) → ③ 검토 → ④ 확정 → ⑤ 발송. 화면 컴포넌트는 3-5를 재사용, API는 같은 `payroll-runs`에 `runType=EXTRA`.
+① 대상·항목 선택(정산 종류: 상여/성과급/소급, 지급 항목 선택) → ② 금액 입력(그리드 편집·엑셀 업로드) → ③ 검토 → ④ 확정 → ⑤ 발송. 화면 컴포넌트는 3-5를 재사용, API는 같은 `/payroll-service/payroll/runs`에 `runType=EXTRA`.
 
 ### 3-7. 급여 명세서 (관리자) — `/payroll/payslips` · GP-34 · 유형 B
 
@@ -178,7 +178,7 @@
 | 왼쪽 그리드 | ☐ · 발급번호 · 사번 · 이름 · 부서 · 실지급 · 상태 · 발송일 · 열람일 · 실패 사유 |
 | 오른쪽 | 선택 행 명세서 미리보기(유형 D 축소) |
 | 버튼 | [발송](체크 행, 법정 기재사항 검사 후 확인 팝업) [재발송] [PDF] [엑셀] [조회] |
-| API | `GET /admin/payslips?…`, `GET /admin/payslips/{id}`, `POST /admin/payslips/send`, `GET /admin/payslips/{id}/pdf` |
+| API | `GET /payroll-service/payroll/payslips?…`, `GET /payroll-service/payroll/payslips/{id}`, `POST /payroll-service/payroll/payslips/send`, `GET /payroll-service/payroll/payslips/{id}/pdf` |
 
 ### 3-8. 내 급여명세서 — `/payroll/my-payslips` · GP-34 · 유형 D
 
@@ -193,7 +193,7 @@
                     └──────────────────────────────────────────────────────────────────────┘
 ```
 - 인쇄: 왼쪽 목록·버튼에 `.no-print`. 처음 열면 열람 시각 기록.
-- API: `GET /payslips?year=`, `GET /payslips/{id}`(본인 것만), `GET /payslips/{id}/pdf`
+- API: `GET /payroll-service/payroll/my-payslips?year=`, `GET /payroll-service/payroll/my-payslips/{payslipId}`(본인 것만), `GET /payroll-service/payroll/my-payslips/{payslipId}/pdf`
 
 ### 3-9. 급여 조회 — `/payroll/reports` · GP-42 · 유형 A(읽기)
 
@@ -203,20 +203,20 @@
 | 월별 비교 | 기준월, 비교(전월/전년 동월), 부서 | 항목 · 기준월 · 비교월 · 차이 · 증감률 |
 | 연간 누계 | 연도, 부서, 직원 | 사번 · 이름 · 1~12월 실지급 · 연간 지급·공제·실지급 합계 |
 - [엑셀](급여대장 형식, 다운로드 기록 저장) [조회]. **확정된 정산만** 집계.
-- API: `GET /admin/reports/ledger`, `/admin/reports/compare`, `/admin/reports/annual`, `GET /admin/reports/ledger.xlsx`
+- API: `GET /payroll-service/payroll/reports/ledger`, `/payroll-service/payroll/reports/compare`, `/payroll-service/payroll/reports/annual`, `GET /payroll-service/payroll/reports/ledger.xlsx`
 
 ### 3-10. 급여 대시보드 — `/payroll` · GP-41 · 유형 E
 - 위: 이번 달 정산 단계 막대(3-5와 같은 컴포넌트, 누르면 정산 상세로) + 숫자 상자 4개(총 인건비, 인원, 1인 평균, 전월 대비).
 - 가운데: 최근 12개월 인건비 막대 차트(brand) / 부서별 비중 가로 막대.
 - 오른쪽: 할 일 목록(미배정 N명, 정보 누락 N명, 명세서 미발송 N건, 미열람 N건 → 각 화면 링크, 숫자 check 주황).
-- API: `GET /admin/dashboard?month=` (확정 정산 기준 + 할 일 수)
+- API: `GET /payroll-service/payroll/dashboard?month=` (확정 정산 기준 + 할 일 수)
 
 ### 3-11. AI 응답 현황 — `/ai/insights` · GP-45 · 유형 E + B (ai-service)
 - 조회 조건: 기간, 결과(성공/추가 정보/실패/거절), 도구·에이전트.
 - 숫자 상자: 질문 수 · 성공률 · 👍 비율 · 평균/p95 응답 시간.
 - 그리드(위): 시각 · 사용자 · 질문(마스킹) · 의도 · 결과 · 응답 시간 · 피드백 → 선택 시 `row-current`
 - 그리드(아래): 선택 질문의 단계 기록: 순서 · 단계 · 대상 · 상태 · 이유 · 시간
-- API: `GET /ai-service/admin/insights/summary`, `GET /ai-service/admin/runs?…`, `GET /ai-service/admin/runs/{id}/steps`
+- API: `GET /ai-service/ai/insights/summary`, `GET /ai-service/ai/insights/runs?…`, `GET /ai-service/ai/insights/runs/{runId}/steps` (ai-service api.md 2장 작성 단계 — 구현·최종 확정 확인 필요).
 
 ### 3-12. AI 챗봇 패널 — GP-44
 - 이름은 링키. 본문을 밀어내는 오른쪽 도킹 패널이며 경계선을 끌어 크기를 조절한다. 좁은 화면은 전체 화면이다.
