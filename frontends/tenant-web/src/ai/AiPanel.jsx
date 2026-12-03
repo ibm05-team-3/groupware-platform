@@ -6,8 +6,7 @@ import AiCard from './AiCard.jsx'
 import { appUrl } from '../tenantHost.js'
 import { ConversationList, Feedback } from './ConversationActions.jsx'
 
-export default function AiPanel() {
-  const [open, setOpen] = useState(false)
+export default function AiPanel({ open, setOpen }) {
   const [draft, setDraft] = useState('')
   const input = useRef(null)
   const bottom = useRef(null)
@@ -27,8 +26,7 @@ export default function AiPanel() {
     chat.send(draft)
     setDraft('')
   }
-  return <>{!open && <button className="fixed bottom-6 right-6 z-50 rounded-full bg-brand p-4 text-white shadow-lg" aria-label="AI 도우미 열기" onClick={() => setOpen(true)}>AI</button>}
-    <aside role="dialog" aria-label="AI 도우미" aria-hidden={!open} className={`${open ? 'flex' : 'hidden'} fixed inset-y-0 right-0 z-50 w-full flex-col border-l border-line bg-white text-ink shadow-xl sm:w-[400px]`}>
+  return <><aside role="complementary" aria-label="링키" className="flex h-full w-full flex-col bg-white text-ink">
     <header className="flex flex-wrap items-center gap-2 border-b border-line p-3">
       <h2 className="mr-auto font-bold">AI 도우미</h2>
       <button onClick={chat.list}>대화 목록</button><button onClick={chat.reset}>새 대화</button>

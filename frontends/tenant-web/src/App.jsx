@@ -2,7 +2,7 @@ import { Routes, Route, Navigate } from 'react-router'
 
 import UserLayout from './components/UserLayout'
 import SubdomainHeader from './components/SubdomainHeader'
-import AiChatLauncher from './ai/AiChatLauncher'
+import AiDock from './ai/AiDock'
 
 import HomePage from './pages/user/HomePage'
 import SubdomainPage from './pages/SubdomainPage'
@@ -31,9 +31,10 @@ import PrivacyPolicyPage from './pages/user/PrivacyPolicyPage'
 /** `acme.localhost` 처럼 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
 function SubdomainApp() {
   return (
-    <div className="flex min-h-dvh flex-col bg-white text-ink">
+    <div className="flex h-dvh overflow-hidden flex-col bg-white text-ink">
       <SubdomainHeader />
-      <main className="flex flex-1 flex-col">
+      <AiDock>
+      <main className="flex min-h-full flex-col">
         <Routes>
           <Route path="/members" element={<HelloPage title="조직원 관리" />} />
           <Route path="/payroll" element={<HelloPage title="급여 관리" />} />
@@ -53,7 +54,7 @@ function SubdomainApp() {
           <Route path="*" element={<SubdomainPage />} />
         </Routes>
       </main>
-      <AiChatLauncher />
+      </AiDock>
     </div>
   )
 }
