@@ -8,8 +8,9 @@ import { Icon } from './icons.jsx'
 export default function AiDock({ children }) {
   const [open, setOpen] = useState(false)
   const [containerWidth, setContainerWidth] = useState(() => window.innerWidth)
+  const [height, setHeight] = useState(() => window.innerHeight)
   const [width, setWidth] = useState(() => {
-    try { return clampWidth(localStorage.getItem('ai:dock-width'), window.innerWidth) }
+    try { return clampWidth(localStorage.getItem('ai:dock-width'), Math.max(768, window.innerWidth)) }
     catch { return clampWidth(null, window.innerWidth) }
   })
   const [dragging, setDragging] = useState(false)
@@ -22,14 +23,17 @@ export default function AiDock({ children }) {
     const observer = new ResizeObserver(entries => {
       const available = entries[0].contentRect.width
       setContainerWidth(available)
-      setWidth(previous => clampWidth(previous, available))
+      if (available >= 768) setWidth(previous => clampWidth(previous, available))
+      setHeight(Math.max(0, window.innerHeight - container.current.getBoundingClientRect().top))
     })
     observer.observe(container.current)
-    return () => observer.disconnect()
+    const resize = () => setHeight(Math.max(0, window.innerHeight - container.current.getBoundingClientRect().top))
+    window.addEventListener('resize', resize)
+    return () => { observer.disconnect(); window.removeEventListener('resize', resize) }
   }, [])
   useEffect(() => {
-    try { localStorage.setItem('ai:dock-width', String(actualWidth)) } catch { /* 저장 불가여도 도킹은 가능하다. */ }
-  }, [actualWidth])
+    if (!mobile) { try { localStorage.setItem('ai:dock-width', String(actualWidth)) } catch { /* 저장 불가여도 도킹은 가능하다. */ } }
+  }, [actualWidth, mobile])
   useEffect(() => {
     if (!dragging) return
     const selection = document.body.style.userSelect
@@ -53,10 +57,10 @@ export default function AiDock({ children }) {
     setDragging(false)
   }
   const transition = dragging ? '' : 'transition-[width] duration-200 motion-reduce:transition-none'
-  return <div ref={container} className={`relative flex min-h-0 flex-1 overflow-hidden ${dragging ? 'select-none' : ''}`}>
+  return <div ref={container} style={{ height, maxHeight: height }} className={`relative flex min-h-0 shrink-0 overflow-hidden ${dragging ? 'select-none' : ''}`}>
     <div className="min-h-0 min-w-0 flex-1 overflow-y-auto" inert={mobile && open ? true : undefined}>{children}</div>
     <div className={`relative flex h-full shrink-0 ${transition} ${open ? 'border-l border-line' : ''} ${mobile && open ? 'absolute inset-0 z-40 bg-white' : ''}`} style={{ width: open ? mobile ? containerWidth : actualWidth : 0 }}>
-      {open && !mobile && <div role="separator" aria-label="링키 패널 너비" aria-orientation="vertical" aria-valuemin={Math.round(range.min)} aria-valuemax={Math.round(range.max)} aria-valuenow={Math.round(actualWidth)} tabIndex={0}
+      {open && !mobile && <div role="separator" aria-label={`${ASSISTANT_NAME} 패널 너비`} aria-orientation="vertical" aria-valuemin={Math.round(range.min)} aria-valuemax={Math.round(range.max)} aria-valuenow={Math.round(actualWidth)} tabIndex={0}
         className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize touch-none hover:bg-brand/10 focus-visible:bg-brand/10 focus-visible:outline-brand"
         onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); setDragging(true) }} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={() => setDragging(false)}
         onDoubleClick={() => changeWidth(DEFAULT_WIDTH)} onKeyDown={event => {

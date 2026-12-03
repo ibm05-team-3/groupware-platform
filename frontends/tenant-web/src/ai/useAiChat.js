@@ -69,5 +69,5 @@ export function useAiChat(open, route) {
   // 패널 열림 전환에만 외부 요청을 시작/취소한다. 메시지 변경으로 조회를 재시작하지 않는다.
   // eslint-disable-next-line react/set-state-in-effect, react-hooks/exhaustive-deps
   useEffect(() => { if (!open) stop(); else if (session.current && !messages.length) load(session.current); return () => { job.current?.abort(); job.current = null } }, [open])
-  return { messages, setMessages, sessions, session, busy, progress, error, login, list, load, reset, send, failed, stop, deleted }
+  return { messages, setMessages, sessions, session, busy, progress, error, login, list, load, reset, send, failed, stop, deleted, back() { setSessions(null) } }
 }

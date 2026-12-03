@@ -1,57 +1,44 @@
-/** 회사 화면 → 고정 AI 버튼/패널. 상태는 라우트 밖 Launcher에 보존하고 새로고침 시 닫는다. */
+/** Dock → 패널 헤더·대화/기록 전환·입력. 이름 조회는 한 번만 하며 요청 상태와 분리한다. */
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
-import { useAiChat } from './useAiChat.js'
-import AiCard from './AiCard.jsx'
 import { appUrl } from '../tenantHost.js'
-import { ConversationList, Feedback } from './ConversationActions.jsx'
-
-export default function AiPanel({ open, setOpen }) {
-  const [draft, setDraft] = useState('')
-  const input = useRef(null)
-  const bottom = useRef(null)
+import { useAiChat } from './useAiChat.js'
+import { ASSISTANT_NAME } from './assistant.js'
+import { Icon, IconButton } from './icons.jsx'
+import EmptyState from './EmptyState.jsx'
+import Composer from './Composer.jsx'
+import MessageList from './MessageList.jsx'
+import { ConversationList } from './ConversationActions.jsx'
+export default function AiPanel({ open, setOpen, expanded, onExpand }) {
   const route = useLocation().pathname
   const chat = useAiChat(open, route)
+  const [name, setName] = useState('')
+  const nameRequest = useRef(null)
   useEffect(() => {
     if (!open) return
-    input.current?.focus()
-    const escape = e => { if (e.key === 'Escape') setOpen(false) }
+    const escape = event => { if (event.key === 'Escape') setOpen(false) }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [open])
-  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [chat.messages, chat.progress])
-  const submit = e => {
-    e.preventDefault()
-    if (!draft.trim() || chat.busy) return
-    chat.send(draft)
-    setDraft('')
-  }
-  return <><aside role="complementary" aria-label="링키" className="flex h-full w-full flex-col bg-white text-ink">
-    <header className="flex flex-wrap items-center gap-2 border-b border-line p-3">
-      <h2 className="mr-auto font-bold">AI 도우미</h2>
-      <button onClick={chat.list}>대화 목록</button><button onClick={chat.reset}>새 대화</button>
-      <button aria-label="AI 도우미 닫기" onClick={() => setOpen(false)}>닫기</button>
+  }, [open, setOpen])
+  useEffect(() => {
+    let active = true
+    if (!nameRequest.current) nameRequest.current = fetch(`${import.meta.env.VITE_BACKEND_API_BASE_URL || ''}/hr-service/hr/employees/me/name`, { credentials: 'include' })
+      .then(response => response.ok ? response.json() : null).catch(() => null)
+    nameRequest.current.then(data => { if (active && typeof data?.name === 'string') setName(data.name) })
+    return () => { active = false }
+  }, [])
+  return <aside role="complementary" aria-label={ASSISTANT_NAME} className="flex h-full min-w-0 flex-col bg-white text-sm leading-relaxed text-ink">
+    <header className="flex h-16 shrink-0 items-center gap-2 px-4">
+      <span className="text-brand"><Icon name="sparkle" className="h-5 w-5" /></span><h2 className="mr-auto text-base font-semibold">{chat.sessions ? '대화 기록' : ASSISTANT_NAME}</h2>
+      {chat.sessions && <IconButton name="back" label="대화로 돌아가기" onClick={chat.back} />}
+      <IconButton name="history" label="대화 기록" onClick={chat.list} />
+      <IconButton name="new" label="새 대화" onClick={chat.reset} />
+      <IconButton name={expanded ? 'shrink' : 'expand'} label={expanded ? '기본 크기' : '넓게'} onClick={onExpand} />
+      <IconButton name="close" label={`${ASSISTANT_NAME} 닫기`} onClick={() => setOpen(false)} />
     </header>
-    <div className="flex-1 overflow-y-auto p-4">
-      {chat.sessions && <ConversationList chat={chat} />}
-      {chat.messages.map(m => <article key={m.key ?? m.id} className="mb-4 rounded border border-line p-3">
-        <strong>{m.role === 'USER' ? '나' : 'AI'}</strong><p className="whitespace-pre-wrap break-words">{m.content}</p>
-        {m.stopped && <p>중단됨</p>}
-        {(m.cards || []).map((card,i) => <AiCard key={`${card.confirmationId || i}`} card={card} historical={m.historical} />)}
-        {m.role === 'ASSISTANT' && m.id && !m.pending && <Feedback message={m} onError={chat.failed} />}
-      </article>)}
-      <p aria-live="polite">{chat.progress}</p>
-      {chat.error && <p role="alert">{chat.error}</p>}
-      {chat.login && <a href={appUrl('/login',window.location)}>로그인 화면으로</a>}
-      <div ref={bottom} />
-    </div>
-    <form onSubmit={submit} className="border-t border-line p-3">
-      <label htmlFor="ai-message" className="sr-only">질문</label>
-      <textarea ref={input} id="ai-message" maxLength={10000} rows={3} value={draft} onChange={e => setDraft(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(e) } }}
-        className="w-full rounded border border-line p-2" />
-      <div className="flex items-center justify-between"><span className="text-tool">{draft.length}/10,000</span>
-        <button disabled={chat.busy || !draft.trim()} className="rounded bg-brand px-4 py-2 text-white disabled:opacity-50">보내기</button></div>
-    </form>
-  </aside></>
+    {chat.error && <div role="alert" className="mx-4 mb-2 rounded-xl border border-check/20 bg-check/10 p-3 text-ink">{chat.error}{chat.login && <a className="ml-2 underline" href={appUrl('/login', window.location)}>로그인하기</a>}</div>}
+    {chat.sessions && <div className="min-h-0 flex-1 overflow-y-auto px-4"><ConversationList chat={chat} /></div>}
+    <MessageList chat={chat} visible={!chat.sessions}><EmptyState name={name} route={route} send={chat.send} busy={chat.busy} /></MessageList>
+    {!chat.sessions && <Composer open={open} busy={chat.busy} send={chat.send} stop={chat.stop} />}
+  </aside>
 }
