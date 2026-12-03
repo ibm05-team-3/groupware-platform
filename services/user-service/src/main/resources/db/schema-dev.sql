@@ -1,4 +1,5 @@
 -- user-service DB 초기화 스크립트
+DROP TABLE IF EXISTS invitations CASCADE;
 DROP TABLE IF EXISTS user_tenant_roles CASCADE;
 DROP TABLE IF EXISTS user_platform_roles CASCADE;
 DROP TABLE IF EXISTS roles CASCADE;
@@ -124,6 +125,22 @@ CREATE TABLE user_tenant_roles (
 CREATE INDEX idx_user_tenant_roles_tenant
     ON user_tenant_roles (tenant_id, user_id);
 
+-- 직원 초대. 수락 전 행이다. 토큰 원문은 두지 않고 해시만 둔다.
+-- employee_id 는 hr-service 직원 번호이고 비울 수 있다. 이 데이터베이스의 외래키는 아니다.
+-- 같은 테넌트의 메일 주소는 하나다.
+CREATE TABLE invitations (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id    UUID NOT NULL,
+    email        VARCHAR(255) NOT NULL,
+    employee_id  BIGINT,
+    token_hash   VARCHAR(64) NOT NULL,
+    created_at   TIMESTAMPTZ,
+    updated_at   TIMESTAMPTZ,
+    CONSTRAINT fk_invitations_tenant FOREIGN KEY (tenant_id) REFERENCES tenants (id),
+    CONSTRAINT uk_invitations_token_hash UNIQUE (token_hash),
+    CONSTRAINT uk_invitations_tenant_email UNIQUE (tenant_id, email)
+);
+
 -- 확인용
 SELECT * FROM tenants;
 SELECT * FROM users;
@@ -132,3 +149,4 @@ SELECT * FROM user_tenant_memberships;
 SELECT * FROM roles;
 SELECT * FROM user_platform_roles;
 SELECT * FROM user_tenant_roles;
+SELECT * FROM invitations;

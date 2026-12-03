@@ -6,6 +6,8 @@ import SubdomainHeader from './components/SubdomainHeader'
 import HomePage from './pages/user/HomePage'
 import SubdomainPage from './pages/SubdomainPage'
 import HelloPage from './pages/HelloPage'
+import MembershipLayout from './pages/membership/MembershipLayout'
+import InvitePage from './pages/membership/InvitePage'
 import { tenantSlug } from './tenantHost'
 import LoginPage from './pages/user/LoginPage'
 import SignupPage from './pages/user/SignupPage'
@@ -30,7 +32,7 @@ function SubdomainApp() {
   return (
     <div className="flex min-h-dvh flex-col bg-white text-ink">
       <SubdomainHeader />
-      <main className="flex-1">
+      <main className="flex flex-1 flex-col">
         <Routes>
           <Route path="/members" element={<HelloPage title="조직원 관리" />} />
           <Route path="/payroll" element={<HelloPage title="급여 관리" />} />
@@ -44,7 +46,9 @@ function SubdomainApp() {
             <Route path="lines" element={<ApprovalLineManagePage />} />
             <Route path="forms" element={<ApprovalFormManagePage />} />
           </Route>
-          <Route path="/iam" element={<HelloPage title="IAM 설정" />} />
+          <Route path="/iam" element={<MembershipLayout />}>
+            <Route index element={<InvitePage />} />
+          </Route>
           <Route path="*" element={<SubdomainPage />} />
         </Routes>
       </main>
