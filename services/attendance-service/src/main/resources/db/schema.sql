@@ -20,7 +20,7 @@ CREATE EXTENSION btree_gist;
 -- 회사별 근태 정책 (회사당 1행, 행이 없으면 ACTUAL)
 -- week_basis: 토요일(휴무일) 가산분 판단용 주 40시간에 무엇을 넣는지
 --   ACTUAL           = 실근로만 (법 기본값)
---   INCLUDE_PAID_OFF = 평일 공휴일·회사휴일(company_holiday)과 연차일(ON_LEAVE)을 8시간으로 포함
+--   INCLUDE_PAID_OFF = 평일 공휴일·회사휴일(company_holiday)과 연차일(leave_record)을 8시간으로 포함
 CREATE TABLE attendance_policy (
     tenant_id   UUID        PRIMARY KEY,
     week_basis  VARCHAR(20) NOT NULL DEFAULT 'ACTUAL',
@@ -140,7 +140,7 @@ CREATE TABLE attendance_record (
         FOREIGN KEY (tenant_id, work_type_id) REFERENCES work_type (tenant_id, id),
     CONSTRAINT ck_ar_status
         CHECK (status IN ('NORMAL', 'LATE', 'EARLY_LEAVE', 'LATE_AND_EARLY',
-                          'ABSENT', 'MISSING_OUT', 'ON_LEAVE', 'HOLIDAY')),
+                          'ABSENT', 'MISSING_OUT',  'HOLIDAY')),
     CONSTRAINT ck_ar_clock_in_source  CHECK (clock_in_source  IN ('WEB', 'ADMIN')),
     CONSTRAINT ck_ar_clock_out_source CHECK (clock_out_source IN ('WEB', 'ADMIN')),
     -- 둘 중 하나라도 NULL 이면 통과
@@ -158,3 +158,15 @@ CREATE TABLE attendance_record (
 -- 날짜별 회사 전체 근태 현황, 미퇴근 배치
 CREATE INDEX idx_ar_tenant_date_status
     ON attendance_record (tenant_id, work_date, status);
+
+-- 휴가 기록 테이블
+CREATE TABLE leave_record (
+                             id                   BIGSERIAL PRIMARY KEY,
+                             tenant_id            UUID        NOT NULL,
+                             emp_id               BIGINT      NOT NULL,
+                             leave_type           VARCHAR(20) NOT NULL,
+                             start_date           DATE        NOT NULL,
+                             end_date             DATE        NOT NULL,
+                             approval_document_id BIGINT      NOT NULL,
+                             UNIQUE (tenant_id, approval_document_id)
+);

@@ -23,12 +23,12 @@ public class HolidayController {
     @ResponseStatus(HttpStatus.CREATED)
     public CompanyHoliday create (@AuthenticationPrincipal TokenUser user, @RequestBody HolidayRequest req){
         UUID tenant= user.requireTenantId();
-        if (holidays.exsistTenantIdAndHolidayDate(tenant,req.date()))
+        if (holidays.existsByTenantIdAndHolidayDate(tenant,req.date()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 등록된 휴일입니다.");
         return holidays.save(new CompanyHoliday(req.date(),tenant,req.name(),req.type()));
     }
 
-    @PostMapping("/holidays")
+    @GetMapping("/holidays")
     public List<CompanyHoliday> list(@AuthenticationPrincipal TokenUser user, @RequestParam int year ){
 
         return holidays.findByTenantIdAndHolidayDateBetweenOrderByHolidayDate(

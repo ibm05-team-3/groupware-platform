@@ -3,6 +3,8 @@ package com.goodlifecoder.groupware.attendancerecord;
 import com.goodlifecoder.groupware.common.client.HrClient;
 import com.goodlifecoder.groupware.holiday.CompanyHoliday;
 import com.goodlifecoder.groupware.holiday.HolidayRepository;
+import com.goodlifecoder.groupware.leave.LeaveRecord;
+import com.goodlifecoder.groupware.leave.LeaveRepository;
 import com.goodlifecoder.groupware.workassignment.AssignmentRepository;
 import com.goodlifecoder.groupware.worktype.WorkType;
 import com.goodlifecoder.groupware.worktype.WorkTypeRepository;
@@ -28,6 +30,7 @@ public class RecordService {
     private final Clock clock;
     private final WorkTypeRepository workTypes;
     private final HolidayRepository hr;
+    private final LeaveRepository leaves;
 
 
     public AttendanceRecord clockIn(UUID tenantId) {
@@ -115,11 +118,17 @@ public class RecordService {
             holMap.put(h.getHolidayDate(),h);
         }
 
+        //날짜 -> 휴가 유형 (기간을 하루씩 펼침)
+        Map<LocalDate, String> leaveMap = new HashMap<>();
+        for (LeaveRecord l : leaves.findByTenantIdAndEmpIdAndStartDateLessThanEqualAndEndDateGreaterThanEqual(tenantId, empId, to, from)) {
+            l.getStartDate().datesUntil(l.getEndDate().plusDays(1)).forEach(d -> leaveMap.put(d, l.getLeaveType()));
+        }
+
         // 1일 ~ 말일 하루씩
 
         List<DayResponse> days = new ArrayList<>();
         for(LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)){
-            days.add(DayResponse.of(d, recMap.get(d), holMap.get(d), null));
+            days.add(DayResponse.of(d, recMap.get(d), holMap.get(d), leaveMap.get(d)));
 
         }
         return days;
