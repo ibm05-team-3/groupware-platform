@@ -1,0 +1,24 @@
+meta {
+  name: 실패 — 급여 권한 없는 직원이 조회
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getMyPayslips"]
+}
+
+assert {
+  res.status: eq 403
+  res.body.code: eq ACCESS_DENIED
+}
+
+docs {
+  tenant_member(일반 직원)는 내 명세서 권한만 있다 → 급여 항목 조회 403.
+}

@@ -1,0 +1,7 @@
+# 로컬에서도 SQL을 자동 실행하거나 기존 테이블을 변경하지 않는다.
+spring:
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/payroll_service
+    username: payroll_service
+    password: ${PAYROLL_DB_PASSWORD}
