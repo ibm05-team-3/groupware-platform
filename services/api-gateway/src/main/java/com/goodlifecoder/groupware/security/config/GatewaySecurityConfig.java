@@ -82,6 +82,7 @@ public class GatewaySecurityConfig {
                         // 기존 1번 패턴의 선행 슬래시 해석과 별개로 ai-service 범위만 명시적으로 차단한다.
                         .pathMatchers("/ai-service/mcp", "/ai-service/mcp/**", "/ai-service/internal/**").denyAll()
                         .pathMatchers("/ai-service/**").authenticated()
+                        .pathMatchers("/payroll-service/**").authenticated()
 
                         // 7. 정의되지 않은 모든 경로는 차단
                         .anyExchange().denyAll()
