@@ -20,11 +20,12 @@ if TYPE_CHECKING:
 class ToolResult(BaseModel):
     """ScopedInvoker → 에이전트의 구조화 결과. 확인 요청 ID·카드를 SubResult로 이어 보낼 수 있다."""
 
-    status: Literal["OK", "FAILED", "WAITING_CONFIRM"]
+    status: Literal["OK", "FAILED", "WAITING_CONFIRM", "NEED_INFO"]
     output: dict[str, Any] = Field(default_factory=dict)
     confirmation_id: UUID | None = None
     cards: list[dict[str, Any]] = Field(default_factory=list)
     reason: str | None = None
+    need_info: bool = False
 
     _valid_cards = field_validator("cards")(validate_cards)
 
