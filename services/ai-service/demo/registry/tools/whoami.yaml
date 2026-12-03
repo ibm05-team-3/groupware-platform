@@ -1,0 +1,10 @@
+# 로컬 시연 전용. ai:chat은 팀 IAM 확정 필요이며 기본 레지스트리에 등록하지 않는다.
+name: demo.whoami
+description: MCP에 전달된 토큰의 회사와 사용자 UUID, 권한 개수만 확인하는 로컬 시연 도구
+kind: mcp
+request: {server: demo, tool: whoami}
+permission: ai:chat
+requires_confirmation: false
+input_schema: {}
+routes: ["/demo/**"]
+examples: ["MCP 사용자 확인해줘"]

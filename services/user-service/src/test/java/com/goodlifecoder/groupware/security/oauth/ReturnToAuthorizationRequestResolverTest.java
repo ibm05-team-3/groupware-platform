@@ -55,11 +55,29 @@ class ReturnToAuthorizationRequestResolverTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setParameter(SocialReturnPath.ATTRIBUTE, "/hq");
         request.setParameter(RootSignupOAuth.PARAMETER, "signup-token");
+        request.setParameter(InvitationOAuth.PARAMETER, "invite-token");
 
         OAuth2AuthorizationRequest resolved = resolver.resolve(request);
 
         assertEquals("/hq", resolved.getAttribute(SocialReturnPath.ATTRIBUTE));
         assertNull(resolved.getAttribute(RootSignupOAuth.PARAMETER));
+        assertNull(resolved.getAttribute(InvitationOAuth.PARAMETER));
+        assertEquals(AUTHORIZATION_URI, resolved.getAuthorizationRequestUri());
+    }
+
+    @Test
+    void storesTheInvitationTokenWithTheReturnPath() {
+        OAuth2AuthorizationRequest original = authorizationRequest();
+        ReturnToAuthorizationRequestResolver resolver =
+                new ReturnToAuthorizationRequestResolver(delegate(original));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setParameter(SocialReturnPath.ATTRIBUTE, "/invitations/accept?token=raw");
+        request.setParameter(InvitationOAuth.PARAMETER, "raw-token");
+
+        OAuth2AuthorizationRequest resolved = resolver.resolve(request);
+
+        assertEquals("raw-token", resolved.getAttribute(InvitationOAuth.PARAMETER));
+        assertEquals("/invitations/accept?token=raw", resolved.getAttribute(SocialReturnPath.ATTRIBUTE));
         assertEquals(AUTHORIZATION_URI, resolved.getAuthorizationRequestUri());
     }
 

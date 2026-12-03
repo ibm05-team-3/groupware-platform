@@ -17,8 +17,35 @@ def test_health(client: TestClient) -> None:
     assert response.json() == {"status": "ok"}
 
 
-def test_task_routes_to_menu(client: TestClient) -> None:
-    response = client.post("/tasks", json={"message": "연차 메뉴가 어디 있나요"})
+@pytest.mark.parametrize("method,path", [
+    ("POST", "/chat"),
+    ("GET", "/chat/sessions"),
+    ("GET", "/chat/sessions/00000000-0000-0000-0000-000000000001/messages"),
+    ("POST", "/chat/confirmations/00000000-0000-0000-0000-000000000001"),
+    ("POST", "/chat/messages/1/feedback"),
+])
+def test_old_chat_routes_removed(client: TestClient, method: str, path: str) -> None:
+    """옛 경로 → 404. 루트 MCP 마운트 아래에도 이전 채팅 API나 리다이렉트가 남지 않아야 한다."""
+    response = client.request(method, path, json={}, follow_redirects=False)
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("method,path", [
+    ("POST", "/ai/chat"),
+    ("GET", "/ai/chat/sessions"),
+    ("GET", "/ai/chat/sessions/00000000-0000-0000-0000-000000000001/messages"),
+    ("POST", "/ai/chat/confirmations/00000000-0000-0000-0000-000000000001"),
+    ("POST", "/ai/chat/messages/1/feedback"),
+])
+def test_new_chat_routes_require_original_auth(client: TestClient, method: str, path: str) -> None:
+    """새 경로 → 기존 인증 의존성 → 401. DB 접근 전에 다섯 라우트가 실제로 등록되었는지 확인한다."""
+    response = client.request(method, path, json={})
+    assert response.status_code == 401
+    assert response.json()["code"] == "AUTHENTICATION_REQUIRED"
+
+
+def test_task_routes_to_menu(client: TestClient, token) -> None:
+    response = client.post("/tasks", json={"message": "연차 메뉴가 어디 있나요"}, headers={'Authorization': token()})
     assert response.status_code == 200
     body = response.json()
     assert body["specialist"] == "menu"
@@ -26,8 +53,8 @@ def test_task_routes_to_menu(client: TestClient) -> None:
     assert "메뉴" in body["output"]
 
 
-def test_compliance_report(client: TestClient) -> None:
-    response = client.post("/compliance/reports")
+def test_compliance_report(client: TestClient, token) -> None:
+    response = client.post("/compliance/reports", headers={'Authorization': token()})
     assert response.status_code == 200
     items = response.json()["items"]
     assert [item["code"] for item in items] == [

@@ -44,4 +44,9 @@ public record MailProperties(
     public String resetUrl(String token) {
         return linkBaseUrl + "/password-reset?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
     }
+
+    /** 초대 수락 링크. 토큰은 user-web 쿼리로만 붙인다. */
+    public String inviteUrl(String token) {
+        return linkBaseUrl + "/invitations/accept?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+    }
 }

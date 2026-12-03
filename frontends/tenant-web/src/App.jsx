@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router'
+import { Routes, Route, Navigate } from 'react-router'
 
 import UserLayout from './components/UserLayout'
 import SubdomainHeader from './components/SubdomainHeader'
@@ -6,6 +6,8 @@ import SubdomainHeader from './components/SubdomainHeader'
 import HomePage from './pages/user/HomePage'
 import SubdomainPage from './pages/SubdomainPage'
 import HelloPage from './pages/HelloPage'
+import MembershipLayout from './pages/membership/MembershipLayout'
+import InvitePage from './pages/membership/InvitePage'
 import { tenantSlug } from './tenantHost'
 import LoginPage from './pages/user/LoginPage'
 import SignupPage from './pages/user/SignupPage'
@@ -16,6 +18,13 @@ import TenantSelectPage from './pages/user/TenantSelectPage'
 import TenantCreatePage from './pages/user/TenantCreatePage'
 import LogoutPage from './pages/user/LogoutPage'
 
+import ApprovalLayout from './pages/approval/ApprovalLayout'
+import ApprovalInboxPage from './pages/approval/ApprovalInboxPage'
+import ApprovalComposePage from './pages/approval/ApprovalComposePage'
+import ApprovalDocumentDetailPage from './pages/approval/ApprovalDocumentDetailPage'
+import ApprovalLineManagePage from './pages/approval/ApprovalLineManagePage'
+import ApprovalFormManagePage from './pages/approval/ApprovalFormManagePage'
+
 import PrivacyPolicyPage from './pages/user/PrivacyPolicyPage'
 
 /** `acme.localhost` 처럼 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
@@ -23,13 +32,23 @@ function SubdomainApp() {
   return (
     <div className="flex min-h-dvh flex-col bg-white text-ink">
       <SubdomainHeader />
-      <main className="flex-1">
+      <main className="flex flex-1 flex-col">
         <Routes>
           <Route path="/members" element={<HelloPage title="조직원 관리" />} />
           <Route path="/payroll" element={<HelloPage title="급여 관리" />} />
           <Route path="/attendance" element={<HelloPage title="근태 관리" />} />
-          <Route path="/payment" element={<HelloPage title="전자결제" />} />
-          <Route path="/iam" element={<HelloPage title="IAM 설정" />} />
+          <Route path="/approvals" element={<ApprovalLayout />}>
+            <Route index element={<Navigate to="/approvals/inbox" replace />} />
+            <Route path="inbox" element={<ApprovalInboxPage />} />
+            <Route path="new" element={<ApprovalComposePage />} />
+            <Route path="documents/:documentId" element={<ApprovalDocumentDetailPage />} />
+            <Route path="documents/:documentId/edit" element={<ApprovalComposePage />} />
+            <Route path="lines" element={<ApprovalLineManagePage />} />
+            <Route path="forms" element={<ApprovalFormManagePage />} />
+          </Route>
+          <Route path="/iam" element={<MembershipLayout />}>
+            <Route index element={<InvitePage />} />
+          </Route>
           <Route path="*" element={<SubdomainPage />} />
         </Routes>
       </main>
