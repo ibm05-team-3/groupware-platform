@@ -26,6 +26,7 @@ class ToolResult(BaseModel):
     cards: list[dict[str, Any]] = Field(default_factory=list)
     reason: str | None = None
     need_info: bool = False
+    ignored_content_count: int = Field(default=0, ge=0)
 
     _valid_cards = field_validator("cards")(validate_cards)
 
