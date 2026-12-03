@@ -25,6 +25,24 @@ def json_bytes(value: Any) -> int:
     return len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8"))
 
 
+def summarize_output(value: dict[str, Any]) -> dict[str, Any]:
+    """확인 응답 → 배열 앞 50개·UTF-8 10KB 이하의 유효 JSON. 큰 단일 값은 생략한다."""
+    def trim(item: Any) -> Any:
+        if isinstance(item, list):
+            return [trim(v) for v in item[:50]]
+        if isinstance(item, dict):
+            return {k: trim(v) for k, v in item.items()}
+        return item
+    result = trim(value)
+    while json_bytes(result) > 10240:
+        key = max(result, key=lambda k: json_bytes({k: result[k]}))
+        if isinstance(result[key], list) and result[key]:
+            result[key].pop()
+        else:
+            del result[key]
+    return result
+
+
 def private_value(value: Any, ctx: RunContext, *, restore: bool = False) -> Any:
     """중첩 JSON → 요청 마스커로 복원/마스킹. 새 토큰은 이 요청 메모리에서만 공유한다."""
     if isinstance(value, str) and ctx.masker is not None:

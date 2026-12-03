@@ -57,6 +57,7 @@ class ConfirmationStore:
             row = (await session.execute(select(confirmations).where(scope))).mappings().first()
             if row is None:
                 raise Problem(404, "CONFIRMATION_NOT_FOUND", "실행 확인 요청을 찾을 수 없습니다.")
+            ctx.run_id = row["run_id"]
             # 1) PENDING·미만료만 선점한다. 원문 인자는 반환된 로컬 row에만 남고 DB에서는 즉시 지운다.
             claimed = (await session.execute(update(confirmations).where(
                 scope, confirmations.c.status == "PENDING", confirmations.c.expires_at > func.now(),
