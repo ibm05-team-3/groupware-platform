@@ -18,6 +18,7 @@ from app.engine.classification import classify
 from app.engine.intent import build_candidates
 from app.registry.loader import load_registry
 from test_classifier import FIXTURE_ROOT, RecordingTrace
+from routing.llm_support import begin_case, report_reason, manual_settings
 
 pytestmark = [pytest.mark.llm, pytest.mark.skipif(
     os.getenv("RUN_LLM_TESTS") != "1", reason="실제 LLM은 RUN_LLM_TESTS=1일 때만 실행",
@@ -26,13 +27,14 @@ pytestmark = [pytest.mark.llm, pytest.mark.skipif(
 
 async def test_routing_cases():
     """10개 질문 → kind·첫 후보 비교 → 서울 날짜 보고서. 틀려도 전체 결과를 저장한 뒤 실패한다."""
-    settings = Settings()
+    settings = manual_settings()
     if not settings.google_api_key.get_secret_value():
         pytest.skip("GOOGLE_API_KEY 미설정: 실제 LLM 정답 세트 미실행")
     registry = load_registry(service_root=FIXTURE_ROOT)
     cases = yaml.safe_load((Path(__file__).parent / "routing_cases.yaml").read_text(encoding="utf-8"))
     rows, wrong, calls = [], [], 0
     for case in cases:
+        begin_case()
         ctx = RunContext(uuid4(), uuid4(), {"payroll:viewPayslip", "research:read", "mock:write"},
                          "", registry=registry, entry_route="/example", trace=RecordingTrace())
         intent, reason = await classify({"question": case["question"],
@@ -41,7 +43,7 @@ async def test_routing_cases():
         correct = intent.kind == case["expect_kind"] and first == case["expect_capability"]
         calls += ctx.trace.calls
         rows.append(f"| {case['id']} | {case['expect_kind']} / {case['expect_capability'] or '-'} "
-                    f"| {intent.kind} / {first or '-'} | {'정답' if correct else '오답'} | {reason or '-'} |")
+                    f"| {intent.kind} / {first or '-'} | {'정답' if correct else '오답'} | {report_reason(reason)} |")
         if not correct:
             wrong.append(case["id"])
     # 1) 예외 원문·키·질문 본문은 결과 파일에 넣지 않고 케이스 ID로 대조한다.

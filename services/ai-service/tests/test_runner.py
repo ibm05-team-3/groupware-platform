@@ -142,7 +142,7 @@ async def test_permission_missing_service_and_mcp(ctx):
         runner = ToolRunner(client, Settings(_env_file=None))
         assert (await runner.execute(tool(), {"item": "x"}, ctx)).reason == "SERVICE_NOT_CONFIGURED"
         assert (await runner.execute(tool(), {"item": "x"}, replace(ctx, permissions=set()))).reason == "PERMISSION_DENIED"
-        assert (await runner.execute(tool(kind="mcp", request={"server": "unused"}), {"item": "x"}, ctx)).reason == "MCP_NOT_SUPPORTED"
+        assert (await runner.execute(tool(kind="mcp", request={"server": "unused", "tool": "lookup"}), {"item": "x"}, ctx)).reason == "MCP_SERVER_NOT_CONFIGURED"
 
 
 @pytest.mark.parametrize("mode,expected", [("dict", "OK"), ("result", "OK"), ("error", "TOOL_ERROR"),

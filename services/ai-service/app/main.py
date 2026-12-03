@@ -1,6 +1,6 @@
 """[앱] uvicorn → 공개 health·기존 호환 API·인증 chat·MCP 마운트를 구성한다.
 
-lifespan은 설정·JWT·DB를 준비하고 MCP 세션을 유지한다. 호환 API 인증 정책은 변경하지 않는다.
+lifespan은 설정·JWT·DB·Eureka와 MCP 수명을 관리한다. health 이외의 등록 경로는 JWT를 검증한다.
 """
 
 from collections.abc import AsyncIterator
@@ -9,11 +9,13 @@ import logging
 
 import httpx
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from app.api import chat, confirmations, sessions
 from app.compliance.report import build_report
 from app.auth.jwt import Authenticator
+from app.auth import require_context
+from app.auth.mcp import McpJwtMiddleware
 from app.config import get_settings
 from app.db import Database
 from app.engine.memory import MemoryService
@@ -23,6 +25,7 @@ from app.engine.memory_repository import MemoryRepository
 from app.engine.memory_store import RedisMemoryStore
 from app.engine.summarizer import LlmSummarizer, NoopSummarizer
 from app.errors import install_handlers
+from app.eureka import register as register_eureka
 from app.privacy import load_masker
 from app.registry import load_registry
 from app.models import ComplianceReport, TaskRequest, TaskResponse
@@ -60,10 +63,13 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         LlmSummarizer() if settings.google_api_key.get_secret_value() else NoopSummarizer(),
         application.state.masker,
     )
+    registration = await register_eureka(settings)
     try:
         async with application.state.mcp.session_manager.run():
             yield
     finally:
+        if registration is not None:
+            await registration.close()
         try:
             if store is not None:
                 await store.close()
@@ -80,28 +86,30 @@ def health() -> dict[str, str]:
 
 
 def create_task(body: TaskRequest) -> TaskResponse:
-    """기존 POST /tasks → 기존 키워드 라우팅. GP-63의 새 인증/SSE 경로와 별도로 호환을 유지한다."""
+    """POST /ai-service/tasks → tenant JWT 검증 후 기존 키워드 라우팅. ai 권한 이름은 팀 확정 필요다."""
     return run_task(body.message)
 
 
 def create_report() -> ComplianceReport:
-    """기존 POST /compliance/reports → 기존 준수 점검 스텁. 인증 정책과 응답은 유지한다."""
+    """POST /ai-service/compliance/reports → tenant JWT 검증 후 기존 고정 보고서. ai 권한 이름은 미확정이다."""
     return build_report()
 
 
 def create_app() -> FastAPI:
     """uvicorn/테스트 → 독립 앱·MCP 세션. 새 chat 경로를 루트 MCP보다 먼저 등록한다."""
-    application = FastAPI(title="ai-service", lifespan=lifespan)
+    application = FastAPI(title="ai-service", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     install_handlers(application)
     application.state.mcp = create_mcp_server()
-    mcp_asgi = application.state.mcp.streamable_http_app(transport_security=transport_security)
+    mcp_asgi = application.state.mcp.streamable_http_app(transport_security=transport_security, stateless_http=True)
     application.add_api_route("/health", health, methods=["GET"])
-    application.add_api_route("/tasks", create_task, methods=["POST"], response_model=TaskResponse)
-    application.add_api_route("/compliance/reports", create_report, methods=["POST"], response_model=ComplianceReport)
+    application.add_api_route("/tasks", create_task, methods=["POST"], response_model=TaskResponse,
+                              dependencies=[Depends(require_context)])
+    application.add_api_route("/compliance/reports", create_report, methods=["POST"], response_model=ComplianceReport,
+                              dependencies=[Depends(require_context)])
     application.include_router(chat.router)
     application.include_router(sessions.router)
     application.include_router(confirmations.router)
-    application.mount("/", mcp_asgi)
+    application.mount("/", McpJwtMiddleware(mcp_asgi, lambda: application.state.auth))
     return application
 
 

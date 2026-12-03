@@ -73,7 +73,7 @@ def private_value(value: Any, ctx: RunContext, *, restore: bool = False) -> Any:
 
 def safe_reason(reason: str | None) -> str | None:
     """도구 실패 사유 → 코드만 허용한다. 본문·인자·토큰이 섞인 설명은 저장하지 않는다."""
-    return reason if reason and re.fullmatch(r"[A-Z][A-Z0-9_]*(?::[A-Z][A-Z0-9_]*)?", reason) else "TOOL_ERROR"
+    return reason if reason and re.fullmatch(r"[A-Z][A-Z0-9_]*(?::[A-Z0-9_]+)?", reason) else "TOOL_ERROR"
 
 
 async def record_result(ctx: RunContext, target: str, args: dict[str, Any], result: ToolResult) -> None:
@@ -84,6 +84,7 @@ async def record_result(ctx: RunContext, target: str, args: dict[str, Any], resu
     await ctx.trace.step("EXECUTE", target, {"arg_keys": list(args)}, {
         "status": result.status, "reason": reason, "output_keys": list(result.output),
         "bytes": json_bytes(result.output),
+        **({'ignored_content_count': result.ignored_content_count} if result.ignored_content_count else {}),
     }, "OK" if result.status == "NEED_INFO" else result.status, reason)
 
 
@@ -114,6 +115,8 @@ class ToolRunner:
             # 1) 외부 호출 직전만 복원한다. 에이전트에는 마스킹 인자를 유지해 하위 LLM 유출을 막는다.
             is_agent = isinstance(definition, AgentDefinition)
             timeout = self.settings.agent_timeout_seconds if is_agent else self.settings.tool_timeout_seconds
+            if isinstance(definition, ToolDefinition) and definition.kind == 'mcp':
+                timeout = self.settings.mcp_timeout_seconds
             async with asyncio.timeout(timeout):
                 if is_agent:
                     if ctx.depth >= 2:
@@ -135,7 +138,9 @@ class ToolRunner:
                            else await asyncio.to_thread(handler, raw_args, ctx))
                     result = raw if isinstance(raw, ToolResult) else ToolResult(status="OK", output=raw)
                 else:
-                    result = ToolResult(status="FAILED", reason="MCP_NOT_SUPPORTED")
+                    from app.engine.mcp_client import call
+                    result = await call(definition.request['server'], definition.request['tool'],
+                                        private_value(checked, ctx, restore=True), ctx.authorization, self.settings)
             # 2) 이미 생성한 모델도 재검증해 handler의 사후 카드 변조를 거절한다.
             result = ToolResult.model_validate(result.model_dump())
             if result.status == "FAILED":

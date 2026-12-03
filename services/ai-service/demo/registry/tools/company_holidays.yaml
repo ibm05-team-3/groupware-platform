@@ -1,0 +1,11 @@
+# 로컬 시연 전용. 실제 캘린더/휴가 API가 아니며 양력 고정 공휴일 일부만 반환한다.
+name: demo.company_holidays
+description: 지정한 연도의 시연용 고정 공휴일 목록 일부를 표로 보여 준다
+kind: mcp
+request: {server: demo, tool: company_holidays}
+permission: ai:chat
+requires_confirmation: false
+input_schema:
+  year: "integer: 조회할 연도 (2000~2100)"
+routes: ["/demo/**"]
+examples: ["2026년 공휴일 표로 보여줘"]
