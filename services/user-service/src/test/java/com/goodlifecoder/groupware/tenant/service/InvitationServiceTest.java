@@ -26,6 +26,7 @@ import com.goodlifecoder.groupware.tenant.service.InvitationService.EmailMismatc
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InactiveTenantException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvalidInvitationTokenException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationMailException;
+import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationNotFoundException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvalidInvitationException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MailDisabledException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MissingAccountException;
@@ -338,6 +339,58 @@ class InvitationServiceTest {
 
         assertThat(existing.getEmployeeId()).isEqualTo(15L);
         assertThat(existing.getTokenHash()).isEqualTo("old-hash");
+        verify(invitations, never()).delete(any());
+    }
+
+    @Test
+    void cancelDeletesThePendingInviteForThatEmail() {
+        when(memberships.findByIdUserIdAndIdTenantId(USER_ID, TENANT_ID)).thenReturn(Optional.of(root()));
+        InvitationEntity pending = pendingInvite("person@example.com", 15L);
+        when(invitations.findByTenant_IdAndEmail(TENANT_ID, "person@example.com")).thenReturn(Optional.of(pending));
+        InvitationService service = service(true);
+
+        service.cancel(USER_ID, TENANT_ID, List.of(InvitationService.DELETE_PERMISSION), " Person@Example.com ");
+
+        verify(invitations).delete(pending);
+        verify(mail, never()).send(any(), any());
+    }
+
+    @Test
+    void cancelAcceptsTheServiceWildcard() {
+        when(memberships.findByIdUserIdAndIdTenantId(USER_ID, TENANT_ID)).thenReturn(Optional.of(root()));
+        InvitationEntity pending = pendingInvite("person@example.com", null);
+        when(invitations.findByTenant_IdAndEmail(TENANT_ID, "person@example.com")).thenReturn(Optional.of(pending));
+
+        service(true).cancel(USER_ID, TENANT_ID, List.of("user:*"), "person@example.com");
+
+        verify(invitations).delete(pending);
+    }
+
+    @Test
+    void cancelRejectsCreatePermissionAlone() {
+        when(memberships.findByIdUserIdAndIdTenantId(USER_ID, TENANT_ID)).thenReturn(Optional.of(root()));
+
+        assertThatThrownBy(() -> service(true).cancel(USER_ID, TENANT_ID, PERMISSIONS, "person@example.com"))
+                .isInstanceOf(InvitationForbiddenException.class);
+        verify(invitations, never()).delete(any());
+    }
+
+    @Test
+    void cancelRejectsAMissingInvite() {
+        when(memberships.findByIdUserIdAndIdTenantId(USER_ID, TENANT_ID)).thenReturn(Optional.of(root()));
+
+        assertThatThrownBy(() -> service(true).cancel(
+                USER_ID, TENANT_ID, List.of(InvitationService.DELETE_PERMISSION), "person@example.com"))
+                .isInstanceOf(InvitationNotFoundException.class);
+    }
+
+    @Test
+    void cancelRejectsABadEmail() {
+        when(memberships.findByIdUserIdAndIdTenantId(USER_ID, TENANT_ID)).thenReturn(Optional.of(root()));
+
+        assertThatThrownBy(() -> service(true).cancel(
+                USER_ID, TENANT_ID, List.of(InvitationService.DELETE_PERMISSION), "nope"))
+                .isInstanceOf(InvalidInvitationException.class);
         verify(invitations, never()).delete(any());
     }
 

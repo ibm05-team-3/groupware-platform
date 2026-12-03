@@ -1,6 +1,7 @@
 package com.goodlifecoder.groupware.tenant.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -19,6 +20,7 @@ import com.goodlifecoder.groupware.tenant.service.InvitationService.EmailMismatc
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InactiveTenantException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvalidInvitationTokenException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationMailException;
+import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationNotFoundException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvalidInvitationException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MailDisabledException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MissingAccountException;
@@ -202,11 +204,51 @@ class InvitationControllerTest {
         assertThat(response.getBody()).isNull();
     }
 
+    @Test
+    void cancelsByEmail() {
+        HttpServletRequest request = signedInWith(List.of("user:deleteInvitation"));
+
+        ResponseEntity<?> response = controller.cancel(request, "person@example.com");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        verify(invitationService).cancel(USER_ID, TENANT_ID, List.of("user:deleteInvitation"), "person@example.com");
+    }
+
+    @Test
+    void mapsAMissingInviteToNotFound() {
+        HttpServletRequest request = signedInWith(List.of("user:deleteInvitation"));
+        doThrow(new InvitationNotFoundException())
+                .when(invitationService)
+                .cancel(USER_ID, TENANT_ID, List.of("user:deleteInvitation"), "person@example.com");
+
+        ResponseEntity<?> response = controller.cancel(request, "person@example.com");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody()).isEqualTo(Map.of("code", "INVITATION_NOT_FOUND"));
+    }
+
+    @Test
+    void mapsABadCancelEmailToInvalidRequest() {
+        HttpServletRequest request = signedInWith(List.of("user:deleteInvitation"));
+        doThrow(new InvalidInvitationException())
+                .when(invitationService)
+                .cancel(USER_ID, TENANT_ID, List.of("user:deleteInvitation"), "nope");
+
+        ResponseEntity<?> response = controller.cancel(request, "nope");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).isEqualTo(Map.of("code", "INVALID_REQUEST"));
+    }
+
     private HttpServletRequest signedIn() {
+        return signedInWith(PERMISSIONS);
+    }
+
+    private HttpServletRequest signedInWith(List<String> permissions) {
         MockHttpServletRequest request = new MockHttpServletRequest();
         when(currentSessionUser.principal(request))
                 .thenReturn(Optional.of(new Principal(USER_ID, LoginEntrance.TENANT, TENANT_ID)));
-        when(currentSessionUser.permissions(request)).thenReturn(Optional.of(PERMISSIONS));
+        when(currentSessionUser.permissions(request)).thenReturn(Optional.of(permissions));
         return request;
     }
 }

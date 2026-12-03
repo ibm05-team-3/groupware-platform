@@ -12,6 +12,7 @@ import com.goodlifecoder.groupware.tenant.service.InvitationService.InactiveTena
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvalidInvitationException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvalidInvitationTokenException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationMailException;
+import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationNotFoundException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MailDisabledException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MissingAccountException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationForbiddenException;
@@ -21,8 +22,10 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -67,6 +70,35 @@ public class InvitationController {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("code", "MAIL_DISABLED"));
         } catch (InvitationMailException ex) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("code", "MAIL_SEND_FAILED"));
+        }
+    }
+
+    /**
+     * 세션 테넌트의 대기 초대를 메일 주소로 지운다.
+     * 세션이 없으면 401, 권한이 없으면 403, 메일이 아니면 400, 대기가 없으면 404.
+     */
+    @DeleteMapping("/user/invitations")
+    public ResponseEntity<?> cancel(
+            HttpServletRequest request,
+            @RequestParam(name = "email", required = false) String email
+    ) {
+        CurrentSessionUser.Principal principal = currentSessionUser.principal(request).orElse(null);
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        List<String> permissions = currentSessionUser.permissions(request).orElse(null);
+        if (permissions == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        try {
+            invitationService.cancel(principal.userId(), principal.tenantId(), permissions, email);
+            return ResponseEntity.noContent().build();
+        } catch (InvalidInvitationException ex) {
+            return ResponseEntity.badRequest().body(Map.of("code", "INVALID_REQUEST"));
+        } catch (InvitationForbiddenException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("code", "FORBIDDEN"));
+        } catch (InvitationNotFoundException ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("code", "INVITATION_NOT_FOUND"));
         }
     }
 
