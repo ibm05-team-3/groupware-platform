@@ -6,15 +6,24 @@ export function widthRange(containerWidth) {
 }
 export function clampWidth(value, containerWidth) {
   const { min, max } = widthRange(containerWidth)
-  const numeric = typeof value === 'string' && value.trim() === '' ? NaN : Number(value)
-  return Math.max(min, Math.min(max, Number.isFinite(numeric) && value !== null ? numeric : DEFAULT_WIDTH))
+  const numeric =
+    typeof value === 'string' && value.trim() === '' ? NaN : Number(value)
+  return Math.max(
+    min,
+    Math.min(
+      max,
+      Number.isFinite(numeric) && value !== null ? numeric : DEFAULT_WIDTH,
+    ),
+  )
 }
 export function historyDate(value, now = new Date()) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  const calendarDay = item => Date.UTC(item.getFullYear(), item.getMonth(), item.getDate())
+  const calendarDay = (item) =>
+    Date.UTC(item.getFullYear(), item.getMonth(), item.getDate())
   const days = Math.round((calendarDay(now) - calendarDay(date)) / 86400000)
-  if (days === 0) return `오늘 ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+  if (days === 0)
+    return `오늘 ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
   if (days === 1) return '어제'
   return `${date.getMonth() + 1}월 ${date.getDate()}일`
 }

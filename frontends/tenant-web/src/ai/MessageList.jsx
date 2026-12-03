@@ -14,17 +14,44 @@ export default function MessageList({ chat, children, visible = true }) {
   }
   useEffect(() => {
     if (!visible) return
-    if (nearBottom.current) scroll.current.scrollTop = scroll.current.scrollHeight
-    else if (last) setUnread(true)
+    if (nearBottom.current)
+      scroll.current.scrollTop = scroll.current.scrollHeight
+    else if (last) {
+      const frame = requestAnimationFrame(() => setUnread(true))
+      return () => cancelAnimationFrame(frame)
+    }
   }, [chat.messages, chat.progress, last, visible])
-  return <div className="relative min-h-0 flex-1" hidden={!visible}>
-    <div ref={scroll} onScroll={event => {
-      const element = event.currentTarget
-      nearBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80
-      if (nearBottom.current) setUnread(false)
-    }} className="h-full overflow-y-auto px-5 py-6">
-      {chat.messages.length ? chat.messages.map(message => <Message key={message.key ?? message.id} message={message} onError={chat.failed} progress={chat.progress} />) : children}
+  return (
+    <div className="relative min-h-0 flex-1" hidden={!visible}>
+      <div
+        ref={scroll}
+        onScroll={(event) => {
+          const element = event.currentTarget
+          nearBottom.current =
+            element.scrollHeight - element.scrollTop - element.clientHeight < 80
+          if (nearBottom.current) setUnread(false)
+        }}
+        className="h-full overflow-y-auto px-5 py-6"
+      >
+        {chat.messages.length
+          ? chat.messages.map((message) => (
+              <Message
+                key={message.key ?? message.id}
+                message={message}
+                onError={chat.failed}
+                progress={chat.progress}
+              />
+            ))
+          : children}
+      </div>
+      {unread && (
+        <button
+          onClick={bottom}
+          className="absolute right-5 bottom-3 flex items-center gap-1 rounded-full border border-line bg-white px-3 py-2 text-xs text-brand"
+        >
+          <Icon name="down" />새 답변
+        </button>
+      )}
     </div>
-    {unread && <button onClick={bottom} className="absolute right-5 bottom-3 flex items-center gap-1 rounded-full border border-line bg-white px-3 py-2 text-xs text-brand"><Icon name="down" />새 답변</button>}
-  </div>
+  )
 }

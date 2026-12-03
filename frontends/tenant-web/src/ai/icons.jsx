@@ -18,8 +18,31 @@ const paths = {
   check: 'm5 12 4 4L19 6',
 }
 export function Icon({ name, className = 'h-4 w-4', filled = false }) {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name] || paths.sparkle} /></svg>
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={className}
+      fill={filled ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={paths[name] || paths.sparkle} />
+    </svg>
+  )
 }
 export function IconButton({ name, label, className = '', ...props }) {
-  return <button type="button" title={label} aria-label={label} className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-tool hover:bg-label focus-visible:outline-brand disabled:opacity-40 ${className}`} {...props}><Icon name={name} /></button>
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-tool hover:bg-label focus-visible:outline-brand disabled:opacity-40 ${className}`}
+      {...props}
+    >
+      <Icon name={name} />
+    </button>
+  )
 }
