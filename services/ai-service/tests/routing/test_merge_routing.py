@@ -1,0 +1,85 @@
+"""[수동 통합 정답 세트] 고정된 마스킹 결과 → 실제 요약 LLM만 검사, 업무 도구/DB 미호출.
+
+GP-103의 공유 간격 코드가 없는 브랜치라 이 세트 안에서만 요청 시작 간격을 유지한다.
+"""
+
+import asyncio
+import os
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock
+from uuid import uuid4
+
+import pytest
+import yaml
+
+from app.auth import RunContext
+from app.config import Settings
+from app.engine import merger, merging
+from app.engine.merge_validation import normalize, numbers
+from app.llm import get_chat_model
+from app.registry.loader import Registry
+from app.registry.schemas import ToolDefinition
+
+pytestmark = [pytest.mark.llm, pytest.mark.skipif(os.getenv('RUN_LLM_TESTS') != '1', reason='RUN_LLM_TESTS=1 전용')]
+
+
+class SpacedModel:
+    """이 수동 세트의 모든 ainvoke(형식 재요청 포함)에 최소 간격을 적용한다. 예외 원문은 기록하지 않는다."""
+
+    def __init__(self, model: Any, interval: float) -> None:
+        self.model, self.interval, self.last = model, interval, None
+
+    def with_structured_output(self, *args: Any, **kwargs: Any) -> 'SpacedModel':
+        self.model = self.model.with_structured_output(*args, **kwargs)
+        return self
+
+    async def ainvoke(self, messages: Any) -> Any:
+        now = asyncio.get_running_loop().time()
+        if self.last is not None:
+            await asyncio.sleep(max(0, self.interval - (now - self.last)))
+        self.last = asyncio.get_running_loop().time()
+        return await self.model.ainvoke(messages)
+
+
+async def test_merge_cases(monkeypatch):
+    """검증 모드 LLM·필수 숫자·코드 안내를 판정하고 ID/모드/안전 코드만 날짜별 파일로 저장한다."""
+    settings = Settings(_env_file=None)
+    if not settings.google_api_key.get_secret_value():
+        pytest.skip('LLM 키 미설정')
+    interval = float(os.getenv('LLM_TEST_MIN_INTERVAL_SECONDS', '4.5'))
+    if not 0 <= interval < float('inf'):
+        raise ValueError('수동 간격은 유한한 0 이상 값이어야 합니다.')
+    # 1) 대기 시간은 운영 LLM 시간 상한에 포함시키지 않도록 수동 세트만 여유를 준다.
+    test_settings = settings.model_copy(update={'merge_timeout_seconds': settings.merge_timeout_seconds + interval})
+    gate = SpacedModel(None, interval)
+    def factory(**kwargs):
+        gate.model = get_chat_model(**kwargs)
+        return gate
+    monkeypatch.setattr(merger, 'get_settings', lambda: test_settings)
+    monkeypatch.setattr(merging, 'get_chat_model', factory)
+    cases = yaml.safe_load((Path(__file__).parent / 'merge_cases.yaml').read_text(encoding='utf-8'))
+    rows, wrong = [], []
+    for case in cases:
+        definitions = {r['target']: ToolDefinition(name=r['target'], description=r['target'], permission=None,
+            requires_confirmation=False, kind='python', handler='unused:handler', input_schema={}) for r in case['results']}
+        ctx = RunContext(uuid4(), uuid4(), set(), '', trace=AsyncMock(), registry=Registry({}, definitions, {}, {}))
+        data = await merger.run({'question': case['question'], 'memory': {},
+            'intent': {'kind': 'USE_CAPABILITY'}, 'results': case['results']}, ctx)
+        trace = ctx.trace.step.await_args.args[3]
+        answer = data['merged_answer']
+        actual = {normalize(m[0]) for m in numbers(answer)}
+        correct = (trace['mode'] == 'LLM' and {normalize(str(n)) for n in case['required_numbers']} <= actual
+                   and (not case.get('required_notice') or case['required_notice'] in answer)
+                   and not any(text in answer for text in case.get('forbidden_text', [])))
+        rows.append(f"| {case['id']} | {'정답' if correct else '오답'} | {trace['mode']} | {trace.get('reason', '-')} |")
+        if not correct:
+            wrong.append(case['id'])
+    now = datetime.now(timezone(timedelta(hours=9)))
+    path = Path(__file__).parent / 'results' / f'{now:%Y-%m-%d}-merge.md'
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(f'# 결과 통합 정답 세트 {now:%Y-%m-%d}\n\n모델: {settings.llm_model_merge or settings.gemini_model}\n\n'
+        f'정답: {len(cases)-len(wrong)}/{len(cases)}\n\n'
+        '| ID | 결과 | 모드 | 사유 |\n|---|---|---|---|\n' + '\n'.join(rows) + '\n', encoding='utf-8')
+    assert not wrong
