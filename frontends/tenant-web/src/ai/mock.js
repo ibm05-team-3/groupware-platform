@@ -1,10 +1,62 @@
 /** DEV+?aiMock=1에서만 로드되는 고정 시연. 실제 실행 요청은 보내지 않는다. */
-let deleted = false
+const now = new Date()
+const stamp = (days, hour, minute) =>
+  new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - days,
+    hour,
+    minute,
+  ).toISOString()
+let sessions = [
+  {
+    id: 'mock-session',
+    title: '이번 달 급여명세서 확인',
+    entryRoute: '/payroll',
+    updatedAt: stamp(0, 18, 20),
+  },
+  {
+    id: 'mock-leave',
+    title: '남은 연차와 휴가 신청',
+    entryRoute: '/attendance',
+    updatedAt: stamp(0, 10, 5),
+  },
+  {
+    id: 'mock-approval',
+    title: '결재 대기 문서 확인',
+    entryRoute: '/approvals',
+    updatedAt: stamp(1, 17, 40),
+  },
+  {
+    id: 'mock-members',
+    title: '우리 팀 조직원 정보',
+    entryRoute: '/members',
+    updatedAt: stamp(3, 9, 0),
+  },
+  {
+    id: 'mock-old',
+    title: '지난달 업무 안내',
+    updatedAt: new Date(
+      now.getFullYear(),
+      now.getMonth() - 1,
+      15,
+      11,
+    ).toISOString(),
+  },
+  {
+    id: 'mock-long',
+    title:
+      '매우 긴 대화 제목이 목록 너비를 넘어가도 한 줄로 잘리는지 확인하는 업무 기록입니다',
+    entryRoute: '/iam',
+    updatedAt: stamp(4, 15, 30),
+  },
+]
 export async function mockRequest(path, options) {
   if (options.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
   if (path) {
     if (options.method === 'DELETE') {
-      deleted = true
+      const id = decodeURIComponent(path.split('/')[2])
+      sessions = sessions.filter((item) => item.id !== id)
       return new Response(null, { status: 204 })
     }
     if (path.includes('confirmations'))
@@ -17,36 +69,33 @@ export async function mockRequest(path, options) {
       })
     if (path.includes('feedback'))
       return Response.json({ feedback: JSON.parse(options.body).feedback })
-    if (path.includes('/messages'))
+    if (path.includes('/messages')) {
+      const id = decodeURIComponent(path.split('/')[2])
+      const title =
+        sessions.find((item) => item.id === id)?.title || '시연 대화'
       return Response.json({
         items: [
+          { id: 1, role: 'USER', content: `${title} 알려줘`, cards: [] },
           {
-            id: 1,
+            id: 2,
             role: 'ASSISTANT',
-            content: '저장된 시연 대화',
-            cards: [
-              {
-                type: 'confirm',
-                description: '저장된 확인 카드',
-                args: { days: 3 },
-              },
-            ],
+            content: `${title}에 관한 저장된 시연 답변입니다.`,
+            cards:
+              id === 'mock-leave'
+                ? [
+                    {
+                      type: 'confirm',
+                      description: '저장된 휴가 확인 요청',
+                      args: { days: 3 },
+                    },
+                  ]
+                : [],
           },
         ],
       })
-    return Response.json({
-      items: deleted
-        ? []
-        : [
-            {
-              id: 'mock-session',
-              title: '시연 대화',
-              updatedAt: new Date().toISOString(),
-            },
-          ],
-    })
+    }
+    return Response.json({ items: sessions })
   }
-  deleted = false
   const events = [
     ['run', { sessionId: 'mock-session' }],
     ...[

@@ -28,3 +28,18 @@ export function suggestionsFor(path) {
   )
   return SUGGESTIONS[prefix || 'default']
 }
+
+/** 경로 → 기록에 표시할 화면 이름. 알 수 없는 경로는 표시하지 않는다. */
+export const SCREEN_NAMES = {
+  '/payroll': '급여 관리',
+  '/attendance': '근태 관리',
+  '/approvals': '전자결재',
+  '/members': '조직원 관리',
+  '/iam': '멤버쉽',
+}
+export function screenName(route) {
+  const prefix = Object.keys(SCREEN_NAMES).find(
+    (key) => route === key || route?.startsWith(key + '/'),
+  )
+  return SCREEN_NAMES[prefix] || ''
+}
