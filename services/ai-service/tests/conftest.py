@@ -16,6 +16,13 @@ from psycopg.rows import dict_row
 from app.config import Settings
 
 
+@pytest.fixture(autouse=True)
+def isolated_llm_environment(request, monkeypatch):
+    """일반 테스트는 실제 키가 있어도 LLM에 보내지 않는다. llm 마커의 수동 정답 세트만 예외다."""
+    if request.node.get_closest_marker("llm") is None:
+        monkeypatch.setenv("GOOGLE_API_KEY", "")
+
+
 @pytest.fixture(scope="session")
 def signing_key():
     """테스트 전용 ES256 키 쌍. 어떤 실제 사용자 토큰이나 운영 키도 읽지 않는다."""
@@ -59,7 +66,7 @@ def database(tenant_ids):
     """실제 ai_service DB 연결. 자동 생성/전체 삭제 없이 이번 테스트 회사의 행만 FK 역순으로 정리한다."""
     url = Settings().db_url()
     if not url.password:
-        pytest.fail("실제 PostgreSQL 테스트에는 AI_DB_PASSWORD 환경 변수가 필요합니다.")
+        pytest.skip("AI_DB_PASSWORD 미설정: 실제 PostgreSQL 통합 테스트 제외")
     connection = psycopg.connect(
         host=url.host, port=url.port or 5432, dbname=url.database, user=url.username,
         password=url.password, connect_timeout=3, autocommit=True, row_factory=dict_row,

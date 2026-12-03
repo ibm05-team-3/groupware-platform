@@ -21,6 +21,7 @@ dependencies = [
   "PyJWT[crypto]>=2.10,<3",
   "PyYAML>=6.0",
   "sse-starlette>=3.0",
+  "redis>=5",
 ]
 
 [project.optional-dependencies]
@@ -34,7 +35,11 @@ dev = [
 where = ["."]
 include = ["app*"]
 
+[tool.setuptools.package-data]
+"app.engine" = ["prompts/*.md"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+markers = ["llm: 실제 LLM 정답 세트 (RUN_LLM_TESTS=1일 때만 수동 실행)"]

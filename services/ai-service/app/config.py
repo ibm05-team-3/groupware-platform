@@ -17,7 +17,11 @@ class Settings(BaseSettings):
     """앱 시작 시 설정을 검증한다. REGISTRY_DIRS는 세 종류 폴더를 가진 루트의 JSON 배열이다."""
 
     google_api_key: SecretStr = SecretStr("")
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    llm_model_classify: str = ""
+    llm_model_dispatch: str = ""
+    dispatch_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
+    classify_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     port: int = 8100
     database_url: SecretStr = SecretStr(
         "postgresql+psycopg://ai_service@localhost:5432/ai_service"
@@ -29,6 +33,12 @@ class Settings(BaseSettings):
     auth_mode: Literal["prod", "dev"] = "prod"
     dev_jwt_public_key: Path | None = None
     pii_masker: str = "app.privacy.noop:NoopMasker"
+    redis_url: SecretStr = SecretStr("")
+    memory_recent_turns: int = Field(default=10, ge=1)
+    memory_ttl_seconds: int = Field(default=86400, ge=1)
+    memory_summary_trigger: int = Field(default=20, ge=1)
+    memory_timeout_seconds: float = Field(default=1.0, gt=0, allow_inf_nan=False)
+    summary_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     registry_dirs: list[Path] = Field(default_factory=list)
     service_urls: dict[Annotated[str, Field(pattern=r"^[a-z][a-z0-9]*$")], AnyHttpUrl] = Field(
         default_factory=dict,

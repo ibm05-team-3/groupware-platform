@@ -8,6 +8,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
 
+from app.registry.input_schema import parse_input_schema
+
 
 DOMAIN_PATTERN = r"^[a-z][a-z0-9]*$"
 NAME_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$"
@@ -46,6 +48,13 @@ class Definition(BaseModel):
     examples: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
         default_factory=list, max_length=10,
     )
+
+    @field_validator("input_schema")
+    @classmethod
+    def valid_input_schema(cls, value: dict[str, Any]) -> dict[str, Any]:
+        """로더 → 공통 평면 입력 계약 검사. 주체 값과 모르는 타입은 기동 시 차단한다."""
+        parse_input_schema(value)
+        return value
 
     @field_validator("routes")
     @classmethod
@@ -127,7 +136,8 @@ class ToolDefinition(Definition):
             placeholders = re.findall(r"\{([^{}]+)\}", request.path)
             remaining = re.sub(r"\{[^{}]+\}", "", request.path)
             if "{" in remaining or "}" in remaining or any(
-                name not in self.input_schema for name in placeholders
+                name not in self.input_schema or not parse_input_schema(self.input_schema)[name].required
+                for name in placeholders
             ):
                 raise ValueError("HTTP 자리표시자를 입력 스키마에 등록하세요.")
         return self

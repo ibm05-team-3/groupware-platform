@@ -1,0 +1,43 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: approval-service
+  config:
+    import: "optional:configserver:http://localhost:8888/"
+  cloud:
+    config:
+      fail-fast: true
+  profiles:
+    active: dev
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 50MB
+
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://localhost:5432/approval_service
+    username: postgres
+    password: admin
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+
+app:
+  storage:
+    endpoint: http://localhost:3900
+    region: garage
+    bucket: groupware-dev
+    access-key: GK0123456789abcdef01234567
+    secret-key: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+# api-gateway/application.yaml과 동일한 ES256 공개키 설정 (SecurityConfig / AuthProperties에서 사용)
+auth:
+  access-token-issuer: user-service
+  access-token-key-id: es256-2026
+  access-token-public: ${JWT_PUBLIC_KEY:-----BEGIN PUBLIC KEY-----MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7wOxzOM9xtHw9RvbS19kvJeoioQxiI9vA5BfCEUAkO4bzjy+ODGws6oL7Vv6Dv0YXGdwLqmIkrn6RKujHYoH7g==-----END PUBLIC KEY-----}

@@ -18,6 +18,12 @@ class MemoryTrace:
     async def step(self, stage, target, input, output, status, reason=None):
         self.items.append((stage, input, output, status, reason))
 
+    async def update_intent(self, label):
+        self.intent = label
+
+    async def increment_llm_calls(self):
+        raise AssertionError("키 없는 엔진 테스트에서 LLM을 호출하면 안 됩니다.")
+
 
 async def test_graph_passes_input_in_order():
     trace = MemoryTrace()
@@ -25,7 +31,13 @@ async def test_graph_passes_input_in_order():
     payload = {"question": "마스킹 질문", "context": {"route": "/example"}}
     events = [event async for event in run_graph(payload, ctx)]
     assert [event["stage"] for event in events] == [stage for stage, _ in STAGES]
-    assert all(item[1] == payload == item[2] and item[3] == "OK" for item in trace.items)
+    assert all(item[1]["question"] == payload["question"] and item[3] == "OK"
+               for item in trace.items if item[0] not in ("MEMORY", "CLASSIFY", "DISPATCH"))
+    assert trace.items[2][3] == "SKIPPED" and payload["tasks"] == []
+    assert payload["intent"]["kind"] == "FALLBACK"
+    assert trace.items[0][3:] == ("FAILED", "NO_LLM")
+    assert trace.items[4] == ("MEMORY", None,
+                              {"recent_turns": 0, "summary_updated": False, "source": "none"}, "OK", None)
 
 
 async def test_graph_records_failed_stage(monkeypatch):
