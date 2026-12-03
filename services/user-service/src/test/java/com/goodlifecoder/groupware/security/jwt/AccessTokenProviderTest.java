@@ -65,6 +65,22 @@ class AccessTokenProviderTest {
 
         assertThat(provider.permissions(token)).contains(List.of("user:createInvitation", "user:*"));
         assertThat(provider.permissions("not-a-token")).isEmpty();
+        assertThat(provider.verify("not-a-token")).isEmpty();
+    }
+
+    @Test
+    void readsTheTenantIdFromATokenThisServiceSigned() throws Exception {
+        KeyPair pair = ecKey();
+        AccessTokenProvider provider = provider(pair);
+        UUID tenantId = UUID.fromString("00000000-0000-0000-0000-000000000010");
+
+        String token = provider.issueAccessToken(
+                "user",
+                new AccessTokenClaims(TokenContext.TENANT, List.of("user:getTenantMembership"), tenantId));
+
+        assertThat(provider.verify(token)).contains(new AccessTokenProvider.VerifiedAccessToken(
+                List.of("user:getTenantMembership"),
+                tenantId));
     }
 
     private static JWTClaimsSet claims(String token, KeyPair pair) throws Exception {

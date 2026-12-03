@@ -2,12 +2,12 @@
 -- 수락 API 는 이 행을 만들지 않는다. user_tenant_roles 에 따로 붙인다.
 -- 이 파일은 user-service 권한만 넣는다. 다시 실행해도 다른 서비스 권한을 지우지 않는다.
 
--- 고객사-관리자. 초대를 만든다.
+-- 고객사-관리자. 초대를 만들고, 로그인 계정의 테넌트 소속을 확인한다.
 INSERT INTO roles (code, scope, permissions, created_at, updated_at)
 VALUES (
     'tenant_admin',
     'TENANT',
-    ARRAY['user:createInvitation'],
+    ARRAY['user:createInvitation', 'user:getTenantMembership'],
     now(),
     now()
 )

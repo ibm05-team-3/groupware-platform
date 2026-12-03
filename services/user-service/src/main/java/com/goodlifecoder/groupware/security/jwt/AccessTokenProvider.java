@@ -74,16 +74,38 @@ public class AccessTokenProvider {
      * 서명, 발급자, 만료가 맞지 않으면 비운다.
      */
     public Optional<List<String>> permissions(String token) {
+        return verify(token).map(VerifiedAccessToken::permissions);
+    }
+
+    /**
+     * 서명, 발급자, 만료가 맞는 토큰의 권한과 tenant_id 를 읽는다.
+     * tenant_id 가 없으면 null 이다. 클레임을 읽지 못하면 비운다.
+     */
+    public Optional<VerifiedAccessToken> verify(String token) {
         if (token == null || token.isBlank() || jwtDecoder == null) {
             return Optional.empty();
         }
         try {
             Jwt jwt = jwtDecoder.decode(token);
             List<String> permissions = jwt.getClaimAsStringList("permissions");
-            return Optional.of(permissions == null ? List.of() : List.copyOf(permissions));
+            return Optional.of(new VerifiedAccessToken(
+                    permissions == null ? List.of() : List.copyOf(permissions),
+                    tenantId(jwt.getClaimAsString("tenant_id"))));
         } catch (RuntimeException ex) {
             return Optional.empty();
         }
+    }
+
+    /** tenant_id 가 없으면 null. UUID 가 아니면 토큰을 읽을 수 없는 것으로 본다. */
+    private static UUID tenantId(String tenantId) {
+        if (tenantId == null || tenantId.isBlank()) {
+            return null;
+        }
+        return UUID.fromString(tenantId);
+    }
+
+    /** 확인한 액세스 토큰. 회사 밖 토큰은 tenantId 가 없다. */
+    public record VerifiedAccessToken(List<String> permissions, UUID tenantId) {
     }
 
     /** 설정 PEM 으로 인코더와 서명 헤더를 준비한다. */
@@ -93,6 +115,11 @@ public class AccessTokenProvider {
         jwtEncoder = jwtEncoder(publicKey, jwtPrivateKey());
         jwtDecoder = jwtDecoder(publicKey);
         header = jwsHeader();
+    }
+
+    /** 서명, 발급자, 만료를 확인하는 디코더. Bearer 인증이 이 디코더를 쓴다. */
+    public JwtDecoder accessTokenDecoder() {
+        return jwtDecoder;
     }
 
     /** 공개키로 ES256 서명, 발급자, 만료를 확인한다. */
