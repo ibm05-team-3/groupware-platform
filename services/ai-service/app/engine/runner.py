@@ -7,7 +7,9 @@
 import asyncio
 import inspect
 import json
+import logging
 import re
+from contextvars import ContextVar
 from typing import Any
 from urllib.parse import quote
 
@@ -18,6 +20,16 @@ from app.config import Settings
 from app.registry.input_schema import parse_input_schema, validate_args
 from app.registry.invoker import ToolResult
 from app.registry.schemas import AgentDefinition, Definition, SubResult, ToolDefinition
+
+_private_http = ContextVar("private_tool_http", default=False)
+
+
+class PrivateHttpLogFilter(logging.Filter):
+    """httpx/httpcore → 도구 요청 중 URL·응답 헤더 자동 로그를 차단한다. 다른 요청 로그는 유지한다."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """요청 전용 ContextVar를 검사해 동시 요청의 로그 설정을 바꾸지 않고 민감 로그를 거절한다."""
+        return not _private_http.get()
 
 
 def json_bytes(value: Any) -> int:
@@ -81,6 +93,11 @@ class ToolRunner:
     def __init__(self, client: httpx.AsyncClient, settings: Settings) -> None:
         """앱 시작 → 재사용 클라이언트·제한 설정. 실행 대상은 ctx.registry에서만 찾는다."""
         self.client, self.settings = client, settings
+        for name in ("httpx", "httpcore.connection", "httpcore.http11", "httpcore.http2",
+                     "httpcore.proxy", "httpcore.socks"):
+            logger = logging.getLogger(name)
+            if not any(isinstance(f, PrivateHttpLogFilter) for f in logger.filters):
+                logger.addFilter(PrivateHttpLogFilter())
 
     async def execute(self, definition: Definition, args: dict[str, Any], ctx: RunContext) -> ToolResult:
         """검증된 정의·인자·현재 JWT → 제한 시간 내 실행 → 마스킹된 ToolResult.
@@ -106,7 +123,11 @@ class ToolRunner:
                     result = ToolResult(status=sub.status, output=sub.output, cards=sub.cards,
                                         reason=sub.reason, need_info=sub.status == "NEED_INFO")
                 elif isinstance(definition, ToolDefinition) and definition.kind == "http":
-                    result = await self._http(definition, private_value(checked, ctx, restore=True), ctx)
+                    marker = _private_http.set(True)
+                    try:
+                        result = await self._http(definition, private_value(checked, ctx, restore=True), ctx)
+                    finally:
+                        _private_http.reset(marker)
                 elif isinstance(definition, ToolDefinition) and definition.kind == "python":
                     handler = ctx.registry.handlers[definition.handler]
                     raw_args = private_value(checked, ctx, restore=True)

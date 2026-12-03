@@ -16,6 +16,7 @@ from app.db import Database, confirmations
 from app.engine.runner import private_value
 from app.errors import Problem
 from app.registry.invoker import ToolResult
+from app.registry.input_schema import parse_input_schema, validate_args
 from app.registry.schemas import Definition
 
 
@@ -30,6 +31,9 @@ class ConfirmationStore:
         """확인 작업 → unmask arguments INSERT → masked confirm 카드. 이 메서드는 도구를 실행하지 않는다."""
         if not ctx.has_permission(definition.permission):
             return ToolResult(status="FAILED", reason="PERMISSION_DENIED")
+        checked, missing = validate_args(args, [], parse_input_schema(definition.input_schema))
+        if missing or set(args) - set(checked):
+            return ToolResult(status="FAILED", reason="BAD_REQUEST")
         id = uuid4()
         expires = datetime.now(timezone.utc) + timedelta(seconds=self.settings.confirmation_ttl_seconds)
         preview = private_value({"tool": definition.name, "description": definition.description, "args": args}, ctx)

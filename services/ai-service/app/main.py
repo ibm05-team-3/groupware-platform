@@ -41,7 +41,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.masker = load_masker(settings.pii_masker)
     application.state.registry = load_registry(settings.registry_dirs, service_urls=settings.service_urls)
     application.state.db = Database(settings)
-    application.state.tool_client = httpx.AsyncClient(follow_redirects=False, trust_env=False)
+    application.state.tool_client = httpx.AsyncClient(
+        follow_redirects=False, trust_env=False, timeout=settings.tool_timeout_seconds,
+    )
     application.state.runner = ToolRunner(application.state.tool_client, settings)
     application.state.confirmations = ConfirmationStore(application.state.db, settings)
     # 1) Redis는 캐시다. 미설정·잘못된 접속 설정도 주소 원문 없이 경고하고 DB 대체로 기동한다.

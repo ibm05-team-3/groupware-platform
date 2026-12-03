@@ -51,7 +51,7 @@ def harness(monkeypatch, token):
     async def prepare(session, ctx, previous, question, masker):
         return previous or uuid4()
 
-    async def save(session, ctx, role, text, masker):
+    async def save(session, ctx, role, text, masker, *, cards=None):
         saved.append((role, masker.mask(text, ctx).text))
         return len(saved)
 
@@ -95,7 +95,7 @@ def harness(monkeypatch, token):
     ({"kind": "OUT_OF_SCOPE"}, "REJECTED", OUT_OF_SCOPE_ANSWER),
     ({"kind": "ANSWER_DIRECT"}, "SUCCESS", "아직 준비 중인 기능입니다: 홍길동 질문"),
     ({"kind": "USE_CAPABILITY", "capabilities": ["mock_payroll.get_my_payslip"]},
-     "SUCCESS", "다음 기능으로 처리할 예정입니다: mock_payroll.get_my_payslip"),
+     "SUCCESS", "mock_payroll.get_my_payslip: 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."),
 ])
 def test_chat_result_and_masked_prompt(harness, output, status, answer):
     model = harness.install([output])
@@ -106,7 +106,7 @@ def test_chat_result_and_masked_prompt(harness, output, status, answer):
     assert events[-1][1]["status"] == harness.records[0].final_status == status
     assert "".join(data["text"] for name, data in events if name == "delta") == answer
     assert "홍길동" not in str(harness.saved)
-    assert len(harness.records[0].steps) == 7
+    assert len(harness.records[0].steps) == (8 if output["kind"] == "USE_CAPABILITY" else 7)
     assert harness.records[0].calls == (2 if output["kind"] == "USE_CAPABILITY" else 1)
     prompt = str(model.messages)
     ctx = harness.records[0].ctx
