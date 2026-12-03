@@ -175,6 +175,18 @@ public class AuthService {
         browserSessionDAO.clearSessionIndex(userId);
     }
 
+    /** 이 테넌트에 들어간 세션만 끊는다. 계정 세션과 다른 테넌트 세션은 남긴다. */
+    public void revokeTenant(String userId, UUID tenantId) {
+        if (userId == null || userId.isBlank() || tenantId == null) {
+            return;
+        }
+        for (String sessionId : browserSessionDAO.sessionIds(userId)) {
+            browserSessionDAO.find(sessionId)
+                    .filter(session -> session.entrance() == LoginEntrance.TENANT && tenantId.equals(session.tenantId()))
+                    .ifPresent(session -> closeSession(sessionId));
+        }
+    }
+
     /** 같은 입구의 토큰만 다시 발급한다. 테넌트 소속이 없어지면 본사 토큰으로 바꾸지 않는다. */
     private Optional<BrowserSession> renew(String accessSub, BrowserSession session) {
         if (session.entrance() == LoginEntrance.TENANT) {

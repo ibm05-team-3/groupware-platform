@@ -70,7 +70,7 @@ def test_chat_survives_cache_failure_and_remembers_second_question(monkeypatch, 
             repo.seed(ctx, [])
         return ctx.session_id
 
-    async def save(session, ctx, role, text, masker):
+    async def save(session, ctx, role, text, masker, *, cards=None):
         items = repo.rows[memory_key(ctx)]
         message_id = len(items) + 1
         items.append(Turn(role=role, content=masker.mask(text, ctx).text, message_id=message_id))

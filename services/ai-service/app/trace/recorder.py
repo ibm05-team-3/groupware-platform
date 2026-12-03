@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from time import perf_counter
 from typing import Any
 
-from sqlalchemy import insert, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.context import RunContext
@@ -51,8 +51,17 @@ class TraceRecorder:
         # 1) 토큰 매핑은 이 호출 메모리에만 남긴다. step에는 마스킹된 JSON만 보낸다.
         masked_input, masked_output = self.mask_value(input), self.mask_value(output)
         masked_reason = self.masker.mask(reason, self.ctx).text[:500] if reason else None
-        self.seq += 1
         async with self.db.sessions() as session, session.begin():
+            # 2) 같은 run의 병렬 작업·확인 API도 부모 행 잠금으로 seq를 원자적으로 배정한다.
+            owned = (await session.execute(select(runs.c.id).where(
+                runs.c.tenant_id == self.ctx.tenant_id, runs.c.user_id == self.ctx.user_id,
+                runs.c.id == self.ctx.run_id,
+            ).with_for_update())).scalar_one_or_none()
+            if owned is None:
+                raise RuntimeError("실행 기록 대상을 찾을 수 없습니다.")
+            self.seq = (await session.execute(select(func.coalesce(func.max(steps.c.seq), 0)).where(
+                steps.c.tenant_id == self.ctx.tenant_id, steps.c.run_id == self.ctx.run_id,
+            ))).scalar_one() + 1
             await session.execute(insert(steps).values(
                 tenant_id=self.ctx.tenant_id, run_id=self.ctx.run_id, seq=self.seq,
                 stage=stage, target=target, input=masked_input, output=masked_output,

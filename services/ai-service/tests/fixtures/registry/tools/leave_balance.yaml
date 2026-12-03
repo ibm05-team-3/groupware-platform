@@ -1,0 +1,11 @@
+# GP-71 테스트 전용. 실제 서비스 등록에 배포하지 않는다.
+name: mock_leave.get_my_balance
+description: 로그인 사용자의 남은 연차 일수를 테스트용 고정 값으로 조회한다.
+kind: python
+handler: fixtures.registry.handlers:leave_balance
+permission: mock:read
+requires_confirmation: false
+input_schema: {}
+output_schema: {remaining_days: integer}
+routes: ["/test/leave/**"]
+examples: ["남은 연차 며칠이야"]

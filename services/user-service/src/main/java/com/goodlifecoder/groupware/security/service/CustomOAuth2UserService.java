@@ -1,6 +1,9 @@
 package com.goodlifecoder.groupware.security.service;
 
+import com.goodlifecoder.groupware.security.oauth.InvitationOAuth;
 import com.goodlifecoder.groupware.security.oauth.RootSignupOAuth;
+import com.goodlifecoder.groupware.tenant.entity.InvitationEntity;
+import com.goodlifecoder.groupware.tenant.service.InvitationTokens;
 import com.goodlifecoder.groupware.security.service.SignupService.EmailAlreadyUsedException;
 import com.goodlifecoder.groupware.security.service.SignupService.InvalidSignupException;
 import com.goodlifecoder.groupware.security.service.SignupService.InvalidSignupTokenException;
@@ -27,6 +30,7 @@ import java.util.Optional;
  * 네이버 로그인과, OIDC 가 넘긴 프로필을 로컬 회원에 연결한다.
  * 처음이면 회원과 소셜 계정을 저장한다.
  * 이미 연결된 계정은 이후 로그인에서 프로필을 덮어쓰지 않는다.
+ * 초대 토큰이 있으면 연결된 계정 중 초대 메일과 같은 이메일만 로그인한다.
  *
  * @author 조휘재
  * 작성일: 2026-11-23
@@ -38,6 +42,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     private final SocialAccountRepository socialAccountRepository;
     private final UserRepository userRepository;
     private final RootSignupService rootSignupService;
+    private final InvitationTokens invitationTokens;
 
     /** 네이버는 response 객체를, 구글 속성은 맵 그대로 쓴다. 그 외 제공자는 거부한다. */
     @Override
@@ -78,9 +83,34 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         if (rootSignupToken != null) {
             return completeRootSignup(rootSignupToken, attributes, socialId);
         }
+        String invitationToken = InvitationOAuth.currentToken();
+        if (invitationToken != null) {
+            return completeInvitationLogin(invitationToken, socialId, attributes);
+        }
         return socialAccountRepository.findById(socialId)
                 .map(account -> new CustomOAuth2User(attributes, account.getUser()))
                 .orElseGet(() -> createSocialUser(socialId, attributes));
+    }
+
+    /**
+     * 초대 수락 토큰이 있으면 이미 연결된 소셜 계정만 로그인한다.
+     * 그 계정의 이메일이 초대 메일과 같을 때만 통과한다.
+     * 계정을 만들거나 이메일을 바꾸거나 소셜 연결을 옮기지 않는다.
+     */
+    private CustomOAuth2User completeInvitationLogin(
+            String invitationToken,
+            UserSocialAccountId socialId,
+            Map<String, Object> attributes
+    ) {
+        InvitationEntity invitation = invitationTokens.findUsable(invitationToken)
+                .orElseThrow(() -> new OAuth2AuthenticationException("초대 토큰이 없거나 이미 수락한 초대입니다."));
+        UserSocialAccountEntity linked = socialAccountRepository.findById(socialId)
+                .orElseThrow(() -> new OAuth2AuthenticationException("소셜 계정이 없습니다."));
+        String accountEmail = SignupService.normalizeEmail(linked.getUser().getEmail());
+        if (!accountEmail.equals(SignupService.normalizeEmail(invitation.getEmail()))) {
+            throw new OAuth2AuthenticationException("소셜 계정 이메일이 초대 메일과 다릅니다.");
+        }
+        return new CustomOAuth2User(attributes, linked.getUser());
     }
 
     /** 확인된 루트 가입 이메일과 같은 소셜 계정이면 회원을 만들거나 연결한다. */

@@ -9,8 +9,18 @@ import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
-import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.stereotype.Component;
 
 import java.security.KeyFactory;
@@ -35,6 +45,7 @@ public class AccessTokenProvider {
 
     private final AuthProperties authProperties;
     private JwtEncoder jwtEncoder;
+    private JwtDecoder jwtDecoder;
     private JwsHeader header;
 
     /** context 와 권한을 클레임으로 넣어 서명한다. 회사 안 토큰만 tenant_id 를 넣는다. */
@@ -58,11 +69,74 @@ public class AccessTokenProvider {
                 .getTokenValue();
     }
 
+    /**
+     * 저장된 액세스 토큰의 permissions 를 읽는다.
+     * 서명, 발급자, 만료가 맞지 않으면 비운다.
+     */
+    public Optional<List<String>> permissions(String token) {
+        return verify(token).map(VerifiedAccessToken::permissions);
+    }
+
+    /**
+     * 서명, 발급자, 만료가 맞는 토큰의 권한과 tenant_id 를 읽는다.
+     * tenant_id 가 없으면 null 이다. 클레임을 읽지 못하면 비운다.
+     */
+    public Optional<VerifiedAccessToken> verify(String token) {
+        if (token == null || token.isBlank() || jwtDecoder == null) {
+            return Optional.empty();
+        }
+        try {
+            Jwt jwt = jwtDecoder.decode(token);
+            List<String> permissions = jwt.getClaimAsStringList("permissions");
+            return Optional.of(new VerifiedAccessToken(
+                    permissions == null ? List.of() : List.copyOf(permissions),
+                    tenantId(jwt.getClaimAsString("tenant_id"))));
+        } catch (RuntimeException ex) {
+            return Optional.empty();
+        }
+    }
+
+    /** tenant_id 가 없으면 null. UUID 가 아니면 토큰을 읽을 수 없는 것으로 본다. */
+    private static UUID tenantId(String tenantId) {
+        if (tenantId == null || tenantId.isBlank()) {
+            return null;
+        }
+        return UUID.fromString(tenantId);
+    }
+
+    /** 확인한 액세스 토큰. 회사 밖 토큰은 tenantId 가 없다. */
+    public record VerifiedAccessToken(List<String> permissions, UUID tenantId) {
+    }
+
     /** 설정 PEM 으로 인코더와 서명 헤더를 준비한다. */
     @PostConstruct
     public void init() throws Exception {
-        jwtEncoder = jwtEncoder(jwtPublicKey(), jwtPrivateKey());
+        ECPublicKey publicKey = jwtPublicKey();
+        jwtEncoder = jwtEncoder(publicKey, jwtPrivateKey());
+        jwtDecoder = jwtDecoder(publicKey);
         header = jwsHeader();
+    }
+
+    /** 서명, 발급자, 만료를 확인하는 디코더. Bearer 인증이 이 디코더를 쓴다. */
+    public JwtDecoder accessTokenDecoder() {
+        return jwtDecoder;
+    }
+
+    /** 공개키로 ES256 서명, 발급자, 만료를 확인한다. */
+    private JwtDecoder jwtDecoder(ECPublicKey publicKey) {
+        ECKey jwk = new ECKey.Builder(Curve.P_256, publicKey)
+                .keyID(authProperties.accessTokenKeyId())
+                .keyUse(KeyUse.SIGNATURE)
+                .algorithm(JWSAlgorithm.ES256)
+                .build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder
+                .withJwkSource(new ImmutableJWKSet<>(new JWKSet(jwk)))
+                .jwsAlgorithm(SignatureAlgorithm.ES256)
+                .build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                new JwtTimestampValidator(),
+                new JwtIssuerValidator(authProperties.accessTokenIssuer())));
+        return decoder;
     }
 
     /** 공개키 PEM 을 읽는다. */
