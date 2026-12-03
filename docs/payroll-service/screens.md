@@ -83,6 +83,8 @@
 
 ## 3. 화면별 구성
 
+급여 관리에는 payroll_drafter(초안)와 payroll_approver(승인)가 함께 접근한다. 메뉴를 숨겨도 권한 검사가 아니며 서버가 토큰 권한을 다시 검사한다.
+
 메뉴는 `CLAUDE.md` 5-3과 같다. 경로는 tenant-web 기준, API는 Gateway 기준(`/payroll-service/...`).
 
 ### 3-1. 급여 항목 — `/payroll/elements` · GP-35 · 유형 A
@@ -91,12 +93,14 @@
 |---|---|
 | 조회 조건 | 구분(전체/지급/공제), 분류, 사용여부(전체/사용/미사용), 항목명·코드 |
 | 그리드 | ☐ · 코드* · 항목명* · 구분*(콤보) · 분류*(콤보, 구분에 따라 목록 바뀜) · 과세(☑) · 비과세 유형(콤보) · 비과세 월 한도 · 계산 방식*(콤보) · 배율·요율 · 통상임금(☑) · 계산 방법 문구 · 표시 순서 · 사용(☑) |
-| 잠금 | 기본 항목(4대보험·소득세·지방소득세, `system_locked`)은 코드·구분·계산 방식 `cell-readonly`, 삭제 불가 |
-| 버튼 | [초기화] [행 추가] [삭제] [엑셀] [조회] [저장] |
+| 잠금 | 기본 항목(4대보험·소득세·지방소득세, `system`)은 코드·구분·계산 방식 `cell-readonly`, 삭제 불가 |
+| 버튼 | [초기화] [엑셀] [조회]. [행 추가]·[삭제]·[저장]은 payroll:saveElements(승인)만 표시/실행, 초안은 조회만 |
 | 규칙 | 과세 해제 시 비과세 유형 필수. 정산에 쓰인 항목 삭제 → 409 `ELEMENT_IN_USE` → "사용 안 함으로 바꾸세요" |
-| API | `GET /admin/elements?kind=&active=&q=` / `POST /admin/elements/batch` |
+| API | `GET /payroll-service/payroll/elements?kind=&category=&use=&q=` / `POST /payroll-service/payroll/elements/batch` |
 
 ### 3-2. 급여 체계 — `/payroll/structures` · GP-39 · 유형 B
+
+[저장]은 payroll:saveStructures(승인)만 가능하다.
 
 ```text
 ┌ 체계 목록 (왼쪽 40%) ─────────┐ ┌ [기본 설정] [지급 항목] [공제 항목] (오른쪽 60%) ─────┐
@@ -142,6 +146,8 @@
 
 ### 3-5. 급여 정산 — `/payroll/runs`, `/payroll/runs/:runId` · GP-37 · 유형 C
 
+[확정]·[단계 확정]·[이전 단계]는 payroll:confirmRun(승인)만 가능하다.
+
 목록: 조회 조건(귀속 연도, 상태) / 그리드: 귀속월 · 정산명 · 지급일 · 인원 · 지급 총액 · 공제 총액 · 실지급 총액 · 상태 · 확정일 / [정산 만들기] 팝업(귀속월·지급일·정산 기간 — 체계 규칙으로 자동 채움).
 
 상세:
@@ -163,6 +169,8 @@
 ① 대상·항목 선택(정산 종류: 상여/성과급/소급, 지급 항목 선택) → ② 금액 입력(그리드 편집·엑셀 업로드) → ③ 검토 → ④ 확정 → ⑤ 발송. 화면 컴포넌트는 3-5를 재사용, API는 같은 `payroll-runs`에 `runType=EXTRA`.
 
 ### 3-7. 급여 명세서 (관리자) — `/payroll/payslips` · GP-34 · 유형 B
+
+[발송]·[재발송]은 payroll:sendPayslips(승인)만 가능하다.
 
 | 영역 | 내용 |
 |---|---|
@@ -211,10 +219,9 @@
 - API: `GET /ai-service/admin/insights/summary`, `GET /ai-service/admin/runs?…`, `GET /ai-service/admin/runs/{id}/steps`
 
 ### 3-12. AI 챗봇 패널 — GP-44
-- 오른쪽 사이드 패널(폭 400px, 경계 `line`), 머리줄: 제목 + [새 대화] [전체 화면] [닫기].
-- 말풍선: 사용자 = `brand` 배경 흰 글자 오른쪽 / AI = 흰 배경 `line` 테두리 왼쪽. 글자 13px.
-- 카드: 바로가기(경로 + [이동] brand), 표(작은 `ag-theme-hr` 또는 단순 표 + [전체 보기]), 실행 확인([취소] 보조 / [확인] brand), 근거(작은 tool 글자).
-- 입력창: 아래 고정, Enter 전송 / Shift+Enter 줄바꿈, 응답 중 [중지].
+- 이름은 링키. 본문을 밀어내는 오른쪽 도킹 패널이며 경계선을 끌어 크기를 조절한다. 좁은 화면은 전체 화면이다.
+- 빈 화면 인사말·화면별 추천 질문, 질문 말풍선·상자 없는 답변, 표·바로가기·근거·확인 카드 4종을 표시한다.
+- 자세한 흐름·현재 화면은 [챗봇 패널](../ai-service/flows/챗봇-패널.md) 참조.
 
 ---
 

@@ -123,8 +123,8 @@
 
 | # | Method | URL (외부) | 권한 | 화면 | 상태 |
 |---|---|---|---|---|---|
-| 1-1 | GET | `/payroll-service/payroll/elements` | getElements | 급여 항목 | 작성 |
-| 1-2 | POST | `/payroll-service/payroll/elements/batch` | saveElements | 급여 항목 | 작성 |
+| 1-1 | GET | `/payroll-service/payroll/elements` | getElements | 급여 항목 | 개발 완료 |
+| 1-2 | POST | `/payroll-service/payroll/elements/batch` | saveElements | 급여 항목 | 개발 완료 |
 | 2-1 | GET | `/payroll-service/payroll/structures` | getStructures | 급여 체계 | 작성 |
 | 2-2 | GET | `/payroll-service/payroll/structures/{structureId}` | getStructures | 급여 체계 | 작성 |
 | 2-3 | POST | `/payroll-service/payroll/structures` | saveStructures | 급여 체계 | 작성 |
@@ -176,7 +176,7 @@
 | 항목 | 내용 |
 |---|---|
 | Method / URL | `GET /payroll-service/payroll/elements` |
-| 권한 | `payroll:getElements` (payroll_approver) |
+| 권한 | `payroll:getElements` (payroll_drafter · payroll_approver) |
 | 설명 | 지급·공제 항목 목록. 이 회사 항목이 0개면 기본 항목 12개를 먼저 만든 뒤 돌려준다 (동시 요청에도 중복 생성 없음) |
 
 **Request** — Query
@@ -194,11 +194,11 @@
   "content": [
     { "id": 1, "code": "BASE_PAY", "name": "기본급", "kind": "PAYMENT", "category": "FIXED",
       "taxable": true, "nontaxCode": null, "nontaxLimit": null, "calcType": "FIXED", "calcRate": null,
-      "formulaText": null, "ordinaryWage": true, "system": false, "sortOrder": 10, "remark": null,
+      "formulaText": null, "ordinaryWage": true, "system": true, "sortOrder": 1, "remark": null,
       "use": true, "version": 0 },
     { "id": 2, "code": "MEAL", "name": "식대", "kind": "PAYMENT", "category": "FIXED",
       "taxable": false, "nontaxCode": "MEAL", "nontaxLimit": 200000, "calcType": "FIXED", "calcRate": null,
-      "formulaText": null, "ordinaryWage": false, "system": false, "sortOrder": 20, "remark": null,
+      "formulaText": null, "ordinaryWage": false, "system": true, "sortOrder": 2, "remark": null,
       "use": true, "version": 0 }
   ]
 }
@@ -248,6 +248,8 @@
 - 새 행의 `system`은 항상 false (요청 값 무시).
 
 ---
+
+첫 조회 자동 생성 12개는 모두 system=true다. 기존 03-seed.sql 값은 변경하지 않았으며 시드로 이미 만든 지급 항목의 system 값은 유지한다. 삭제는 기존 보관 정책에 맞춰 use=false로 비활성화하고 version을 증가시킨다. 기본 필터가 없으면 미사용 항목도 조회하며 use=false로 조회할 수 있다.
 
 ## 2. 급여 체계 (GP-39)
 
@@ -824,3 +826,5 @@ hr 경로는 hr 「서버 요청 명세서」(2026-12-02 구현) 기준. 외부 
 |---|---|---|
 | 2026-12-03 | v0.2 | 용어 정의(고객사·본사=플랫폼 운영사, 0-1·4-6), 역할 둘로 나눔(`payroll_drafter`·`payroll_approver`, 0-6), hr 연동 경로 확정(9-1), AI 도구로 여는 기능 범위(9-2) |
 | 2026-12-02 | v0.1 | 최초 작성 — 팀 URL 규칙(`/payroll/**`), 역할(`payroll_approver`·`tenant_member`·`platform_admin`), DB v0.4·화면 v0.3 기준 |
+
+변경 이력: 2026-12-03 GP-35 — 1-1·1-2 개발 완료, 첫 조회 생성 항목 잠금과 비활성 삭제 동작 반영.
