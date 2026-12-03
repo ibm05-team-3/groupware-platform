@@ -1,3 +1,8 @@
+/*
+ * 날짜: 2026-12-03
+ * 버전: 1.2.0
+ * 작성자: 조휘재
+ */
 -- user-service DB 초기화 스크립트
 DROP TABLE IF EXISTS invitations CASCADE;
 DROP TABLE IF EXISTS user_tenant_roles CASCADE;

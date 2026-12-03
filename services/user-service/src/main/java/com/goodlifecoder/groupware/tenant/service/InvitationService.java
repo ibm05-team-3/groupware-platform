@@ -5,6 +5,7 @@ import com.goodlifecoder.groupware.security.dao.RefreshTokenDAO;
 import com.goodlifecoder.groupware.security.mail.InvitationMailSender;
 import com.goodlifecoder.groupware.security.service.SignupService;
 import com.goodlifecoder.groupware.tenant.dto.InvitationResponse;
+import com.goodlifecoder.groupware.tenant.dto.PendingInvitationResponse;
 import com.goodlifecoder.groupware.tenant.dto.TenantResponse;
 import com.goodlifecoder.groupware.tenant.entity.InvitationEntity;
 import com.goodlifecoder.groupware.tenant.entity.MembershipStatus;
@@ -17,6 +18,7 @@ import com.goodlifecoder.groupware.tenant.repository.UserTenantMembershipReposit
 import com.goodlifecoder.groupware.user.entity.UserEntity;
 import com.goodlifecoder.groupware.user.repository.UserRepository;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +44,8 @@ public class InvitationService {
     private final InvitationTokens invitationTokens;
 
     static final String CREATE_PERMISSION = "user:createInvitation";
+    static final String DELETE_PERMISSION = "user:deleteInvitation";
+    static final String LIST_PERMISSION = "user:listInvitations";
     private static final String SERVICE_WILDCARD = "user:*";
 
     /**
@@ -52,7 +56,7 @@ public class InvitationService {
     @Transactional
     public InvitationResponse invite(
             UUID userId, UUID tenantId, Collection<String> permissions, String email, Long employeeId) {
-        UserTenantMembershipEntity membership = requirePermission(userId, tenantId, permissions);
+        UserTenantMembershipEntity membership = requirePermission(userId, tenantId, permissions, CREATE_PERMISSION);
         String normalized = SignupService.normalizeEmail(email);
         if (!isEmail(normalized) || (employeeId != null && employeeId <= 0)) {
             throw new InvalidInvitationException();
@@ -143,10 +147,38 @@ public class InvitationService {
         return new TenantResponse(tenant.getName(), tenant.getSlug());
     }
 
+    /**
+     * 세션 테넌트의 대기 초대를 지운다.
+     * 같은 테넌트의 메일 주소가 초대 하나다. 수락으로 이미 없어진 초대는 없다.
+     */
+    @Transactional
+    public void cancel(UUID userId, UUID tenantId, Collection<String> permissions, String email) {
+        UserTenantMembershipEntity membership = requirePermission(userId, tenantId, permissions, DELETE_PERMISSION);
+        String normalized = SignupService.normalizeEmail(email);
+        if (!isEmail(normalized)) {
+            throw new InvalidInvitationException();
+        }
+        InvitationEntity invitation = invitations.findByTenant_IdAndEmail(membership.getTenant().getId(), normalized)
+                .orElseThrow(InvitationNotFoundException::new);
+        invitations.delete(invitation);
+    }
+
+    /**
+     * 세션 테넌트의 수락 전 초대를 이메일 순으로 돌려준다.
+     * 직원 번호가 비어 있으면 미배정 초대다. 초대가 없으면 빈 목록이다.
+     */
+    @Transactional(readOnly = true)
+    public List<PendingInvitationResponse> list(UUID userId, UUID tenantId, Collection<String> permissions) {
+        UserTenantMembershipEntity membership = requirePermission(userId, tenantId, permissions, LIST_PERMISSION);
+        return invitations.findByTenant_IdOrderByEmailAsc(membership.getTenant().getId()).stream()
+                .map(invitation -> new PendingInvitationResponse(invitation.getEmail(), invitation.getEmployeeId()))
+                .toList();
+    }
+
     /** 토큰 권한과 활성 소속이 있을 때만 통과시킨다. user:* 는 이 서비스 안에서 통과한다. */
     private UserTenantMembershipEntity requirePermission(
-            UUID userId, UUID tenantId, Collection<String> permissions) {
-        if (userId == null || tenantId == null || !allowed(permissions)) {
+            UUID userId, UUID tenantId, Collection<String> permissions, String permission) {
+        if (userId == null || tenantId == null || !allowed(permissions, permission)) {
             throw new InvitationForbiddenException();
         }
         return memberships.findByIdUserIdAndIdTenantId(userId, tenantId)
@@ -157,9 +189,9 @@ public class InvitationService {
     }
 
     /** 정확한 API 권한 또는 이 서비스의 와일드카드만 통과한다. */
-    private static boolean allowed(Collection<String> permissions) {
+    private static boolean allowed(Collection<String> permissions, String permission) {
         return permissions != null
-                && (permissions.contains(CREATE_PERMISSION) || permissions.contains(SERVICE_WILDCARD));
+                && (permissions.contains(permission) || permissions.contains(SERVICE_WILDCARD));
     }
 
     /** @ 와 도메인 점이 있는지만 본다. */
@@ -174,6 +206,10 @@ public class InvitationService {
 
     /** 메일 주소나 직원 번호 형식이 아니다. */
     public static class InvalidInvitationException extends RuntimeException {
+    }
+
+    /** 이 테넌트에 그 메일의 대기 초대가 없다. */
+    public static class InvitationNotFoundException extends RuntimeException {
     }
 
     /** app.mail.enabled 가 꺼져 있다. */
