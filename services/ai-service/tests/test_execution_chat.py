@@ -17,7 +17,7 @@ from test_runner import tool
 
 @pytest.mark.parametrize("mode", ["table", "confirm", "need_info", "all_failed", "two_failed", "partial_failed",
                                   "waiting_failed", "no_tasks", "agent_confirm"])
-def test_execution_sse_contract(harness, monkeypatch, mode):
+def test_execution_sse_contract(harness, monkeypatch, caplog, mode):
     import app.api.chat as module
     state = harness.client.app.state
     captured = []
@@ -37,7 +37,8 @@ def test_execution_sse_contract(harness, monkeypatch, mode):
         agents = {"agent": agent}
         async def handler(args, ctx):
             if mode == "need_info": return SubResult(status="NEED_INFO", reason="[이름_1]님, 어느 달인가요?")
-            return SubResult(status="WAITING_CONFIRM", cards=[{"type": "confirm", "confirmationId": str(uuid4()), "args": {"name": "[이름_1]"}}])
+            return SubResult(status="WAITING_CONFIRM", cards=[{"type": "confirm", "confirmationId": str(uuid4()),
+                "description": "[이름_1] 메모 저장", "args": {"name": "[이름_1]"}}])
         handlers = {"fixture:agent": handler}
     if mode in ("partial_failed", "two_failed", "waiting_failed"):
         definitions["other"] = definition.model_copy(update={"name": "other"})
@@ -48,7 +49,7 @@ def test_execution_sse_contract(harness, monkeypatch, mode):
         targets = []
     state.registry = Registry(agents, definitions, {}, handlers)
     state.confirmations = AsyncMock(create=AsyncMock(return_value=ToolResult(status="WAITING_CONFIRM",
-        confirmation_id=uuid4(), cards=[{"type": "confirm", "args": {"name": "[이름_1]"}}])))
+        confirmation_id=uuid4(), cards=[{"type": "confirm", "description": "[이름_1] 메모 저장", "args": {"name": "[이름_1]"}}])))
     async def classify(payload, ctx):
         return {**payload, "intent": {"kind": "USE_CAPABILITY", "capabilities": targets}}
     async def dispatch(payload, ctx):
@@ -89,7 +90,10 @@ def test_execution_sse_contract(harness, monkeypatch, mode):
         assert cards[0]["type"] == "table" and cards[0]["rows"] == [{"name": "홍길동"}]
         assert captured[-1][2][0]["rows"] == [{"name": "[이름_1]"}]
     if mode in ("confirm", "agent_confirm"):
-        assert cards[0]["type"] == "confirm" and cards[0]["args"]["name"] == "[이름_1]"
+        assert cards[0]["type"] == "confirm" and cards[0]["args"]["name"] == "홍길동"
+        assert cards[0]["description"] == "홍길동 메모 저장"
+        assert captured[-1][2][0]["args"]["name"] == "[이름_1]"
+        assert captured[-1][2][0]["description"] == "[이름_1] 메모 저장"
         assert count == []
     if cards: assert names.index("card") < names.index("done")
-    assert "홍길동" not in str(captured) + str(harness.records[0].steps)
+    assert "홍길동" not in str(captured) + str(harness.records[0].steps) + caplog.text

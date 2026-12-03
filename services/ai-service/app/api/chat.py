@@ -94,8 +94,8 @@ async def chat(body: ChatRequest, request: Request,
                 yield event("delta", {"text": display[offset:offset + 12]})
                 await asyncio.sleep(0)
             for card in cards:
-                # 5) 확인 preview는 SSE에서도 마스킹한다. 조회 표 등은 최종 표시 직전에만 복원한다.
-                yield event("card", card if card["type"] == "confirm" else private_value(card, ctx, restore=True))
+                # 5) 모든 카드의 표시용 복사본만 복원한다. confirm의 args/description도 원래 값으로 보여 준다.
+                yield event("card", private_value(card, ctx, restore=True))
             # 5) 전부 실패도 안내 메시지를 저장한다. 분류/실행별 종료 상태와 함께 commit 후 정상 done을 보낸다.
             async with db.sessions() as session, session.begin():
                 message_id = await save_message(session, ctx, "ASSISTANT", answer, masker, cards=cards)
