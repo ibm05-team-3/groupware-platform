@@ -15,7 +15,8 @@ from test_classifier_chat import harness
 from test_runner import tool
 
 
-@pytest.mark.parametrize("mode", ["table", "confirm", "need_info", "all_failed", "partial_failed", "agent_confirm"])
+@pytest.mark.parametrize("mode", ["table", "confirm", "need_info", "all_failed", "two_failed", "partial_failed",
+                                  "waiting_failed", "no_tasks", "agent_confirm"])
 def test_execution_sse_contract(harness, monkeypatch, mode):
     import app.api.chat as module
     state = harness.client.app.state
@@ -38,9 +39,13 @@ def test_execution_sse_contract(harness, monkeypatch, mode):
             if mode == "need_info": return SubResult(status="NEED_INFO", reason="[이름_1]님, 어느 달인가요?")
             return SubResult(status="WAITING_CONFIRM", cards=[{"type": "confirm", "confirmationId": str(uuid4()), "args": {"name": "[이름_1]"}}])
         handlers = {"fixture:agent": handler}
-    if mode == "partial_failed":
+    if mode in ("partial_failed", "two_failed", "waiting_failed"):
         definitions["other"] = definition.model_copy(update={"name": "other"})
         targets.append("other")
+    if mode == "waiting_failed":
+        definitions["sample"] = definition.model_copy(update={"requires_confirmation": True})
+    if mode == "no_tasks":
+        targets = []
     state.registry = Registry(agents, definitions, {}, handlers)
     state.confirmations = AsyncMock(create=AsyncMock(return_value=ToolResult(status="WAITING_CONFIRM",
         confirmation_id=uuid4(), cards=[{"type": "confirm", "args": {"name": "[이름_1]"}}])))
@@ -53,7 +58,8 @@ def test_execution_sse_contract(harness, monkeypatch, mode):
     count = []
     def handle(request):
         count.append(request)
-        return httpx.Response(500, json={}) if mode == "all_failed" or len(count) > 1 else httpx.Response(200, json=[{"name": "홍길동"}])
+        failed = mode in ("all_failed", "two_failed", "waiting_failed") or len(count) > 1
+        return httpx.Response(500, json={}) if failed else httpx.Response(200, json=[{"name": "홍길동"}])
     state.runner.settings = state.settings.model_copy(update={"service_urls": {"sample": "http://fixture.test"}})
     # 1) 공유 runner의 클라이언트만 MockTransport로 대체한다. 실제 네트워크를 사용하지 않는다.
     original_client = state.runner.client
@@ -67,7 +73,17 @@ def test_execution_sse_contract(harness, monkeypatch, mode):
         state.runner.client = original_client
     names = [name for name, _ in events]
     assert names.count("step") == 7 and names[-1] == "done" and "error" not in names
-    assert events[-1][1]["status"] == ("NEED_INFO" if mode == "need_info" else "SUCCESS")
+    expected_status = ("NEED_INFO" if mode == "need_info" else
+                       "FAILED" if mode in ("all_failed", "two_failed") else "SUCCESS")
+    assert events[-1][1]["status"] == harness.records[0].final_status == expected_status
+    assert captured[-1][0] == "ASSISTANT"
+    answer = "".join(data["text"] for name, data in events if name == "delta")
+    if mode in ("all_failed", "two_failed", "partial_failed"):
+        assert "잠시 후 다시 시도해 주세요." in answer and captured[-1][1] == answer
+    if mode == "two_failed":
+        assert "sample:" in answer and "other:" in answer
+    if mode == "no_tasks":
+        assert answer == "아직 준비 중인 기능입니다: 홍길동 질문"
     cards = [v for name, v in events if name == "card"]
     if mode in ("table", "partial_failed"):
         assert cards[0]["type"] == "table" and cards[0]["rows"] == [{"name": "홍길동"}]

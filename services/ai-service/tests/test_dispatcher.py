@@ -169,7 +169,7 @@ def test_prompt_privacy(ctx):
 from test_classifier_chat import harness
 from test_chat import parse_sse
 
-@pytest.mark.parametrize('mode,status', [('missing','NEED_INFO'),('failure','SUCCESS'),('revoked','REJECTED'),('success','SUCCESS')])
+@pytest.mark.parametrize('mode,status', [('missing','NEED_INFO'),('failure','SUCCESS'),('revoked','REJECTED'),('success','FAILED')])
 def test_dispatch_chat_sse(harness,monkeypatch,mode,status):
     harness.install([{'kind':'USE_CAPABILITY','capabilities':['mock_payroll.get_my_payslip']}])
     async def fake(*args,**kwargs):

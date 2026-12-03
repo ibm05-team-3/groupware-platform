@@ -55,7 +55,9 @@ async def test_confirmation_is_stored_without_execution_and_skip():
 
 
 @pytest.mark.parametrize("statuses,status,phrase", [(["OK"], "SUCCESS", "조회했습니다"),
-    (["FAILED"], "SUCCESS", "잠시 후"), (["OK", "FAILED"], "SUCCESS", "잠시 후"),
+    (["FAILED"], "FAILED", "잠시 후"), (["FAILED", "FAILED"], "FAILED", "잠시 후"),
+    (["OK", "FAILED"], "SUCCESS", "잠시 후"),
+    (["WAITING_CONFIRM", "FAILED"], "SUCCESS", "확인하면"),
     (["NEED_INFO"], "NEED_INFO", "어느 달"), (["WAITING_CONFIRM"], "SUCCESS", "확인하면")])
 def test_answer_rules_and_table_bounds(statuses, status, phrase):
     results = [{"target": "sample", "status": s, "reason": "어느 달인가요?" if s == "NEED_INFO" else "TIMEOUT",
