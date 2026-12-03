@@ -4,6 +4,7 @@ import { useLocation } from 'react-router'
 import { useAiChat } from './useAiChat.js'
 import AiCard from './AiCard.jsx'
 import { appUrl } from '../tenantHost.js'
+import { ConversationList, Feedback } from './ConversationActions.jsx'
 
 export default function AiChatLauncher() {
   const [open, setOpen] = useState(false)
@@ -34,10 +35,12 @@ export default function AiChatLauncher() {
       <button aria-label="AI 도우미 닫기" onClick={() => setOpen(false)}>닫기</button>
     </header>
     <div className="flex-1 overflow-y-auto p-4">
+      {chat.sessions && <ConversationList chat={chat} />}
       {chat.messages.map(m => <article key={m.key ?? m.id} className="mb-4 rounded border border-line p-3">
         <strong>{m.role === 'USER' ? '나' : 'AI'}</strong><p className="whitespace-pre-wrap break-words">{m.content}</p>
         {m.stopped && <p>중단됨</p>}
         {(m.cards || []).map((card,i) => <AiCard key={`${card.confirmationId || i}`} card={card} historical={m.historical} />)}
+        {m.role === 'ASSISTANT' && m.id && !m.pending && <Feedback message={m} onError={chat.failed} />}
       </article>)}
       <p aria-live="polite">{chat.progress}</p>
       {chat.error && <p role="alert">{chat.error}</p>}

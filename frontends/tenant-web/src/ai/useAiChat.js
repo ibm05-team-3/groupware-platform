@@ -9,7 +9,7 @@ export function useAiChat(open, route) {
   const [busy, setBusy] = useState(false), [progress, setProgress] = useState(''), [error, setError] = useState('')
   const [login, setLogin] = useState(false)
   const session = useRef(remembered()), job = useRef(null)
-  function remember(id) { session.current = id; try { if (id) sessionStorage.setItem(storageKey, id); else sessionStorage.removeItem(storageKey) } catch { /* 保存不可でも続行。 */ } }
+  function remember(id) { session.current = id; try { if (id) sessionStorage.setItem(storageKey, id); else sessionStorage.removeItem(storageKey) } catch { /* 탭 저장소 사용 불가 시에도 계속한다. */ } }
   function stop() {
     job.current?.abort(); job.current = null; setBusy(false); setProgress('')
     setMessages(old => old.map(m => m.pending ? { ...m, pending:false, stopped:true } : m))

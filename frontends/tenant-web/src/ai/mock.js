@@ -1,4 +1,4 @@
-/** DEV+?aiMock=1で만 로드되는 고정 시연. 실제 실행 요청은 보내지 않는다. */
+/** DEV+?aiMock=1에서만 로드되는 고정 시연. 실제 실행 요청은 보내지 않는다. */
 export async function mockRequest(path, options) {
   if (options.signal?.aborted) throw new DOMException('Aborted','AbortError')
   if (path) return Response.json(path.includes('confirmations') ? { status:JSON.parse(options.body).decision === 'CONFIRM' ? 'EXECUTED':'CANCELLED', result:{ text:'시연 결과' } } : { items:[] })
