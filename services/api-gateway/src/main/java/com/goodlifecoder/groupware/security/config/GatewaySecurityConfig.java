@@ -66,14 +66,21 @@ public class GatewaySecurityConfig {
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
                 .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
                 .authorizeExchange(auth -> auth
+                        // 1. 내부 전용 경로는 무조건 차단
+                        .pathMatchers("*/internal/**").denyAll()
+                        // 2. CORS preflight
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // 3. 본사(platform) 관련 공개 경로
                         .pathMatchers(HttpMethod.POST, "/*/platform/login").permitAll()
                         .pathMatchers("/*/platform/oauth2/authorization/**").permitAll()
+                        // 4. 본사(platform) 경로는 SCOPE_PLATFORM 권한 필요
                         .pathMatchers("/*/platform/**").hasAuthority("SCOPE_PLATFORM")
+                        // 5. 외부 공개 서비스 경로 (로그인/회원가입 등)
                         .pathMatchers("/user-service/user/**").permitAll()
-                        // 각 서비스는 JWT 의 permissions 로 권한을 판단한다.
+                        // 6. 테넌트 서비스 경로 (인증된 사용자만)
 
-                        .anyExchange().authenticated()
+                        // 7. 정의되지 않은 모든 경로는 차단
+                        .anyExchange().denyAll()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
