@@ -25,6 +25,7 @@ from app.engine.memory_repository import MemoryRepository
 from app.engine.memory_store import RedisMemoryStore
 from app.engine.summarizer import LlmSummarizer, NoopSummarizer
 from app.errors import install_handlers
+from app.eureka import register as register_eureka
 from app.privacy import load_masker
 from app.registry import load_registry
 from app.models import ComplianceReport, TaskRequest, TaskResponse
@@ -62,10 +63,13 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         LlmSummarizer() if settings.google_api_key.get_secret_value() else NoopSummarizer(),
         application.state.masker,
     )
+    registration = await register_eureka(settings)
     try:
         async with application.state.mcp.session_manager.run():
             yield
     finally:
+        if registration is not None:
+            await registration.close()
         try:
             if store is not None:
                 await store.close()

@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     confirmation_ttl_seconds: int = Field(default=600, gt=0)
     classify_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     port: int = 8100
+    eureka_server_url: str = ''
+    eureka_instance_host: str = ''
+    eureka_instance_port: int | None = Field(default=None, ge=1, le=65535)
     database_url: SecretStr = SecretStr(
         "postgresql+psycopg://ai_service@localhost:5432/ai_service"
     )
@@ -54,6 +57,12 @@ class Settings(BaseSettings):
     )
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @field_validator('eureka_instance_port', mode='before')
+    @classmethod
+    def empty_eureka_port(cls, value):
+        """빈 환경 값 → 실제 실행 포트 대체. 포트 범위는 필드 검증으로 제한한다."""
+        return None if value == '' else value
 
     @field_validator('mcp_servers')
     @classmethod
