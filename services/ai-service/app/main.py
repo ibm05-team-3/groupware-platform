@@ -9,11 +9,13 @@ import logging
 
 import httpx
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from app.api import chat, confirmations, sessions
 from app.compliance.report import build_report
 from app.auth.jwt import Authenticator
+from app.auth import require_context
+from app.auth.mcp import McpJwtMiddleware
 from app.config import get_settings
 from app.db import Database
 from app.engine.memory import MemoryService
@@ -91,17 +93,19 @@ def create_report() -> ComplianceReport:
 
 def create_app() -> FastAPI:
     """uvicorn/테스트 → 독립 앱·MCP 세션. 새 chat 경로를 루트 MCP보다 먼저 등록한다."""
-    application = FastAPI(title="ai-service", lifespan=lifespan)
+    application = FastAPI(title="ai-service", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     install_handlers(application)
     application.state.mcp = create_mcp_server()
-    mcp_asgi = application.state.mcp.streamable_http_app(transport_security=transport_security)
+    mcp_asgi = application.state.mcp.streamable_http_app(transport_security=transport_security, stateless_http=True)
     application.add_api_route("/health", health, methods=["GET"])
-    application.add_api_route("/tasks", create_task, methods=["POST"], response_model=TaskResponse)
-    application.add_api_route("/compliance/reports", create_report, methods=["POST"], response_model=ComplianceReport)
+    application.add_api_route("/tasks", create_task, methods=["POST"], response_model=TaskResponse,
+                              dependencies=[Depends(require_context)])
+    application.add_api_route("/compliance/reports", create_report, methods=["POST"], response_model=ComplianceReport,
+                              dependencies=[Depends(require_context)])
     application.include_router(chat.router)
     application.include_router(sessions.router)
     application.include_router(confirmations.router)
-    application.mount("/", mcp_asgi)
+    application.mount("/", McpJwtMiddleware(mcp_asgi, lambda: application.state.auth))
     return application
 
 

@@ -34,8 +34,8 @@ def create_compliance_report() -> str:
 def create_mcp_server() -> MCPServer:
     """앱 생성 → 기존 함수를 새 MCP 인스턴스에 등록. 기존 도구 동작/응답은 변경하지 않는다."""
     server = MCPServer("groupware-ai")
-    server.tool()(run_hr_task)
-    server.tool()(create_compliance_report)
+    # 1) 기존 두 도구는 함수/동작을 보존하되 목록에서 제외한다.
+    #    권한 이름과 뼈대의 질문 반사·도메인 라우팅 정책이 미확정이므로 JWT만으로 도구를 열지 않는다.
     return server
 
 

@@ -73,7 +73,7 @@ def private_value(value: Any, ctx: RunContext, *, restore: bool = False) -> Any:
 
 def safe_reason(reason: str | None) -> str | None:
     """도구 실패 사유 → 코드만 허용한다. 본문·인자·토큰이 섞인 설명은 저장하지 않는다."""
-    return reason if reason and re.fullmatch(r"[A-Z][A-Z0-9_]*(?::[A-Z][A-Z0-9_]*)?", reason) else "TOOL_ERROR"
+    return reason if reason and re.fullmatch(r"[A-Z][A-Z0-9_]*(?::[A-Z0-9_]+)?", reason) else "TOOL_ERROR"
 
 
 async def record_result(ctx: RunContext, target: str, args: dict[str, Any], result: ToolResult) -> None:

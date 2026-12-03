@@ -35,7 +35,7 @@ class Authenticator:
             raise ValueError("JWT에는 ES256 P-256 공개 키가 필요합니다.")
         self.key, self.issuer, self.key_id = key, settings.jwt_issuer, settings.jwt_key_id
 
-    def authenticate(self, authorization: str | None) -> RunContext:
+    def authenticate(self, authorization: str | None, *, missing_tenant_status: int = 401) -> RunContext:
         """Bearer → 검증된 주체. 무토큰/불량 클레임 401, tenant 이외의 정상 토큰 403."""
         # 1) 헤더 원본은 보존하되 검증용 토큰만 분리한다. 쿠키·바디에서는 인증 값을 읽지 않는다.
         parts = authorization.split() if authorization else []
@@ -56,6 +56,8 @@ class Authenticator:
             if any(not isinstance(p, str) or not p.strip() for p in permissions):
                 raise ValueError
             user_id = UUID(claims["sub"])
+            if scope == 'tenant' and claims.get('tenant_id') is None:
+                raise Problem(missing_tenant_status, 'AUTHENTICATION_REQUIRED', '회사 인증 정보가 필요합니다.')
             tenant_id = UUID(claims["tenant_id"]) if scope == "tenant" else None
             if scope != "tenant" and claims.get("tenant_id") is not None:
                 raise ValueError
