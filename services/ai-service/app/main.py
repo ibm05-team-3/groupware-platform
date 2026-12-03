@@ -7,6 +7,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import logging
 
+import httpx
+
 from fastapi import FastAPI
 
 from app.api import chat, confirmations, sessions
@@ -15,6 +17,8 @@ from app.auth.jwt import Authenticator
 from app.config import get_settings
 from app.db import Database
 from app.engine.memory import MemoryService
+from app.engine.runner import ToolRunner
+from app.engine.confirmation_store import ConfirmationStore
 from app.engine.memory_repository import MemoryRepository
 from app.engine.memory_store import RedisMemoryStore
 from app.engine.summarizer import LlmSummarizer, NoopSummarizer
@@ -37,6 +41,11 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.masker = load_masker(settings.pii_masker)
     application.state.registry = load_registry(settings.registry_dirs, service_urls=settings.service_urls)
     application.state.db = Database(settings)
+    application.state.tool_client = httpx.AsyncClient(
+        follow_redirects=False, trust_env=False, timeout=settings.tool_timeout_seconds,
+    )
+    application.state.runner = ToolRunner(application.state.tool_client, settings)
+    application.state.confirmations = ConfirmationStore(application.state.db, settings)
     # 1) Redis는 캐시다. 미설정·잘못된 접속 설정도 주소 원문 없이 경고하고 DB 대체로 기동한다.
     store = None
     if settings.redis_url.get_secret_value():
@@ -59,7 +68,10 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             if store is not None:
                 await store.close()
         finally:
-            await application.state.db.close()
+            try:
+                await application.state.tool_client.aclose()
+            finally:
+                await application.state.db.close()
 
 
 def health() -> dict[str, str]:

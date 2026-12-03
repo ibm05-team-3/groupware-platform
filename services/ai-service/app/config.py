@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     llm_model_classify: str = ""
     llm_model_dispatch: str = ""
     dispatch_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
+    tool_timeout_seconds: float = Field(default=3.0, gt=0, allow_inf_nan=False)
+    agent_timeout_seconds: float = Field(default=20.0, gt=0, allow_inf_nan=False)
+    tool_max_response_bytes: int = Field(default=1048576, gt=0)
+    confirmation_ttl_seconds: int = Field(default=600, gt=0)
     classify_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     port: int = 8100
     database_url: SecretStr = SecretStr(

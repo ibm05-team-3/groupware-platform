@@ -50,11 +50,14 @@ async def prepare_session(session: AsyncSession, ctx: RunContext, session_id: UU
 
 
 async def save_message(session: AsyncSession, ctx: RunContext, role: str,
-                       text: str, masker: PiiMasker) -> int:
+                       text: str, masker: PiiMasker, *, cards: list[dict[str, Any]] | None = None) -> int:
     """chat → 마스킹된 USER/ASSISTANT 메시지 저장 → messageId. 동일 트랜잭션에서 대화 갱신 시각도 바꾼다."""
+    from app.engine.runner import private_value
+
     message_id = (await session.execute(insert(messages).values(
         tenant_id=ctx.tenant_id, session_id=ctx.session_id, run_id=ctx.run_id,
         role=role, content=masker.mask(text, ctx).text,
+        **({"cards": private_value(cards, ctx)} if cards is not None else {}),
     ).returning(messages.c.id))).scalar_one()
     await session.execute(update(sessions).where(
         owner_scope(ctx), sessions.c.id == ctx.session_id,
