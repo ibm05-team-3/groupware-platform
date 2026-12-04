@@ -324,7 +324,7 @@
 | `payslipFooter` · `remark` | X | 각 500자 이내 |
 | `use` | X | 기본 `true` |
 | `version` | PUT만 | 조회한 버전. 생성 시 DB의 버전 0으로 시작 |
-| `items` | X | 요청 목록으로 교체. 빈 목록·생략·null은 항목 없음 |
+| `items` | O | 필수 (빈 배열 허용). 요청 목록으로 교체하며, 생략 또는 `null`이면 `items` 필드에 `REQUIRED` 오류를 반환한다. |
 | `items[].elementId` | O | 중복 불가. 신규 연결은 같은 회사의 사용 중 항목만 가능하며, 수정 시 이미 연결된 비활성 항목은 유지 가능 |
 | `items[].defaultAmount` · `items[].defaultRate` | X | 음수 불가. 금액은 정수 15자리 이내, 요율은 정수 3자리·소수 4자리 이내 |
 | `items[].required` · `items[].sortOrder` | X | 기본 `false` · 0 |

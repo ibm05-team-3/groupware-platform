@@ -51,7 +51,13 @@ final class StructureValidation {
       errors.add(new StructureProblem.FieldError("version", "REQUIRED"));
     }
 
-    // 1) 항목 ID를 입력 순서로 검사해 화면이 해당 줄에 오류를 표시할 수 있게 한다.
+    // 1) 전체 목록을 명시해야 항목 삭제 의도를 확인할 수 있다.
+    if (request.items() == null) {
+      errors.add(new StructureProblem.FieldError("items", "REQUIRED"));
+      throw StructureProblem.invalid(errors);
+    }
+
+    // 2) 항목 ID를 입력 순서로 검사해 화면이 해당 줄에 오류를 표시할 수 있게 한다.
     var elements = new HashSet<Long>();
     for (int index = 0; index < request.items().size(); index++) {
       var item = request.items().get(index);
@@ -63,7 +69,7 @@ final class StructureValidation {
       }
       if (item == null) continue;
 
-      // 2) 기존 SQL의 숫자 정밀도를 넘거나 음수이면 데이터가 반올림되기 전에 거절한다.
+      // 3) 기존 SQL의 숫자 정밀도를 넘거나 음수이면 데이터가 반올림되기 전에 거절한다.
       if (invalidNumber(item.defaultAmount(), 15, 0)) {
         errors.add(new StructureProblem.FieldError(field + ".defaultAmount", "INVALID_VALUE"));
       }

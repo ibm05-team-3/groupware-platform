@@ -14,11 +14,6 @@ public record StructureRequest(
     String attendanceMode, String payslipFooter, String remark, Boolean use, Integer version,
     List<Item> items) {
 
-  /** 누락되거나 null인 항목 목록도 비어 있는 전체 목록으로 처리한다. */
-  public StructureRequest {
-    if (items == null) items = List.of();
-  }
-
   /** 지급·공제 항목은 회사 내 elementId로 식별하고 체계에서 적용할 값만 요청받는다. */
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record Item(

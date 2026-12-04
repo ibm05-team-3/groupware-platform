@@ -284,6 +284,31 @@ class StructureIntegrationTest {
   }
 
   @Test
+  void requiresItemsAndClearsExistingItemsOnlyWithAnExplicitEmptyList() throws Exception {
+    UUID tenant = UUID.randomUUID();
+    long element = element(tenant, "BASE_PAY", "PAYMENT", true);
+    long id = create(tenant, form("Before", Map.of("elementId", element)));
+    long originalItem = itemId(tenant, id, element);
+    var request = form("After");
+    request.remove("items");
+    for (boolean explicitNull : List.of(false, true)) {
+      if (explicitNull) request.put("items", null);
+      invalid(send(tenant, post(PATH), request), "items", "REQUIRED");
+      invalid(send(tenant, put(PATH + "/{id}", id), version(request, 0)), "items", "REQUIRED");
+      detail(tenant, id).andExpect(jsonPath("$.name").value("Before"))
+          .andExpect(jsonPath("$.version").value(0))
+          .andExpect(jsonPath("$.items.length()").value(1))
+          .andExpect(jsonPath("$.items[0].id").value(originalItem));
+    }
+    request.put("items", List.of());
+    send(tenant, post(PATH), form("Empty")).andExpect(status().isCreated())
+        .andExpect(jsonPath("$.items").isEmpty());
+    send(tenant, put(PATH + "/{id}", id), version(request, 0)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.items").isEmpty()).andExpect(jsonPath("$.version").value(1));
+    detail(tenant, id).andExpect(jsonPath("$.items").isEmpty());
+  }
+
+  @Test
   void duplicateNameChecksOnlySameTenantAndAllowsUpdatingSelf() throws Exception {
     UUID tenant = UUID.randomUUID();
     long id = create(tenant, form("Same"));
