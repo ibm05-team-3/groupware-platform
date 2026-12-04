@@ -8,6 +8,7 @@ import java.util.UUID;
 
 /** 급여 배정 서비스가 토큰 회사의 직원 원본을 HR 또는 로컬 개발 데이터에서 읽는 경계. */
 public interface EmployeeQueryPort {
+  int MAX_REQUEST_SIZE = 200;
   /** 사번 순의 재직·휴직 직원 한 페이지를 반환한다. */
   Page list(UUID tenant, Filter filter, int page, int size);
 
@@ -17,9 +18,16 @@ public interface EmployeeQueryPort {
   /** 일괄 배정 전 존재하는 직원만 한 번에 반환한다. */
   List<Employee> findByIds(UUID tenant, List<Long> ids);
 
-  record Filter(Long departmentId, String employmentTypeCode, String keyword) {}
+  enum EmployeeStatus { ACTIVE, ON_LEAVE, RESIGNED }
 
-  record Page(List<Employee> content, long totalElements, int totalPages) {}
+  record Filter(Long departmentId, String employmentTypeCode, String keyword, EmployeeStatus status) {
+    public Filter(Long departmentId, String employmentTypeCode, String keyword) {
+      this(departmentId, employmentTypeCode, keyword, null);
+    }
+  }
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record Page(List<Employee> content, int page, int size, long totalElements, int totalPages) {}
 
   /** 장기 퇴사자는 ID와 상태 외 필드가 null일 수 있다. */
   @JsonIgnoreProperties(ignoreUnknown = true)
