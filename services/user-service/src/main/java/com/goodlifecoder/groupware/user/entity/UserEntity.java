@@ -37,6 +37,14 @@ public class UserEntity extends BaseTimeEntity {
     @Builder.Default
     private boolean enabled = true;
 
+    /** 비어 있는 로그인 이메일을 채운다. 이미 있으면 그대로 둔다. */
+    public void assignEmail(String email) {
+        if (this.email != null && !this.email.isBlank()) {
+            return;
+        }
+        this.email = email;
+    }
+
     /** 탈퇴. 로그인을 막고 이메일, 비밀번호를 지운다. 회원 행은 남긴다. */
     public void withdraw() {
         this.enabled = false;

@@ -12,6 +12,7 @@ import com.goodlifecoder.groupware.security.service.SignupService.EmailAlreadyUs
 import com.goodlifecoder.groupware.tenant.entity.InvitationEntity;
 
 import com.goodlifecoder.groupware.tenant.service.InvitationSignupService.AccountSession;
+import com.goodlifecoder.groupware.tenant.service.InvitationSignupService.InvitationLookup;
 import com.goodlifecoder.groupware.tenant.service.InvitationSignupService.InvalidInvitationTokenException;
 import com.goodlifecoder.groupware.tenant.service.InvitationSignupService.InvalidSignupException;
 import com.goodlifecoder.groupware.user.entity.UserEntity;
@@ -46,11 +47,36 @@ class InvitationSignupServiceTest {
     @Test
     void showsTheInvitationEmailWithoutCreatingAnAccount() {
         when(invitationTokens.findUsable("raw-token")).thenReturn(Optional.of(invite()));
+        when(users.findByEmail("person@example.com")).thenReturn(Optional.empty());
 
-        assertThat(service.email(" raw-token ")).isEqualTo("person@example.com");
+        assertThat(service.email(" raw-token ")).isEqualTo(new InvitationLookup("person@example.com", false));
 
         verify(accounts, never()).create(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         verify(authService, never()).openSession(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void reportsAnEnabledAccountAsRegistered() {
+        when(invitationTokens.findUsable("raw-token")).thenReturn(Optional.of(invite()));
+        when(users.findByEmail("person@example.com")).thenReturn(Optional.of(UserEntity.builder()
+                .id(USER_ID)
+                .email("person@example.com")
+                .enabled(true)
+                .build()));
+
+        assertThat(service.email("raw-token")).isEqualTo(new InvitationLookup("person@example.com", true));
+    }
+
+    @Test
+    void reportsADisabledAccountAsUnregistered() {
+        when(invitationTokens.findUsable("raw-token")).thenReturn(Optional.of(invite()));
+        when(users.findByEmail("person@example.com")).thenReturn(Optional.of(UserEntity.builder()
+                .id(USER_ID)
+                .email("person@example.com")
+                .enabled(false)
+                .build()));
+
+        assertThat(service.email("raw-token")).isEqualTo(new InvitationLookup("person@example.com", false));
     }
 
     @Test
