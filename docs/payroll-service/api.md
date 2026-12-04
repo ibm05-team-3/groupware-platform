@@ -396,7 +396,7 @@
     "id": 1024, "userId": null, "empNo": "E2024-017", "name": "홍길동",
     "status": "ACTIVE", "hireDate": "2024-03-02", "resignDate": null,
     "departmentId": 10, "departmentName": "개발팀", "positionId": 1, "positionName": "팀원",
-    "gradeId": 2, "gradeName": "대리", "employmentTypeCode": "REGULAR"
+    "gradeId": 2, "gradeName": "대리", "employmentTypeCode": "20"
   },
   "current": {
     "assignmentId": 501, "structureId": 3, "inputMode": "MONTHLY", "baseAmount": 3000000,
@@ -846,14 +846,14 @@ Request `{ "payslipIds": [3001, 3002], "channels": ["APP", "EMAIL"] }` → 200 `
 
 ### 9-1. payroll → 다른 서비스 (사용자 토큰 그대로 전달, `RestClient` + `@HttpExchange`, 3초 제한)
 
-확인 필요(hr-service 코드 미확인, 12-02 서버 요청 명세서 기준). 외부 표기 `/hr-service/internal/hr/**`, hr 서버가 받는 경로 `/internal/hr/**`(Eureka 이름으로 직접 호출).
+확정 HR 계약 기준이다. 서비스 간 요청은 Eureka의 `hr-service`로 `/internal/hr/**` 경로를 직접 호출한다.
 
 | 대상 API | 권한 (호출하는 사용자 토큰에 필요) | 쓰는 곳 |
 |---|---|---|
-| `GET /hr-service/internal/hr/employees?departmentId=&employmentTypeCode=&keyword=&page=&size=` | `hr:listEmployeeSummaries` | 3-1 직원별 급여 목록 (size 최대 200, 사번 순) · HR 구현 예정 |
-| `GET /hr-service/internal/hr/employees?ids=1,2,3` | `hr:listEmployeeSummaries` | 3-4 일괄 배정 직원 확인, 정산 대상·스냅샷 (최대 200개, 없는 id는 빠짐) · HR 구현 예정 |
-| `GET /hr-service/internal/hr/employees?date=YYYY-MM-DD&page=` | `hr:listEmployeeSummaries` | 5-2·5-6 정산 대상 — 그날 재직자 + `onLeave` |
-| `GET /hr-service/internal/hr/employees/{id}` | `hr:getEmployeeSummary` | 3-2 직원 상세 (다른 회사·없음 404) · HR 구현 예정 |
+| `GET /hr-service/internal/hr/employees?status=&departmentId=&employmentTypeCode=&keyword=&page=&size=` | `hr:listEmployeeSummaries` | 3-1 직원별 급여 목록 (size 최대 200, 사번 순) |
+| `GET /hr-service/internal/hr/employees?ids=1,2,3` | `hr:listEmployeeSummaries` | 3-4 일괄 배정 직원 확인, 정산 대상·스냅샷 |
+| `GET /hr-service/internal/hr/employees?date=YYYY-MM-DD&page=` | `hr:listEmployeeSummaries` | GP-37에서 연동. 그날 재직자와 `onLeave` |
+| `GET /hr-service/internal/hr/employees/{id}` | `hr:getEmployeeSummary` | 3-2 직원 상세 및 저장 전 직원 확인 |
 | `GET /hr-service/internal/hr/employees/{id}/leave-periods?from=&to=` | `hr:getEmployeeSummary` | 휴직 기간 (일할 계산 — 2차 검토) |
 | `GET /hr-service/hr/departments` · `GET /hr-service/hr/grades` | `hr:listDepartments` · `hr:listGrades` | 조회 조건 콤보 |
 | `GET /hr-service/internal/hr/employees/me/id` | `hr:getMyId` (tenant_member, hr가 넣음) | 6-6~6-8 내 명세서 — 연결 없으면 404 → `MY_EMPLOYEE_NOT_LINKED` |
@@ -861,10 +861,10 @@ Request `{ "payslipIds": [3001, 3002], "channels": ["APP", "EMAIL"] }` → 200 `
 | (알림) 명세서 발송 알림·메일 | 확인 필요 | 6-4 |
 
 - 직원 응답 필드: `id, userId, empNo, name, status, hireDate, resignDate, departmentId·Name, positionId·Name, gradeId·Name, employmentTypeCode`. 생년월일·주소·연락처는 오지 않는다.
-- HR 답변으로 확인(status 생략 = 재직+휴직). 단일 상태가 필요한 경우에만 `status=값`을 보낸다.
-- 확인 필요인 응답 형식은 목록의 `{content,page,size,totalElements,totalPages}`와 `ids`의 배열 또는 `content` 배열이다. 새 필드는 무시하고 이름·부서 등의 null을 허용한다.
+- 목록과 `ids` 응답은 모두 `{content,page,size,totalElements,totalPages}` 객체다. 목록의 `page`는 0부터 시작하며 HR의 기본 `size`는 50, 최대는 200이다. `status` 생략 시 재직·휴직을 반환하고, 명시할 때는 `ACTIVE`, `ON_LEAVE`, `RESIGNED` 중 하나를 보낸다. 급여 상태로 필터링할 때는 HR에 200개씩 요청하고 `totalPages`까지 모은다(급여의 2,000명 제한 적용).
+- `ids`는 `status·page·size`를 무시하며 퇴사자를 포함한다. 해당 회사에 없는 ID는 응답에서 빠진다. HR의 한 요청은 최대 200개로, 초과하면 400이다. 급여 어댑터는 최대 200개씩 나눠 요청하고, 일괄 배정은 빠진 ID를 `EMPLOYEE_NOT_FOUND`의 `employeeIds`에 넣는다.
 - 연결·읽기 제한은 각각 3초다. HR 오류는 상태 코드만 사용한다. 404 상세는 급여의 `EMPLOYEE_NOT_FOUND`, 401·403은 403 `ACCESS_DENIED`, 연결·타임아웃·5xx는 503 `SERVICE_UNAVAILABLE`이다.
-- 퇴사 5년 지난 직원은 `id·status`만 오고 나머지 null — 스냅샷이 있는 정산 화면은 스냅샷 값을 쓴다.
+- 계정 연결 전 `userId`는 null이고, 퇴사자의 부서·직위도 null이다. 보관 기간이 지난 퇴사자는 `id·status` 외 모두 null이다. `employmentTypeCode`는 테넌트별 `EMPLOYMENT_TYPE` 공통코드 문자열을 그대로 전달한다(예: `"20"`). 상세·개인 저장·일괄 배정은 HR에서 반환한 퇴사자를 기존과 같이 처리한다.
 - hr는 입사·퇴사 등 이벤트를 보내지 않는다(퇴사 `hr.employee.resigned`만 있음). 급여는 필요할 때 위 API로 조회하고, 확정 때 스냅샷한다.
 
 ### 9-2. 다른 서비스 → payroll
