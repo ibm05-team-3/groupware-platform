@@ -1,6 +1,7 @@
 package com.goodlifecoder.groupware.employee;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -11,6 +12,9 @@ public interface EmployeeQueryPort {
   int MAX_REQUEST_SIZE = 200;
   /** 사번 순의 재직·휴직 직원 한 페이지를 반환한다. */
   Page list(UUID tenant, Filter filter, int page, int size);
+
+  /** 특정 날짜에 재직한 회사 직원 전체와 그날의 휴직 여부를 읽는다. */
+  List<Employee> findOnDate(UUID tenant, LocalDate date);
 
   /** 토큰 회사에 속한 직원만 상세에서 반환한다. */
   Optional<Employee> findById(UUID tenant, long id);
@@ -34,5 +38,13 @@ public interface EmployeeQueryPort {
   record Employee(
       long id, UUID userId, String empNo, String name, String status, LocalDate hireDate,
       LocalDate resignDate, Long departmentId, String departmentName, Long positionId,
-      String positionName, Long gradeId, String gradeName, String employmentTypeCode) {}
+      String positionName, Long gradeId, String gradeName, String employmentTypeCode,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean onLeave) {
+    public Employee(long id, UUID userId, String empNo, String name, String status, LocalDate hireDate,
+        LocalDate resignDate, Long departmentId, String departmentName, Long positionId,
+        String positionName, Long gradeId, String gradeName, String employmentTypeCode) {
+      this(id, userId, empNo, name, status, hireDate, resignDate, departmentId, departmentName,
+          positionId, positionName, gradeId, gradeName, employmentTypeCode, null);
+    }
+  }
 }
