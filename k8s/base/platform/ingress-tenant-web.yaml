@@ -1,0 +1,29 @@
+# 테넌트 화면 호스트. 인증서 시크릿은 와일드카드 이름을 담는다.
+# 와일드카드 인증서는 DNS-01 로 발급한다. 이 Ingress 에는 HTTP-01 issuer 를 붙이지 않는다.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: groupware-tenant-web
+  labels:
+    app.kubernetes.io/name: groupware
+    app.kubernetes.io/part-of: groupware-platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  tls:
+    - hosts:
+        - "*.user.darkhanmarie.site"
+      secretName: groupware-tenant-web-tls
+  rules:
+    - host: "*.user.darkhanmarie.site"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tenant-web
+                port:
+                  number: 80
