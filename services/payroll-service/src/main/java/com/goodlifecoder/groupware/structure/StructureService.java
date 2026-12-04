@@ -1,11 +1,13 @@
 package com.goodlifecoder.groupware.structure;
 
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,6 +73,51 @@ public class StructureService {
     }
     saveItems(tenant, structureId, request.items(), itemIds);
     return detail(tenant, structureId);
+  }
+
+  /** 토큰 회사의 체계를 잠그고 폼과 비활성 항목을 포함한 구성을 새 체계로 복사한다. */
+  @Transactional
+  public StructureView copy(UUID tenant, long structureId, String name) {
+    // 1) 원본이 동시에 수정돼 기본 설정과 항목이 섞이지 않도록 같은 체계 잠금을 사용한다.
+    repository.lockVersion(tenant, structureId).orElseThrow(StructureProblem::notFound);
+    var nameError = StructureValidation.nameError(name);
+    if (nameError != null) throw StructureProblem.invalid(List.of(nameError));
+
+    // 2) 복사본은 이름 충돌을 검사해 만들고, 발급된 새 ID에 원본 항목을 연결한다.
+    long copyId;
+    try {
+      copyId = repository.copy(tenant, structureId, name);
+    } catch (DuplicateKeyException exception) {
+      throw StructureProblem.duplicateName();
+    }
+    repository.copyItems(tenant, structureId, copyId);
+    return detail(tenant, copyId);
+  }
+
+  /** 사용 이력이 없는 체계만 삭제한다. 참조 충돌 및 버전 충돌이면 항목 삭제까지 롤백한다. */
+  @Transactional
+  public void delete(UUID tenant, long structureId, Integer expectedVersion) {
+    // 1) 체계를 잠근 뒤 화면 버전을 확인한다. 누락은 400, 다른 버전은 409로 응답한다.
+    int version = repository.lockVersion(tenant, structureId).orElseThrow(StructureProblem::notFound);
+    if (expectedVersion == null) {
+      throw StructureProblem.invalid(List.of(new StructureProblem.FieldError("version", "REQUIRED")));
+    }
+    if (version != expectedVersion) throw StructureProblem.versionConflict();
+
+    // 2) 배정·정산 참조가 없을 때 자식과 체계를 차례로 삭제한다. DB의 FK 충돌도 같은 409로 처리한다.
+    if (repository.inUse(tenant, structureId)) throw StructureProblem.inUse();
+    try {
+      repository.deleteItems(tenant, structureId);
+      if (repository.delete(tenant, structureId, expectedVersion) != 1) {
+        throw StructureProblem.versionConflict();
+      }
+    } catch (DataIntegrityViolationException exception) {
+      if (exception.getMostSpecificCause() instanceof SQLException sql
+          && "23503".equals(sql.getSQLState())) {
+        throw StructureProblem.inUse();
+      }
+      throw exception;
+    }
   }
 
   /** 신규 elementId만 DB에서 잠그고 찾지 못한 항목의 요청 위치를 400 오류로 반환한다. */

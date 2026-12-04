@@ -169,6 +169,58 @@ public class StructureRepository {
         """, structureParams(tenant, structureId).addValue("item", itemId));
   }
 
+  /** 잠근 원본으로 새 체계 설정을 만든다. 복제본은 사용 상태와 버전을 초기화한다. */
+  long copy(UUID tenant, long structureId, String name) {
+    return jdbc.queryForObject("""
+        INSERT INTO payroll_structures
+          (tenant_id, name, pay_type, annual_input_yn, pay_day_rule, period_start_day,
+           attendance_mode, payslip_footer, remark, use_yn, version)
+        SELECT tenant_id, :name, pay_type, annual_input_yn, pay_day_rule, period_start_day,
+               attendance_mode, payslip_footer, remark, 'Y', 0
+        FROM payroll_structures WHERE tenant_id = :tenant AND id = :structure
+        RETURNING id
+        """, structureParams(tenant, structureId).addValue("name", name), Long.class);
+  }
+
+  /**
+   * 원본의 모든 항목 설정을 새 체계에 연결한다. 복사 시 FK 잠금도 급여 항목 편집과 같은
+   * elementId 순서로 획득한다.
+   */
+  void copyItems(UUID tenant, long structureId, long copyId) {
+    jdbc.update("""
+        INSERT INTO payroll_structure_items
+          (tenant_id, structure_id, element_id, default_amount, default_rate, required_yn, sort_order)
+        SELECT tenant_id, :copy, element_id, default_amount, default_rate, required_yn, sort_order
+        FROM payroll_structure_items WHERE tenant_id = :tenant AND structure_id = :structure
+        ORDER BY element_id
+        """, structureParams(tenant, structureId).addValue("copy", copyId));
+  }
+
+  /** 현재·종료된 배정과 모든 상태의 정산에서 삭제할 체계가 사용됐는지 확인한다. */
+  boolean inUse(UUID tenant, long structureId) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("""
+        SELECT EXISTS(SELECT 1 FROM payroll_assignments
+                      WHERE tenant_id = :tenant AND structure_id = :structure)
+            OR EXISTS(SELECT 1 FROM payroll_runs
+                      WHERE tenant_id = :tenant AND structure_id = :structure)
+        """, structureParams(tenant, structureId), Boolean.class));
+  }
+
+  /** 삭제할 체계가 잠겨 있고 현재 버전이 맞으면 자식 항목을 먼저 제거한다. */
+  void deleteItems(UUID tenant, long structureId) {
+    jdbc.update("""
+        DELETE FROM payroll_structure_items WHERE tenant_id = :tenant AND structure_id = :structure
+        """, structureParams(tenant, structureId));
+  }
+
+  /** 자식 항목을 제거한 체계를 회사와 버전 조건으로 삭제하고 반영 건수를 돌려준다. */
+  int delete(UUID tenant, long structureId, int version) {
+    return jdbc.update("""
+        DELETE FROM payroll_structures
+        WHERE tenant_id = :tenant AND id = :structure AND version = :version
+        """, structureParams(tenant, structureId).addValue("version", version));
+  }
+
   /** 체계 단위 SQL에 토큰의 회사와 경로의 체계 ID를 공통으로 전달한다. */
   private MapSqlParameterSource structureParams(UUID tenant, long structureId) {
     return new MapSqlParameterSource("tenant", tenant).addValue("structure", structureId);

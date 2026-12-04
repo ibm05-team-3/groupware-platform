@@ -24,4 +24,8 @@ public record StructureRequest(
   public record Item(
       Long elementId, BigDecimal defaultAmount, BigDecimal defaultRate, Boolean required,
       Integer sortOrder) {}
+
+  /** 복사 요청은 새 체계명만 받으며, 기본 설정과 항목은 원본에서 읽는다. */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  public record Copy(String name) {}
 }

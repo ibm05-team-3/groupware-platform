@@ -38,5 +38,11 @@ final class StructureProblem extends ErrorResponseException {
         HttpStatus.CONFLICT, "VERSION_CONFLICT", "다른 사람이 먼저 수정했습니다. 다시 조회해 주세요.");
   }
 
+  /** 배정 또는 정산에서 사용한 체계를 삭제할 때 화면에 비활성화 방법을 안내한다. */
+  static StructureProblem inUse() {
+    return new StructureProblem(
+        HttpStatus.CONFLICT, "STRUCTURE_IN_USE", "배정이나 정산에 쓰인 급여 체계입니다. 사용 안 함으로 바꾸세요.");
+  }
+
   record FieldError(String field, String code) {}
 }
