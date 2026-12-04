@@ -125,12 +125,12 @@
 |---|---|---|---|---|---|
 | 1-1 | GET | `/payroll-service/payroll/elements` | getElements | 급여 항목 | 개발 완료 |
 | 1-2 | POST | `/payroll-service/payroll/elements/batch` | saveElements | 급여 항목 | 개발 완료 |
-| 2-1 | GET | `/payroll-service/payroll/structures` | getStructures | 급여 체계 | 작성 |
-| 2-2 | GET | `/payroll-service/payroll/structures/{structureId}` | getStructures | 급여 체계 | 작성 |
-| 2-3 | POST | `/payroll-service/payroll/structures` | saveStructures | 급여 체계 | 작성 |
-| 2-4 | PUT | `/payroll-service/payroll/structures/{structureId}` | saveStructures | 급여 체계 | 작성 |
-| 2-5 | POST | `/payroll-service/payroll/structures/{structureId}/copy` | saveStructures | 급여 체계 | 작성 |
-| 2-6 | DELETE | `/payroll-service/payroll/structures/{structureId}` | saveStructures | 급여 체계 | 작성 |
+| 2-1 | GET | `/payroll-service/payroll/structures` | getStructures | 급여 체계 | 개발 완료 |
+| 2-2 | GET | `/payroll-service/payroll/structures/{structureId}` | getStructures | 급여 체계 | 개발 완료 |
+| 2-3 | POST | `/payroll-service/payroll/structures` | saveStructures | 급여 체계 | 개발 완료 |
+| 2-4 | PUT | `/payroll-service/payroll/structures/{structureId}` | saveStructures | 급여 체계 | 개발 완료 |
+| 2-5 | POST | `/payroll-service/payroll/structures/{structureId}/copy` | saveStructures | 급여 체계 | 개발 완료 |
+| 2-6 | DELETE | `/payroll-service/payroll/structures/{structureId}` | saveStructures | 급여 체계 | 개발 완료 |
 | 3-1 | GET | `/payroll-service/payroll/assignments` | getAssignments | 직원별 급여 | 작성 |
 | 3-2 | GET | `/payroll-service/payroll/assignments/employees/{employeeId}` | getAssignments | 직원별 급여 | 작성 |
 | 3-3 | PUT | `/payroll-service/payroll/assignments/employees/{employeeId}` | saveAssignments | 직원별 급여 | 작성 |
@@ -260,7 +260,7 @@
 |---|---|
 | Method / URL | `GET /payroll-service/payroll/structures?use=` |
 | 권한 | `payroll:getStructures` |
-| 설명 | 왼쪽 체계 목록. `headcount` = 현재 배정 인원 |
+| 설명 | 왼쪽 체계 목록. `headcount`는 같은 회사의 종료일이 없는 배정 수. 이름순, 페이지 없음. `use`를 생략하면 전체, 지정하면 `true` 또는 `false`로 필터링한다. |
 
 **Response 200**
 ```json
@@ -284,15 +284,17 @@
   "payDayRule": "THIS_MONTH_25", "periodStartDay": 1, "attendanceMode": "MANUAL",
   "payslipFooter": "문의: 인사팀", "remark": null, "use": true, "version": 2,
   "items": [
-    { "id": 31, "elementId": 1, "elementCode": "BASE_PAY", "elementName": "기본급", "kind": "PAYMENT",
+    { "id": 31, "elementId": 1, "elementCode": "BASE_PAY", "elementName": "기본급", "kind": "PAYMENT", "elementUse": true,
       "defaultAmount": null, "defaultRate": null, "required": true, "sortOrder": 10 },
-    { "id": 32, "elementId": 6, "elementCode": "POSITION", "elementName": "직책수당", "kind": "PAYMENT",
+    { "id": 32, "elementId": 6, "elementCode": "POSITION", "elementName": "직책수당", "kind": "PAYMENT", "elementUse": false,
       "defaultAmount": 100000, "defaultRate": null, "required": false, "sortOrder": 60 }
   ],
   "draftRunExists": false
 }
 ```
-- `draftRunExists`: 확정 전 정산이 있으면 true → 저장 후 "다음 정산부터 반영 / 작성 중 정산은 다시 불러오기" 안내.
+- `items`는 지급 → 공제 → `sortOrder` → `elementCode` 순서다. `elementUse=false`이면 현재 사용 안 함 상태인 항목이다.
+- `draftRunExists`는 같은 회사에 상태가 `TARGET`, `ATTENDANCE`, `REVIEW` 중 하나이고 `structure_id`가 이 체계이거나 NULL인 정산이 있으면 `true`다. 저장 후 "다음 정산부터 반영 / 작성 중 정산은 다시 불러오기"를 안내한다.
+- 토큰 회사에서 체계를 찾을 수 없으면 404 `RESOURCE_NOT_FOUND`를 반환한다.
 
 ### 2-3. 급여 체계 생성 · 2-4. 수정
 
@@ -300,7 +302,7 @@
 |---|---|
 | Method / URL | `POST /payroll-service/payroll/structures` · `PUT /payroll-service/payroll/structures/{structureId}` |
 | 권한 | `payroll:saveStructures` |
-| 설명 | 폼 + 항목 목록 **전체**를 한 번에 저장 (PUT은 `version` 필수, 항목은 보낸 목록으로 교체) |
+| 설명 | 폼과 항목 목록 전체를 한 트랜잭션에서 저장한다. 수정은 `elementId`를 기준으로 항목을 비교해 유지하는 행의 `id`를 보존한다. |
 
 **Request**
 ```json
@@ -314,27 +316,41 @@
 
 | 필드 | 필수 | 규칙 |
 |---|---|---|
-| name | O | 1~100자, 회사 안 중복 불가 |
-| payType · payDayRule | O | 0-5 |
-| periodStartDay | X | 1~28, 기본 1 |
-| items[].elementId | O | 이 회사의 사용 중 항목, 중복 불가 |
+| `name` | O | 공백만 있는 값은 필수값 누락. 1~100자, 회사 안 중복 불가 |
+| `payType` · `payDayRule` | O | 0-5 참조 |
+| `annualInput` | X | 기본 `false`, `HOURLY`에서 `true` 불가 |
+| `periodStartDay` | X | 1~28, 기본 1 |
+| `attendanceMode` | X | 0-5 참조, 기본 `MANUAL` |
+| `payslipFooter` · `remark` | X | 각 500자 이내 |
+| `use` | X | 기본 `true` |
+| `version` | PUT만 | 조회한 버전. 생성 시 DB의 버전 0으로 시작 |
+| `items` | X | 요청 목록으로 교체. 빈 목록·생략·null은 항목 없음 |
+| `items[].elementId` | O | 중복 불가. 신규 연결은 같은 회사의 사용 중 항목만 가능하며, 수정 시 이미 연결된 비활성 항목은 유지 가능 |
+| `items[].defaultAmount` · `items[].defaultRate` | X | 음수 불가. 금액은 정수 15자리 이내, 요율은 정수 3자리·소수 4자리 이내 |
+| `items[].required` · `items[].sortOrder` | X | 기본 `false` · 0 |
 
 **Response** 201 (생성) / 200 (수정) — 2-2와 같은 형식
 
 | HTTP | code | 상황 |
 |---|---|---|
-| 409 | DUPLICATE_NAME | |
-| 409 | VERSION_CONFLICT | |
-| 400 | VALIDATION_FAILED | `errors[].field` 예: `items[2].elementId` |
+| 400 | `VALIDATION_FAILED` | `errors[{field,code}]`. `REQUIRED`, `INVALID_VALUE`, `DUPLICATE_ELEMENT`, `ELEMENT_NOT_USABLE`. 항목 필드 예시 `items[2].elementId` |
+| 404 | `RESOURCE_NOT_FOUND` | 토큰 회사에서 수정 대상 체계를 찾을 수 없음 |
+| 409 | `DUPLICATE_NAME` | 같은 회사에 같은 이름의 체계가 있음 |
+| 409 | `VERSION_CONFLICT` | 수정 버전 불일치 |
 
 ### 2-5. 급여 체계 복사
 
-`POST /payroll-service/payroll/structures/{structureId}/copy` · `payroll:saveStructures` · Request `{ "name": "사무직 월급제 (복사)" }` → 201 (2-2 형식). 이름 중복 409 `DUPLICATE_NAME`.
+`POST /payroll-service/payroll/structures/{structureId}/copy` · `payroll:saveStructures` · 요청 `{ "name": "사무직 월급제 (복사)" }` → 201 (2-2 형식).
+
+- 원본 기본 설정과 모든 항목을 복사한다. 복제본은 새 ID, `use=true`, `version=0`으로 생성한다.
+- 이름 검사는 2-3과 동일하다. 400 `VALIDATION_FAILED`, 404 `RESOURCE_NOT_FOUND`, 409 `DUPLICATE_NAME`을 반환할 수 있다.
 
 ### 2-6. 급여 체계 삭제
 
 `DELETE /payroll-service/payroll/structures/{structureId}?version=2` · `payroll:saveStructures` → 204.
-- 배정·정산에 쓰인 적 있으면 409 `STRUCTURE_IN_USE` ("사용 안 함으로 바꾸세요"). 안 쓰였으면 체계 항목과 함께 삭제.
+- `version`은 필수다. 누락은 400 `VALIDATION_FAILED` 및 `errors: [{ "field": "version", "code": "REQUIRED" }]`, 불일치는 409 `VERSION_CONFLICT`다.
+- 토큰 회사에서 체계를 찾을 수 없으면 404 `RESOURCE_NOT_FOUND`다.
+- 배정 이력이나 정산에 쓰였으면 409 `STRUCTURE_IN_USE` ("사용 안 함으로 바꾸세요")를 반환한다. 참조가 없는 체계는 항목과 함께 삭제한다.
 
 ---
 
@@ -828,3 +844,4 @@ hr 경로는 hr 「서버 요청 명세서」(2026-12-02 구현) 기준. 외부 
 | 2026-12-03 | v0.2 | 용어 정의(고객사·본사=플랫폼 운영사, 0-1·4-6), 역할 둘로 나눔(`payroll_drafter`·`payroll_approver`, 0-6), hr 연동 경로 확정(9-1), AI 도구로 여는 기능 범위(9-2) |
 | 2026-12-02 | v0.1 | 최초 작성 — 팀 URL 규칙(`/payroll/**`), 역할(`payroll_approver`·`tenant_member`·`platform_admin`), DB v0.4·화면 v0.3 기준 |
 | 2026-12-03 | v0.2.1 | GP-35 1-1·1-2 개발 완료, 기본 항목 잠금·참조 항목 보존·미사용 일반 항목 실제 삭제 및 코드 재사용 반영 |
+| 2026-12-04 | v0.2.2 | GP-39 2-1~2-6 개발 완료. 체계 항목 사용 상태, 미확정 정산 기준, 항목 검증 코드, 삭제 버전 조건 반영 |
