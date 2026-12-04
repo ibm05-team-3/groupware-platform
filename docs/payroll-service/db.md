@@ -51,7 +51,7 @@
 | 급여 조회 (GP-42) | runs(확정), run_lines, run_line_items | export_logs |
 | 대시보드 (GP-41) | runs(확정), run_lines, assignments(미배정), payslips(미발송·미열람) | — |
 
-## 3. 직원·부서·직급 데이터 — 결정 (2026-11-30)
+## 3. 직원·부서·직급 데이터 — GP-38 연동 구현
 
 **원본은 김정호님 담당 서비스.** 급여는 원본을 갖지 않고 API로 받아 쓴다 (B안).
 
@@ -59,8 +59,8 @@
 [김정호님 서비스] 직원·부서·직급 원본
       ▲ @HttpExchange (받은 Authorization 그대로)
 [payroll-service] EmployeeQueryPort
-      ├─ 지금: LocalEmployeeAdapter  — 코드 안 고정 목록(fixture) (그쪽 API 전까지 개발·테스트용, DB 테이블 없음)
-      └─ 연동 후: HrEmployeeAdapter  — 김정호님 서비스 API 호출
+      ├─ 기본: HrEmployeeAdapter — 직원 목록·상세·ID 목록 호출
+      └─ 로컬 단독: LocalEmployeeAdapter — 테스트 회사 고정 목록, DB 테이블 없음
 ```
 
 | 데이터 | 원본 | 급여가 하는 일 |
@@ -73,12 +73,7 @@ v0.4에서 반영 완료: 급여 쪽 직원·코드 테이블 삭제, `employee_
 
 **hr-service 스키마로 확인된 것 (11-30)**: 직원 키 `employees.id BIGINT`, `user_id UUID` 연결 있음, `emp_no`, `hire_date`·`resign_date`, `status`(ACTIVE·ON_LEAVE·RESIGNED), `employment_type_code`(공통코드 문자열), `birth_date` 있음, 부서는 `employee_assignments`(MAIN, `end_date` NULL = 현재), 직급 `grades`, 직위 `positions`.
 
-**김정호님께 아직 확인할 것**
-1. 직원 키: UUID / BIGINT / 사번 중 무엇인지, `user_id`(user-service 회원)와 연결되는지
-2. API: 직원 목록(부서·상태 필터, 페이지), 직원 1명, 여러 명 한 번에(ids), 부서 목록(트리), 직급 목록 — 경로·응답 필드
-3. 고용형태 값(정규직·계약직·단시간 등)과 입사일·퇴사일·생년월일 필드 유무
-4. 서비스 이름(Eureka)·포트, 권한 이름(`서비스명:API명`)
-5. 직원 변경 이벤트(Kafka)가 있는지 — 입사·퇴사·부서 이동 시 급여 '미배정' 표시에 사용
+직원 존재 확인과 화면용 인적사항은 HR 조회를 사용한다. 현재 배정은 직원·테넌트별 `end_date IS NULL`인 한 행이며, 새 시작일로 바뀌면 기존 배정을 전날로 닫는다. HR API의 실제 응답 형식과 고용형태 코드 값은 운영 연동 시 확인 필요하다. [API 명세 9-1](api.md#9-1-payroll--다른-서비스-사용자-토큰-그대로-전달-restclient--httpexchange-3초-제한)
 
 ## 4. v0.2에서 바뀐 점 (그리드 화면 기준)
 

@@ -1,0 +1,30 @@
+meta {
+  name: 실패 — 체계 필수 항목 제외
+  type: http
+  seq: 11
+}
+
+put {
+  url: {{baseUrl}}/payroll/assignments/employees/1001
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "structureId": {{structureId}}, "inputMode": "ANNUAL", "baseAmount": 40000000, "startDate": "{{nextStart}}",
+    "taxFamilyCount": 3, "taxChildCount": 1, "withholdingRate": 100,
+    "pension": true, "health": true, "employment": true, "insuranceAcquiredDate": "2024-03-02",
+    "items": [ { "elementId": {{basePayId}}, "action": "EXCLUDE" } ],
+    "version": {{curVersion}}
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq REQUIRED_ELEMENT_EXCLUDED
+}
+
+docs {
+  기본급은 이 체계의 필수 항목 → 개인 제외 불가. 화면은 해당 행의 제외 체크 잠금.
+}

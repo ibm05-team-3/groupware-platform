@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 다른 회사 토큰으로 직원 상세
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/payroll/assignments/employees/1001
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  tenantOverride: random
+}
+
+assert {
+  res.status: eq 404
+  res.body.code: eq EMPLOYEE_NOT_FOUND
+}

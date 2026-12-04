@@ -1,0 +1,34 @@
+meta {
+  name: 실패 — 입력 오류 (금액·가족 수·비율·items 누락)
+  type: http
+  seq: 12
+}
+
+put {
+  url: {{baseUrl}}/payroll/assignments/employees/1001
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "structureId": {{structureId}}, "inputMode": "ANNUAL", "baseAmount": -1, "startDate": "{{nextStart}}",
+    "taxFamilyCount": 1, "taxChildCount": 1, "withholdingRate": 90,
+    "pension": true, "health": true, "employment": true,
+    "version": {{curVersion}}
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}
+
+tests {
+  const e = res.body.errors || [];
+  const has = (f, c) => e.some(x => String(x.field).includes(f) && x.code === c);
+  test("음수 금액 → INVALID_VALUE", () => expect(has('baseAmount', 'INVALID_VALUE')).to.equal(true));
+  test("자녀 수 > 가족 수−1 → INVALID_VALUE", () => expect(has('taxChildCount', 'INVALID_VALUE')).to.equal(true));
+  test("원천징수 90% → INVALID_VALUE", () => expect(has('withholdingRate', 'INVALID_VALUE')).to.equal(true));
+  test("items 누락 → REQUIRED", () => expect(has('items', 'REQUIRED')).to.equal(true));
+}

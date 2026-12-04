@@ -131,11 +131,11 @@
 | 2-4 | PUT | `/payroll-service/payroll/structures/{structureId}` | saveStructures | 급여 체계 | 개발 완료 |
 | 2-5 | POST | `/payroll-service/payroll/structures/{structureId}/copy` | saveStructures | 급여 체계 | 개발 완료 |
 | 2-6 | DELETE | `/payroll-service/payroll/structures/{structureId}` | saveStructures | 급여 체계 | 개발 완료 |
-| 3-1 | GET | `/payroll-service/payroll/assignments` | getAssignments | 직원별 급여 | 작성 |
-| 3-2 | GET | `/payroll-service/payroll/assignments/employees/{employeeId}` | getAssignments | 직원별 급여 | 작성 |
-| 3-3 | PUT | `/payroll-service/payroll/assignments/employees/{employeeId}` | saveAssignments | 직원별 급여 | 작성 |
-| 3-4 | POST | `/payroll-service/payroll/assignments/bulk` | saveAssignments | 직원별 급여 | 작성 |
-| 3-5 | POST | `/payroll-service/payroll/calculations/preview` | previewCalculation | 직원별 급여 | 작성 |
+| 3-1 | GET | `/payroll-service/payroll/assignments` | getAssignments | 직원별 급여 | 개발 완료 |
+| 3-2 | GET | `/payroll-service/payroll/assignments/employees/{employeeId}` | getAssignments | 직원별 급여 | 개발 완료 |
+| 3-3 | PUT | `/payroll-service/payroll/assignments/employees/{employeeId}` | saveAssignments | 직원별 급여 | 개발 완료 |
+| 3-4 | POST | `/payroll-service/payroll/assignments/bulk` | saveAssignments | 직원별 급여 | 개발 완료 |
+| 3-5 | POST | `/payroll-service/payroll/calculations/preview` | previewCalculation | 직원별 급여 | GP-36에서 구현 |
 | 4-1 | GET | `/payroll-service/payroll/tax-tables` | getTaxTables | 원천징수·4대보험 | 작성 |
 | 4-2 | GET | `/payroll-service/payroll/tax-tables/versions` | getTaxTables | 원천징수·4대보험 | 작성 |
 | 4-3 | GET | `/payroll-service/payroll/child-deductions` | getTaxTables | 원천징수·4대보험 | 작성 |
@@ -366,6 +366,9 @@
 
 **Request** — Query: `departmentId`, `employmentType`, `status`(AssignmentStatus), `q`(이름·사번), `page`, `size`
 
+- `page` 기본 0, `size` 기본 20 및 최대 100. `q`는 HR의 `keyword`, `employmentType`은 `employmentTypeCode`로 보낸다.
+- `status`를 생략하면 HR 페이지를 그대로 사용한다. 지정하면 HR 목록을 한 번에 200명씩 최대 2,000명까지 읽고 급여 상태로 걸러 페이지를 다시 나눈다. 2,000명을 넘으면 400 `TOO_MANY_EMPLOYEES`를 반환한다.
+
 **Response 200**
 ```json
 { "content": [
@@ -375,8 +378,8 @@
     "status": "ASSIGNED" }
 ], "page": 0, "size": 20, "totalElements": 48, "totalPages": 3 }
 ```
-- 미배정 직원은 `assignmentId`·`structureId` 등이 null, `status: "UNASSIGNED"`.
-- hr 호출 실패 503 `SERVICE_UNAVAILABLE`.
+- 현재 배정이 없으면 `UNASSIGNED`이고 배정 필드는 null이다. 가입한 보험이 하나라도 있고 취득일이 없으면 `MISSING_INFO`, 나머지는 `ASSIGNED`다. 정보 누락의 추가 기준은 확인 필요.
+- HR 사용자 권한 실패는 403 `ACCESS_DENIED`, 연결·시간 초과·서버 오류는 503 `SERVICE_UNAVAILABLE`이다. 잘못된 페이지·필터는 400 `VALIDATION_FAILED`다.
 
 ### 3-2. 직원 급여 상세
 
@@ -389,7 +392,12 @@
 **Response 200**
 ```json
 {
-  "employee": { "employeeId": 1024, "empNo": "E2024-017", "name": "홍길동", "departmentName": "개발팀", "gradeName": "대리" },
+  "employee": {
+    "id": 1024, "userId": null, "empNo": "E2024-017", "name": "홍길동",
+    "status": "ACTIVE", "hireDate": "2024-03-02", "resignDate": null,
+    "departmentId": 10, "departmentName": "개발팀", "positionId": 1, "positionName": "팀원",
+    "gradeId": 2, "gradeName": "대리", "employmentTypeCode": "REGULAR"
+  },
   "current": {
     "assignmentId": 501, "structureId": 3, "inputMode": "MONTHLY", "baseAmount": 3000000,
     "startDate": "2026-01-01", "endDate": null,
@@ -408,7 +416,7 @@
   ]
 }
 ```
-- 미배정이면 `current: null`. 다른 회사 직원 404 `EMPLOYEE_NOT_FOUND`.
+- 직원 필드는 9-1 HR 요약 계약을 따른다. 장기 퇴사자는 이름·부서 등 일부가 null일 수 있다. 배정이 없으면 `current: null`, 종료 이력은 시작일 내림차순이다. 해당 회사에 없는 직원은 404 `EMPLOYEE_NOT_FOUND`다.
 
 ### 3-3. 직원 급여 저장
 
@@ -416,25 +424,32 @@
 |---|---|
 | Method / URL | `PUT /payroll-service/payroll/assignments/employees/{employeeId}` |
 | 권한 | `payroll:saveAssignments` |
-| 설명 | 체계·금액·적용일이 바뀌면 **기존 배정을 적용일 전날로 끝내고 새 행 추가**(이력). 세금·보험·개인 항목만 바뀌면 현재 행 수정 |
+| 설명 | 새 시작일이 더 늦으면 기존 행을 시작일 전날로 끝내고 새 행을 만든다. 시작일이 같으면 폼·항목을 현재 행에 저장한다. 현재 배정이 없으면 첫 배정을 만든다. |
 
 **Request** — 3-2 `current`와 같은 필드 (`assignmentId`·`endDate` 제외, `version`은 현재 배정이 있으면 필수)
 
 | 필드 | 필수 | 규칙 |
 |---|---|---|
-| structureId · inputMode · baseAmount · startDate | O | 체계의 payType과 inputMode가 맞아야 함 (시급제 ↔ HOURLY), baseAmount ≥ 0 |
-| taxFamilyCount | O | ≥ 1 (본인 포함) |
+| structureId · inputMode · baseAmount · startDate | O | 시급 체계는 HOURLY, 월급 체계는 MONTHLY, 연봉 입력을 허용한 월급 체계는 ANNUAL도 가능. 금액은 0 이상 원 단위 정수(최대 15자리). 현재 배정에서 같은 비활성 체계를 유지할 수 있음 |
+| taxFamilyCount | O | 1~32767 (본인 포함) |
 | taxChildCount | O | ≥ 0, `taxFamilyCount - 1` 이하 |
 | withholdingRate | O | 80 / 100 / 120 |
-| items[].action | O | `ADD`는 amount 필수, `EXCLUDE`는 체계의 필수 항목이면 불가 |
+| items | O | 빈 배열 허용. 생략·null은 `REQUIRED` |
+| items[].elementId · items[].action | O | 중복 금지. `ADD`는 체계 밖 항목이며 0 이상 금액 필수. `EXCLUDE`는 체계에 속하는 선택 항목만 가능. 새로 연결하는 항목은 사용 중이어야 함 |
+| pension · health · employment | X | 생략 시 각각 `true` |
+| insuranceAcquiredDate · insuranceLostDate · remark | X | 상실일은 취득일보다 앞설 수 없음. 비고 최대 500자 |
 
 **Response 200** — 3-2 형식
 
 | HTTP | code | 상황 |
 |---|---|---|
+| 400 | VALIDATION_FAILED | `errors[{field,code}]`의 `REQUIRED`, `INVALID_VALUE`, `INPUT_MODE_MISMATCH`, `STRUCTURE_NOT_USABLE`, `ELEMENT_NOT_USABLE` |
 | 400 | REQUIRED_ELEMENT_EXCLUDED | 필수 항목 제외 |
 | 400 | START_DATE_BEFORE_CURRENT | 새 적용일이 현재 배정 시작일 이전 |
-| 409 | VERSION_CONFLICT | |
+| 404 | EMPLOYEE_NOT_FOUND | 해당 회사에서 직원 조회 불가 |
+| 409 | VERSION_CONFLICT | 현재 버전 불일치 또는 동시 첫 배정 충돌 |
+
+첫 배정은 버전 0이다. 현재 배정의 시작일을 바꿔 새 행을 만드는 경우에도 이전 버전보다 1 큰 값으로 저장한다.
 
 ### 3-4. 일괄 배정
 
@@ -442,10 +457,12 @@
 ```json
 { "employeeIds": [1024, 1025], "structureId": 3, "inputMode": "MONTHLY", "baseAmount": 3000000, "startDate": "2026-12-01" }
 ```
-- 각 직원에 3-3 규칙으로 새 배정 (세금·보험 값은 현재 배정을 이어받고, 없으면 기본값 가족 1·자녀 0·100%·보험 모두 가입).
-- 한 트랜잭션. 응답 200 `{ "assigned": 2 }`. 없는 직원이 하나라도 있으면 404 `EMPLOYEE_NOT_FOUND` (+ `employeeIds`).
+- 중복 제거 후 1~200명이다. HR에서 한 번에 존재를 확인한다. 3-3의 저장 규칙을 적용하며 세금·보험과 비고는 현재 배정에서 이어받는다. 배정이 없으면 가족 1·자녀 0·100%·보험 모두 가입, 보험 날짜와 비고는 null이다. 개인 항목은 이어받지 않는다.
+- 직원 ID 오름차순으로 한 트랜잭션에서 저장한다. 응답 200 `{ "assigned": 2 }`. 없는 직원이 있으면 404 `EMPLOYEE_NOT_FOUND`와 누락 `employeeIds`를 반환한다. 직원별 저장에서 실패하면 해당 `employeeId`를 오류에 포함하고 전체 롤백한다.
 
 ### 3-5. 고정 지급 예상 (저장 없음)
+
+GP-36에서 구현.
 
 | 항목 | 내용 |
 |---|---|
@@ -804,14 +821,14 @@ Request `{ "payslipIds": [3001, 3002], "channels": ["APP", "EMAIL"] }` → 200 `
 
 ### 9-1. payroll → 다른 서비스 (사용자 토큰 그대로 전달, `RestClient` + `@HttpExchange`, 3초 제한)
 
-hr 경로는 hr 「서버 요청 명세서」(2026-12-02 구현) 기준. 외부 표기 `/hr-service/internal/hr/**`, hr 서버가 받는 경로 `/internal/hr/**`(Eureka 이름으로 직접 호출).
+확인 필요(hr-service 코드 미확인, 12-02 서버 요청 명세서 기준). 외부 표기 `/hr-service/internal/hr/**`, hr 서버가 받는 경로 `/internal/hr/**`(Eureka 이름으로 직접 호출).
 
 | 대상 API | 권한 (호출하는 사용자 토큰에 필요) | 쓰는 곳 |
 |---|---|---|
-| `GET /hr-service/internal/hr/employees?status=&departmentId=&employmentTypeCode=&keyword=&page=&size=` | `hr:listEmployeeSummaries` | 3-1 직원별 급여 목록 (size 최대 200, 사번 순) |
-| `GET /hr-service/internal/hr/employees?ids=1,2,3` | `hr:listEmployeeSummaries` | 정산 대상·스냅샷 (최대 200개, 없는 id는 빠짐) |
+| `GET /hr-service/internal/hr/employees?departmentId=&employmentTypeCode=&keyword=&page=&size=` | `hr:listEmployeeSummaries` | 3-1 직원별 급여 목록 (size 최대 200, 사번 순) · HR 구현 예정 |
+| `GET /hr-service/internal/hr/employees?ids=1,2,3` | `hr:listEmployeeSummaries` | 3-4 일괄 배정 직원 확인, 정산 대상·스냅샷 (최대 200개, 없는 id는 빠짐) · HR 구현 예정 |
 | `GET /hr-service/internal/hr/employees?date=YYYY-MM-DD&page=` | `hr:listEmployeeSummaries` | 5-2·5-6 정산 대상 — 그날 재직자 + `onLeave` |
-| `GET /hr-service/internal/hr/employees/{id}` | `hr:getEmployeeSummary` | 3-2 직원 상세 (다른 회사·없음 404) |
+| `GET /hr-service/internal/hr/employees/{id}` | `hr:getEmployeeSummary` | 3-2 직원 상세 (다른 회사·없음 404) · HR 구현 예정 |
 | `GET /hr-service/internal/hr/employees/{id}/leave-periods?from=&to=` | `hr:getEmployeeSummary` | 휴직 기간 (일할 계산 — 2차 검토) |
 | `GET /hr-service/hr/departments` · `GET /hr-service/hr/grades` | `hr:listDepartments` · `hr:listGrades` | 조회 조건 콤보 |
 | `GET /hr-service/internal/hr/employees/me/id` | `hr:getMyId` (tenant_member, hr가 넣음) | 6-6~6-8 내 명세서 — 연결 없으면 404 → `MY_EMPLOYEE_NOT_LINKED` |
@@ -819,6 +836,9 @@ hr 경로는 hr 「서버 요청 명세서」(2026-12-02 구현) 기준. 외부 
 | (알림) 명세서 발송 알림·메일 | 확인 필요 | 6-4 |
 
 - 직원 응답 필드: `id, userId, empNo, name, status, hireDate, resignDate, departmentId·Name, positionId·Name, gradeId·Name, employmentTypeCode`. 생년월일·주소·연락처는 오지 않는다.
+- HR 답변으로 확인(status 생략 = 재직+휴직). 단일 상태가 필요한 경우에만 `status=값`을 보낸다.
+- 확인 필요인 응답 형식은 목록의 `{content,page,size,totalElements,totalPages}`와 `ids`의 배열 또는 `content` 배열이다. 새 필드는 무시하고 이름·부서 등의 null을 허용한다.
+- 연결·읽기 제한은 각각 3초다. HR 오류는 상태 코드만 사용한다. 404 상세는 급여의 `EMPLOYEE_NOT_FOUND`, 401·403은 403 `ACCESS_DENIED`, 연결·타임아웃·5xx는 503 `SERVICE_UNAVAILABLE`이다.
 - 퇴사 5년 지난 직원은 `id·status`만 오고 나머지 null — 스냅샷이 있는 정산 화면은 스냅샷 값을 쓴다.
 - hr는 입사·퇴사 등 이벤트를 보내지 않는다(퇴사 `hr.employee.resigned`만 있음). 급여는 필요할 때 위 API로 조회하고, 확정 때 스냅샷한다.
 
@@ -845,3 +865,4 @@ hr 경로는 hr 「서버 요청 명세서」(2026-12-02 구현) 기준. 외부 
 | 2026-12-02 | v0.1 | 최초 작성 — 팀 URL 규칙(`/payroll/**`), 역할(`payroll_approver`·`tenant_member`·`platform_admin`), DB v0.4·화면 v0.3 기준 |
 | 2026-12-03 | v0.2.1 | GP-35 1-1·1-2 개발 완료, 기본 항목 잠금·참조 항목 보존·미사용 일반 항목 실제 삭제 및 코드 재사용 반영 |
 | 2026-12-04 | v0.2.2 | GP-39 2-1~2-6 개발 완료. 체계 항목 사용 상태, 미확정 정산 기준, 항목 검증 코드, 삭제 버전 조건 반영 |
+| 2026-12-04 | v0.2.3 | GP-38 3-1~3-4 개발 완료. 직원 목록 결합, 현재 배정·이력·일괄 배정, HR 조회 계약 반영 |
