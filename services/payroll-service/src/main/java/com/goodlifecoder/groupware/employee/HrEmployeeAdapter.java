@@ -28,6 +28,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * EmployeeQueryPort → Eureka hr-service. 공통 Builder가 사용자의 검증된 원본 Bearer와
  * 연결·읽기 3초 제한을 적용하며 HR은 전달받은 JWT의 tenant_id로 직원을 제한한다.
+ * 확인 필요(hr-service 코드 미확인, 12-02 서버 요청 명세서 기준).
+ * 재직·휴직은 status에 쉼표로 함께 전달하고, 페이지는 content/page/size/totalElements/totalPages,
+ * ids 응답은 배열 또는 content가 있는 응답으로 읽는다.
  */
 @Component
 @ConditionalOnProperty(name = "payroll.employee.source", havingValue = "hr", matchIfMissing = true)
@@ -105,7 +108,7 @@ public class HrEmployeeAdapter implements EmployeeQueryPort {
   }
 
   @JsonIgnoreProperties(ignoreUnknown = true)
-  record HrPage(List<Employee> content, long totalElements, int totalPages) {}
+  record HrPage(List<Employee> content, int page, int size, long totalElements, int totalPages) {}
 
   @HttpExchange("/internal/hr/employees")
   interface HrEmployees {

@@ -53,4 +53,15 @@ public class AssignmentController {
   public AssignmentView.Detail save(@PathVariable long employeeId, @RequestBody AssignmentRequest request) {
     return writes.save(TenantContext.current().tenantId(), employeeId, request);
   }
+
+  /**
+   * POST /payroll-service/payroll/assignments/bulk, payroll:saveAssignments.
+   * 직원 ID들과 공통 배정 값 → HR 일괄 확인 → 전체 저장 후 200 {assigned}.
+   * 400 입력·적용일 오류, 404 EMPLOYEE_NOT_FOUND(employeeIds), 409 VERSION_CONFLICT, 401/403/503.
+   */
+  @PostMapping("/bulk")
+  @PreAuthorize("@perm.has('payroll:saveAssignments')")
+  public AssignmentView.BulkResult bulk(@RequestBody AssignmentRequest.Bulk request) {
+    return writes.bulk(TenantContext.current().tenantId(), request);
+  }
 }

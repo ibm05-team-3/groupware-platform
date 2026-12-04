@@ -2,11 +2,14 @@ package com.goodlifecoder.groupware.assignment;
 
 import static com.goodlifecoder.groupware.assignment.AssignmentProblem.FieldError;
 
+import com.goodlifecoder.groupware.employee.EmployeeQueryPort;
+import com.goodlifecoder.groupware.employee.EmployeeQueryPort.Employee;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -16,12 +19,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class AssignmentWriteService {
   private final AssignmentService reads;
+  private final EmployeeQueryPort employees;
   private final AssignmentRepository repository;
   private final TransactionTemplate transaction;
 
-  public AssignmentWriteService(AssignmentService reads, AssignmentRepository repository,
+  public AssignmentWriteService(AssignmentService reads, EmployeeQueryPort employees, AssignmentRepository repository,
       PlatformTransactionManager manager) {
     this.reads = reads;
+    this.employees = employees;
     this.repository = repository;
     this.transaction = new TransactionTemplate(manager);
   }
@@ -38,6 +43,52 @@ public class AssignmentWriteService {
       apply(tenant, employeeId, current, request);
       return reads.detailFor(tenant, employee);
     });
+  }
+
+  /** HR에서 직원 전원을 한 번에 확인한 뒤 직원 ID 오름차순으로 잠가 전부 저장한다. */
+  public AssignmentView.BulkResult bulk(UUID tenant, AssignmentRequest.Bulk request) {
+    var errors = new ArrayList<FieldError>();
+    AssignmentValidation.core(errors, request.structureId(), request.inputMode(), request.baseAmount(), request.startDate());
+    if (request.employeeIds() == null || request.employeeIds().isEmpty()) {
+      errors.add(new FieldError("employeeIds", "REQUIRED"));
+    } else if (request.employeeIds().stream().anyMatch(id -> id == null || id < 1)) {
+      errors.add(new FieldError("employeeIds", "INVALID_VALUE"));
+    }
+    if (!errors.isEmpty()) throw AssignmentProblem.invalid(errors);
+    var ids = request.employeeIds().stream().distinct().sorted().toList();
+    if (ids.size() > 200) throw AssignmentProblem.invalid(List.of(new FieldError("employeeIds", "INVALID_VALUE")));
+
+    // 1) 누락된 직원이 있으면 트랜잭션을 열기 전에 누락 목록과 404를 반환한다.
+    var found = employees.findByIds(tenant, ids).stream().map(Employee::id).collect(Collectors.toSet());
+    var missing = ids.stream().filter(id -> !found.contains(id)).toList();
+    if (!missing.isEmpty()) {
+      var problem = AssignmentProblem.employeeNotFound();
+      problem.getBody().setProperty("employeeIds", missing);
+      throw problem;
+    }
+    // 2) 동일한 저장 규칙을 순서대로 적용한다. 한 직원이라도 실패하면 앞선 저장까지 롤백한다.
+    return transaction.execute(status -> {
+      for (long id : ids) {
+        try {
+          var current = repository.lockCurrent(tenant, id);
+          apply(tenant, id, current, bulkForm(request, current));
+        } catch (AssignmentProblem problem) {
+          problem.getBody().setProperty("employeeId", id);
+          throw problem;
+        }
+      }
+      return new AssignmentView.BulkResult(ids.size());
+    });
+  }
+
+  /** 일괄 배정에는 현재 세금·보험·비고 또는 기본값을 사용하고, 개인 항목은 이어받지 않는다. */
+  private AssignmentRequest bulkForm(AssignmentRequest.Bulk request, AssignmentRepository.Row current) {
+    return new AssignmentRequest(request.structureId(), request.inputMode(), request.baseAmount(), request.startDate(),
+        current == null ? 1 : current.taxFamilyCount(), current == null ? 0 : current.taxChildCount(),
+        current == null ? 100 : current.withholdingRate(), current == null || current.pension(),
+        current == null || current.health(), current == null || current.employment(),
+        current == null ? null : current.acquired(), current == null ? null : current.lost(),
+        List.of(), current == null ? null : current.remark(), null);
   }
 
   /** 검증된 폼으로 현재 행을 수정하거나 이전 행을 닫고 새 배정을 만든다. */

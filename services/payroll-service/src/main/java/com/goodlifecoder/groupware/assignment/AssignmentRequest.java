@@ -14,4 +14,9 @@ public record AssignmentRequest(Long structureId, String inputMode, BigDecimal b
 
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record Item(Long elementId, String action, BigDecimal amount) {}
+
+  /** 일괄 배정은 공통 조건만 받으며 직원별 세금·보험은 현재 배정에서 읽는다. */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  public record Bulk(List<Long> employeeIds, Long structureId, String inputMode, BigDecimal baseAmount,
+      LocalDate startDate) {}
 }

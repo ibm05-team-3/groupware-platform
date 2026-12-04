@@ -19,6 +19,8 @@ public final class AssignmentView {
 
   public record Detail(Employee employee, Current current, List<History> history) {}
 
+  public record BulkResult(int assigned) {}
+
   public record Current(long assignmentId, long structureId, String inputMode, BigDecimal baseAmount,
       LocalDate startDate, LocalDate endDate, int taxFamilyCount, int taxChildCount, int withholdingRate,
       boolean pension, boolean health, boolean employment, LocalDate insuranceAcquiredDate,
