@@ -143,16 +143,17 @@
 | 4-5 | POST | `/payroll-service/payroll/calculations/withholding-preview` | previewCalculation | 원천징수·4대보험 | 개발 완료 |
 | 4-6 | POST | `/payroll-service/platform/payroll/tax-tables` | manageTaxTables | 본사(플랫폼 운영사) | 개발 완료 |
 | 4-7 | POST | `/payroll-service/platform/payroll/insurance-rates/batch` | manageTaxTables | 본사(플랫폼 운영사) | 개발 완료 |
-| 5-1 | GET | `/payroll-service/payroll/runs` | getRuns | 급여 정산·추가 급여 | 작성 |
-| 5-2 | POST | `/payroll-service/payroll/runs` | createRun | 급여 정산·추가 급여 | 작성 |
-| 5-3 | GET | `/payroll-service/payroll/runs/{runId}` | getRuns | 정산 상세 | 작성 |
-| 5-4 | GET | `/payroll-service/payroll/runs/{runId}/lines` | getRuns | 정산 ①②③ | 작성 |
-| 5-5 | POST | `/payroll-service/payroll/runs/{runId}/lines/batch` | editRun | 정산 ①②③ | 작성 |
-| 5-6 | POST | `/payroll-service/payroll/runs/{runId}/targets/reload` | editRun | 정산 ① | 작성 |
-| 5-7 | POST | `/payroll-service/payroll/runs/{runId}/attendance/upload` | editRun | 정산 ② | 작성 |
-| 5-8 | POST | `/payroll-service/payroll/runs/{runId}/calculate` | editRun | 정산 ③ | 작성 |
-| 5-9 | POST | `/payroll-service/payroll/runs/{runId}/steps/{step}/lock` · `/unlock` | confirmRun | 정산 단계 막대 | 작성 |
-| 5-10 | POST | `/payroll-service/payroll/runs/{runId}/confirm` | confirmRun | 정산 ④ | 작성 |
+| 5-1 | GET | `/payroll-service/payroll/runs` | getRuns | 급여 정산·추가 급여 | 개발 완료 |
+| 5-2 | POST | `/payroll-service/payroll/runs` | createRun | 급여 정산·추가 급여 | 개발 완료 |
+| 5-3 | GET | `/payroll-service/payroll/runs/{runId}` | getRuns | 정산 상세 | 개발 완료 |
+| 5-4 | GET | `/payroll-service/payroll/runs/{runId}/lines` | getRuns | 정산 ①②③ | 개발 완료 |
+| 5-5 | POST | `/payroll-service/payroll/runs/{runId}/lines/batch` | editRun | 정산 ①②③ | 개발 완료 |
+| 5-6 | POST | `/payroll-service/payroll/runs/{runId}/targets/reload` | editRun | 정산 ① | 개발 완료 |
+| 5-7 | POST | `/payroll-service/payroll/runs/{runId}/attendance/upload` | editRun | 정산 ② | 개발 완료 |
+| 5-7 | GET | `/payroll-service/payroll/runs/{runId}/attendance/template.xlsx` | editRun | 정산 ② | 개발 완료 |
+| 5-8 | POST | `/payroll-service/payroll/runs/{runId}/calculate` | editRun | 정산 ③ | 개발 완료 |
+| 5-9 | POST | `/payroll-service/payroll/runs/{runId}/steps/{step}/lock` · `/unlock` | confirmRun | 정산 단계 막대 | 개발 완료 |
+| 5-10 | POST | `/payroll-service/payroll/runs/{runId}/confirm` | confirmRun | 정산 ④ | 개발 완료 |
 | 6-1 | POST | `/payroll-service/payroll/runs/{runId}/payslips` | issuePayslips | 정산 ⑤ | 작성 |
 | 6-2 | GET | `/payroll-service/payroll/payslips` | getPayslips | 급여 명세서 | 작성 |
 | 6-3 | GET | `/payroll-service/payroll/payslips/{payslipId}` | getPayslips | 급여 명세서 | 작성 |
@@ -578,7 +579,7 @@
 ## 5. 급여 정산 (GP-37) · 추가 급여 (GP-40)
 
 정산 단계: `TARGET` ① 대상 확인 → `ATTENDANCE` ② 근태 반영 → `REVIEW` ③ 금액 검토 → `CONFIRMED` ④ 확정 → `SENT` ⑤ 발송.
-추가 급여(EXTRA)는 같은 API를 쓰고 ② 근태 단계를 건너뛴다(`TARGET` → `REVIEW`).
+GP-37에서 생성하는 정산은 `REGULAR`다. `EXTRA` 생성은 400 `VALIDATION_FAILED`이며 GP-40에서 구현한다. 확정 후 금액 정정은 별도 RETRO 정산을 사용한다(GP-40).
 
 ### 5-1. 정산 목록
 
@@ -597,7 +598,7 @@
 |---|---|
 | Method / URL | `POST /payroll-service/payroll/runs` |
 | 권한 | `payroll:createRun` |
-| 설명 | 정산을 만들고 ① 대상(현재 배정이 있는 재직 직원)을 자동으로 채운다 |
+| 설명 | 기간 양 끝의 HR 재직자를 합치고 기간과 겹치는 최신 급여 배정을 연결한다. 미배정과 휴직은 기본 제외한다. |
 
 ```json
 { "runType": "REGULAR", "extraKind": null, "name": "2026-12 정기 급여", "payMonth": "2026-12",
@@ -608,13 +609,12 @@
 | 필드 | 필수 | 규칙 |
 |---|---|---|
 | runType · payMonth | O | |
-| extraKind | EXTRA면 O | REGULAR면 null |
-| payDate · periodFrom · periodTo | X | 없으면 체계의 지급일 규칙·정산 시작일로 채움 (정기) |
-| structureId | X | 특정 체계 직원만 정산할 때 |
-| elementIds | EXTRA면 O | 추가 급여에서 지급할 항목 |
+| name | X | 생략 시 `{payMonth} 정기 급여` |
+| payDate · periodFrom · periodTo | 조건부 | 체계가 있으면 해당 규칙으로 빈 값만 채움. 시작일 1은 당월 1일~말일, N은 전월 N일~당월 N−1일. 체계를 정할 수 없으면 모두 필수 |
+| structureId | X | 같은 회사의 사용 중 체계. 생략 시 대상자의 최신 배정 체계가 하나면 추론하며 여러 개면 null |
 
 **Response 201** — 5-3 형식
-오류: 409 `REGULAR_RUN_EXISTS`(같은 귀속월 정기 정산 있음), 400 `PERIOD_INVALID`.
+오류는 400 `VALIDATION_FAILED`(필수 일자 등), 400 `PERIOD_INVALID`(종료일이 시작일보다 빠름), 404 `RESOURCE_NOT_FOUND`(명시 체계 없음), 409 `REGULAR_RUN_EXISTS`, 503 `SERVICE_UNAVAILABLE`이다.
 
 ### 5-3. 정산 상세
 
@@ -630,7 +630,8 @@
   "version": 5
 }
 ```
-- `elements`: ③ 금액 검토 그리드의 동적 컬럼 (이 정산에 나온 항목).
+- `elements`는 이 정산에 나온 항목으로 지급 → 공제 → 순서로 정렬한다. `prevTotalNet`은 직전 귀속월 확정·발송된 정기 정산의 실지급 합이고, 없으면 null이다.
+- `summary.warnings`의 `unassigned`는 배정 미연결 줄, `attendanceMissing`은 포함 줄 중 근무일과 근무시간이 모두 비어 있는 줄, `largeChange`는 포함 줄 중 절사 없이 소수 둘째 자리로 반올림한 변동률의 절댓값이 5.00% 이상인 줄의 수다.
 
 ### 5-4. 정산 직원 줄 목록
 
@@ -638,7 +639,7 @@
 |---|---|
 | Method / URL | `GET /payroll-service/payroll/runs/{runId}/lines?step=REVIEW&departmentId=&q=&onlyWarnings=false` |
 | 권한 | `payroll:getRuns` |
-| 설명 | 단계별 그리드. `step=TARGET`·`ATTENDANCE`는 items 없이, `REVIEW`는 항목별 금액(items) 포함 (페이지 없음 — 한 정산 전체) |
+| 설명 | 페이지 없이 전체 조회한다. `step=REVIEW`에만 항목을 포함한다. `q`는 사번·이름 부분 일치, `onlyWarnings=true`는 미배정·근태 누락·큰 변동 줄만 반환한다. |
 
 ```json
 { "content": [
@@ -664,26 +665,30 @@
 
 ```json
 { "rows": [
-  { "rowStatus": "U", "id": 901, "version": 3, "included": true, "excludeReason": null,
-    "overtimeHours": 12, "items": [ { "elementId": 3, "amount": 200000, "editReason": "야간 2h 누락" } ] }
+  { "rowStatus": "U", "id": 901, "version": 3,
+    "items": [ { "elementId": 3, "amount": 200000, "editReason": "야간 2h 누락" } ] }
 ] }
 ```
-- 금액을 바꾸면 `editReason` 필수, 합계·변동률 다시 계산.
-- 오류: 409 `STEP_LOCKED`(이미 잠근 단계 값 수정), 409 `RUN_ALREADY_CONFIRMED`, 400 `EDIT_REASON_REQUIRED`.
+- TARGET은 `included·excludeReason`만 받는다. 제외 사유는 필수다. 미배정 줄 포함은 400 `VALIDATION_FAILED`의 `ASSIGNMENT_REQUIRED`다.
+- ATTENDANCE는 `workDays·workHours·overtimeHours·nightHours·holidayHours`만 받는다. 일수 0~31, 각 시간 0~744, 소수 둘째 자리까지다. 생략된 값은 유지하며 명시한 null은 비운다.
+- REVIEW는 `items`만 받는다. 수기 금액의 `editReason`은 필수다. 최종 지급액 기준으로 수정하지 않은 법정 공제와 합계·변동률을 갱신한다.
+- 성공은 200 `{ "created": 0, "updated": 1, "deleted": 0 }`다. 다른 단계 필드는 409 `STEP_LOCKED`, 줄 버전 불일치 409 `VERSION_CONFLICT`, 확정 후 409 `RUN_ALREADY_CONFIRMED`, 수기 입력 사유 누락 400 `EDIT_REASON_REQUIRED`다.
 
 ### 5-6. 대상 다시 불러오기
 
-`POST /payroll-service/payroll/runs/{runId}/targets/reload` · `payroll:editRun` — ① 단계에서만. 현재 배정·재직 상태로 줄을 다시 만들고 포함 체크는 유지. 응답 200 `{ "added": 1, "removed": 0 }`. 다른 단계면 409 `STEP_LOCKED`.
+`POST /payroll-service/payroll/runs/{runId}/targets/reload` · `payroll:editRun`. TARGET에서만 HR 양 끝과 기간 배정으로 다시 선정한다. 새 직원은 추가하고, 대상에서 빠진 직원의 항목과 줄은 삭제한다. 남은 줄의 포함 체크·사유를 유지하되 배정 자체가 없어지면 미배정 제외로 바꾼다. 200 `{ "added": 1, "removed": 0 }`. 다른 단계는 409 `STEP_LOCKED`다.
 
 ### 5-7. 근태 엑셀 업로드
 
 `POST /payroll-service/payroll/runs/{runId}/attendance/upload` (multipart `file`, xlsx) · `payroll:editRun`
-- 열: 사번, 근무일, 근무시간, 연장, 야간, 휴일. 200 `{ "updated": 46, "notFound": ["E9999"] }`. 400 `INVALID_EXCEL`(+ 행 번호).
-- 양식 다운로드 `GET …/attendance/template.xlsx`. 근태 서비스 연동(`attendanceMode=LINKED`)은 attendance-service API 확정 후 추가 — 확인 필요.
+- ATTENDANCE에서만 업로드한다. 첫 시트의 첫 행은 사번 | 이름 | 근무일 | 근무시간 | 연장 | 야간 | 휴일이다. 이름은 읽지 않는다. 최대 5MB와 본문 2,000행의 .xlsx만 허용하며 근태 숫자 범위는 5-5와 같다.
+- 빈 셀은 유지한다. 제외 줄은 `skipped`, 없는 사번은 `notFound`로 반환한다. 성공은 200 `{ "updated": 46, "skipped": 1, "notFound": ["E9999"] }`다.
+- 형식·수치·중복 오류는 400 `INVALID_EXCEL` 및 `errors[{rowIndex,field,code}]`다. `rowIndex`는 머리행을 1로 세는 엑셀 행 번호다. 하나라도 오류면 전체가 롤백된다.
+- `GET …/attendance/template.xlsx`(`payroll:editRun`)는 포함 줄을 사번순으로 현재 값과 함께 내려준다. 파일명은 `attendance-{payMonth}.xlsx`다. 근태 서비스 자동 연동은 확인 필요다.
 
 ### 5-8. 다시 계산
 
-`POST /payroll-service/payroll/runs/{runId}/calculate` · `payroll:editRun` — 배정·근태로 금액을 다시 계산. 사람이 고친 셀(`edited=true`)은 유지할지 `{ "keepEdited": true }`로 선택. 200 → 5-3 형식. 확정 후 409 `RUN_ALREADY_CONFIRMED`.
+`POST /payroll-service/payroll/runs/{runId}/calculate` · `payroll:editRun`. REVIEW에서 포함 줄을 다시 계산하고 제외 줄의 항목을 제거한다. `{ "keepEdited": true }`가 기본이며 false면 수기 값·사유를 지운다. 이전 확정 정기 정산의 같은 직원 실지급이 없거나 0이면 변동률은 null, 그 외에는 `(이번−지난) ÷ 지난 × 100`을 소수 둘째 자리로 HALF_UP 한다. 200은 5-3 형식이며, 지급일에 필요한 기준이 없으면 400 `RULE_NOT_FOUND` 및 전체 취소다.
 
 ### 5-9. 단계 잠금 · 해제
 
@@ -694,7 +699,8 @@
 | 설명 | lock = 이 단계 확정 → 다음 단계로 / unlock = 이전 단계로 되돌림 (사유 필수). 모두 `payroll_run_step_logs`에 기록 |
 
 Request `{ "reason": "근태 누락 재반영", "version": 5 }` → 200 (5-3 형식)
-오류: 409 `STEP_ORDER_INVALID`(순서가 아님), 400 `REASON_REQUIRED`(unlock), 409 `RUN_ALREADY_CONFIRMED`(확정 후 해제 불가 — 정정은 추가 급여 RETRO).
+- lock은 현재 단계에서만 가능하다. TARGET → ATTENDANCE, ATTENDANCE → REVIEW이며 두 번째 전이에서 `keepEdited=true`로 자동 계산한다. REVIEW는 5-10 확정으로 끝낸다.
+- unlock은 바로 앞 단계를 경로에 보내고 사유를 입력한다. 계산 결과는 유지한다. 순서 위반은 409 `STEP_ORDER_INVALID`, 버전 불일치는 409 `VERSION_CONFLICT`, 사유 누락은 400 `REASON_REQUIRED`다.
 
 ### 5-10. 정산 확정
 
@@ -705,8 +711,9 @@ Request `{ "reason": "근태 누락 재반영", "version": 5 }` → 200 (5-3 형
 | 설명 | 금액 확정 + 인적 사항 스냅샷 + 이후 수정 잠금. **AI 도구로 등록하지 않는다** (되돌리기 어려운 동작) |
 
 Request `{ "force": false, "reason": null, "version": 6 }`
-- 확인 필요 건(미배정·근태 누락·큰 변동)이 남아 있으면 `force=false` → 409 `UNRESOLVED_WARNINGS` (+ `warnings`) → 화면에서 사유 입력 후 `force=true`, `reason` 필수.
-- 200 → 5-3 형식 (`status: "CONFIRMED"`). 오류: 409 `STEP_ORDER_INVALID`(③ 잠금 전), 409 `RUN_ALREADY_CONFIRMED`.
+- 포함 줄에 근태 누락이나 큰 변동이 있으면 409 `UNRESOLVED_WARNINGS`와 `warnings`를 반환한다. `force=true`일 때 사유는 필수다. 제외된 미배정 줄은 확정을 차단하지 않는다.
+- 포함 줄의 HR 인적 정보를 마지막으로 갱신한 뒤 한 트랜잭션에서 확정하고 로그를 쓴다. HR 통신 실패는 503 `SERVICE_UNAVAILABLE`이며 아무것도 변경하지 않는다.
+- REVIEW와 일치하는 버전에서만 200 `CONFIRMED`를 반환한다. 단계 위반은 409 `STEP_ORDER_INVALID`, 버전 불일치는 409 `VERSION_CONFLICT`다. 확정 이후 변경 요청은 409 `RUN_ALREADY_CONFIRMED`다.
 
 ---
 
@@ -892,3 +899,4 @@ Request `{ "payslipIds": [3001, 3002], "channels": ["APP", "EMAIL"] }` → 200 `
 | 2026-12-04 | v0.2.2 | GP-39 2-1~2-6 개발 완료. 체계 항목 사용 상태, 미확정 정산 기준, 항목 검증 코드, 삭제 버전 조건 반영 |
 | 2026-12-04 | v0.2.3 | GP-38 3-1~3-4 개발 완료. 직원 목록 결합, 현재 배정·이력·일괄 배정, HR 조회 계약 반영 |
 | 2026-12-04 | v0.2.4 | GP-36 3-5·4-1~4-7 개발 완료. 세액·보험 계산과 근거, 지급 예상, 본사 기준표 등록 반영 |
+| 2026-12-04 | v0.2.5 | GP-37 정기 급여 5-1~5-10 개발 완료. 대상·근태 엑셀·금액 검토·확정 및 단계별 경고 반영 |
