@@ -132,6 +132,31 @@ class HrEmployeeAdapterTest {
   }
 
   @Test
+  void resolvesMyEmployeeFromTheForwardedTokenAndHandlesHrFailures() {
+    var tenant = LocalEmployeeAdapter.TEST_TENANT;
+    var sub = "33333333-3333-3333-3333-333333333333";
+    Instant now = Instant.now();
+    var jwt = Jwt.withTokenValue("original-user-jwt").header("alg", "ES256").subject(sub)
+        .issuedAt(now).expiresAt(now.plusSeconds(60)).claim("context", "tenant")
+        .claim("tenant_id", tenant.toString()).claim("permissions", List.of("hr:getMyEmployee")).build();
+    SecurityContextHolder.getContext().setAuthentication(new TenantJwtAuthenticationConverter().convert(jwt));
+    context.run(app -> {
+      var builder = app.getBean("serviceRestClientBuilder", RestClient.Builder.class).clone();
+      var server = MockRestServiceServer.bindTo(builder).build();
+      server.expect(requestTo(PATH + "/me")).andExpect(header("Authorization", "Bearer original-user-jwt"))
+          .andRespond(withSuccess("{\"id\":1001,\"status\":\"ACTIVE\"}", MediaType.APPLICATION_JSON));
+      server.expect(requestTo(PATH + "/me")).andRespond(withStatus(HttpStatus.NOT_FOUND));
+      server.expect(requestTo(PATH + "/me")).andRespond(withException(new SocketTimeoutException("timeout")));
+      var adapter = new HrEmployeeAdapter(builder);
+      assertThat(adapter.findMe(tenant, sub)).get().extracting(EmployeeQueryPort.Employee::id).isEqualTo(1001L);
+      assertThat(adapter.findMe(tenant, sub)).isEmpty();
+      assertThatThrownBy(() -> adapter.findMe(tenant, sub)).isInstanceOfSatisfying(ErrorResponseException.class,
+          e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
+      server.verify();
+    });
+  }
+
+  @Test
   void mapsStatusWithoutReadingBodyAndAppliesThreeSecondTimeouts() {
     var tenant = LocalEmployeeAdapter.TEST_TENANT;
     context.run(app -> {

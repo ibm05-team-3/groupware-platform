@@ -19,6 +19,7 @@ import org.springframework.web.ErrorResponseException;
 @ConditionalOnProperty(name = "payroll.employee.source", havingValue = "local")
 public class LocalEmployeeAdapter implements EmployeeQueryPort {
   static final UUID TEST_TENANT = UUID.fromString("11111111-1111-1111-1111-111111111111");
+  private static final UUID TEST_MEMBER = UUID.fromString("33333333-3333-3333-3333-333333333333");
   private static final List<Employee> EMPLOYEES = List.of(
       employee(1001, "김하늘", "ACTIVE", 10L, "개발팀", "20"),
       employee(1002, "이바다", "ACTIVE", 10L, "개발팀", "30"),
@@ -53,6 +54,13 @@ public class LocalEmployeeAdapter implements EmployeeQueryPort {
     return employees(tenant).stream().filter(employee -> employee.id() == id).findFirst();
   }
 
+  /** 테스트 회사 안에서 토큰에 연결된 고정 직원만 반환한다. */
+  @Override
+  public Optional<Employee> findMe(UUID tenant, String subject) {
+    return employees(tenant).stream()
+        .filter(e -> e.userId() != null && e.userId().toString().equals(subject)).findFirst();
+  }
+
   /** 입·퇴사일을 포함한 날짜 경계로 조회하고 정가을 직원의 휴직 상태를 재현한다. */
   @Override
   public List<Employee> findOnDate(UUID tenant, LocalDate date) {
@@ -85,7 +93,7 @@ public class LocalEmployeeAdapter implements EmployeeQueryPort {
 
   private static Employee employee(long id, String name, String status, Long departmentId,
       String departmentName, String employmentType) {
-    return new Employee(id, null, "E" + id, name, status, LocalDate.of(2024, 3, 2),
+    return new Employee(id, id == 1001 ? TEST_MEMBER : null, "E" + id, name, status, LocalDate.of(2024, 3, 2),
         "RESIGNED".equals(status) ? LocalDate.of(2026, 10, 31) : null,
         departmentId, departmentName, departmentId == null ? null : 1L,
         departmentId == null ? null : "팀원", 1L, "사원", employmentType);
