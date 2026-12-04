@@ -78,7 +78,7 @@ app:
   tenant-web:
     base-url: ${TENANT_WEB_BASE_URL:http://lvh.me:5173}
   cookie:
-    # 개발 화면은 lvh.me 와 *.lvh.me 가 세션 쿠키를 공유한다.
+    # 개발 화면은 로컬 등록 도메인과 그 서브도메인이 세션 쿠키를 공유한다.
     # 운영은 config 서버 user-service-prod.yaml 의 Strict, Secure 가 이 값을 덮는다.
     secure: false
     same-site: Lax

@@ -23,6 +23,7 @@ resources:
   - platform/tenant-web.yaml
   - platform/platform-web.yaml
   - platform/ingress.yaml
+  - platform/ingress-tenant-web.yaml
   - infra/schema-job.yaml
 images:
   - name: ghcr.io/ibm05-team-3/eureka-server
