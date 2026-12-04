@@ -151,7 +151,7 @@ export async function loadInvitationScreen() {
   const invitations = normalizeInvitations(invitationsBody)
   const members = normalizeMembers(membersBody)
   try {
-    const employeesBody = await request('/hr-service/employees')
+    const employeesBody = await request('/hr-service/hr/employees')
     const { employees, missingUserLink } = normalizeEmployees(employeesBody)
     return { employees, invitations, members, missingUserLink }
   } catch (error) {
