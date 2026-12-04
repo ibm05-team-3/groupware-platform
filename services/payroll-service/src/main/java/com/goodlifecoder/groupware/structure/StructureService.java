@@ -1,7 +1,14 @@
 package com.goodlifecoder.groupware.structure;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** StructureController의 체계 요청을 처리하고, StructureRepository에 토큰의 테넌트를 전달한다. */
 @Service
@@ -20,5 +27,79 @@ public class StructureService {
   /** 기본 설정과 항목을 상세 폼에 전달한다. 토큰 회사에 없는 체계는 404로 응답한다. */
   public StructureView detail(UUID tenant, long structureId) {
     return repository.find(tenant, structureId).orElseThrow(StructureProblem::notFound);
+  }
+
+  /** 폼과 새 항목을 한 트랜잭션으로 저장하고 상세를 다시 읽어 반환한다. */
+  @Transactional
+  public StructureView create(UUID tenant, StructureRequest request) {
+    // 1) 폼과 새 항목의 소속·사용 상태를 저장 전에 검사한다. 실패하면 400을 반환한다.
+    StructureValidation.save(request, false);
+    validateNewElements(tenant, request.items(), Set.of());
+    // 2) 같은 회사의 이름 중복은 DB가 차단하고, 항목은 새 체계 ID에 연결한다.
+    long structureId;
+    try {
+      structureId = repository.insert(tenant, request);
+    } catch (DuplicateKeyException exception) {
+      throw StructureProblem.duplicateName();
+    }
+    for (var item : request.items()) repository.insertItem(tenant, structureId, item);
+    return detail(tenant, structureId);
+  }
+
+  /**
+   * 기존 체계의 저장 버전으로 폼과 전체 항목 목록을 교체한다.
+   * 항목 하나라도 실패하면 폼과 버전까지 함께 롤백한다.
+   */
+  @Transactional
+  public StructureView update(UUID tenant, long structureId, StructureRequest request) {
+    // 1) 토큰 회사의 체계만 잠근다. 다른 회사의 행은 같은 404로 응답한다.
+    int version = repository.lockVersion(tenant, structureId).orElseThrow(StructureProblem::notFound);
+    StructureValidation.save(request, true);
+    if (version != request.version()) throw StructureProblem.versionConflict();
+
+    // 2) 새로 추가할 항목만 사용 상태를 검사한다. 비활성화된 기존 항목은 유지할 수 있다.
+    var itemIds = repository.findItemIds(tenant, structureId);
+    validateNewElements(tenant, request.items(), itemIds.keySet());
+
+    // 3) 폼의 버전을 올린 뒤 항목을 비교 저장하고 화면용 상세를 다시 읽는다.
+    try {
+      if (repository.update(tenant, structureId, request) != 1) {
+        throw StructureProblem.versionConflict();
+      }
+    } catch (DuplicateKeyException exception) {
+      throw StructureProblem.duplicateName();
+    }
+    saveItems(tenant, structureId, request.items(), itemIds);
+    return detail(tenant, structureId);
+  }
+
+  /** 신규 elementId만 DB에서 잠그고 찾지 못한 항목의 요청 위치를 400 오류로 반환한다. */
+  private void validateNewElements(UUID tenant, List<StructureRequest.Item> items, Set<Long> existing) {
+    var newIds = items.stream().map(StructureRequest.Item::elementId)
+        .filter(id -> !existing.contains(id)).toList();
+    if (newIds.isEmpty()) return;
+    var usable = new HashSet<>(repository.lockUsableElements(tenant, newIds));
+    var errors = new ArrayList<StructureProblem.FieldError>();
+    for (int index = 0; index < items.size(); index++) {
+      Long id = items.get(index).elementId();
+      if (!existing.contains(id) && !usable.contains(id)) {
+        errors.add(new StructureProblem.FieldError("items[" + index + "].elementId", "ELEMENT_NOT_USABLE"));
+      }
+    }
+    if (!errors.isEmpty()) throw StructureProblem.invalid(errors);
+  }
+
+  /** elementId가 같은 행은 ID를 보존해 수정하고, 새 행을 추가한 뒤 남은 예전 행을 삭제한다. */
+  private void saveItems(
+      UUID tenant, long structureId, List<StructureRequest.Item> items, Map<Long, Long> itemIds) {
+    for (var item : items) {
+      Long itemId = itemIds.remove(item.elementId());
+      if (itemId == null) {
+        repository.insertItem(tenant, structureId, item);
+      } else {
+        repository.updateItem(tenant, structureId, itemId, item);
+      }
+    }
+    for (Long itemId : itemIds.values()) repository.deleteItem(tenant, structureId, itemId);
   }
 }

@@ -1,8 +1,11 @@
 package com.goodlifecoder.groupware.structure;
 
 import com.goodlifecoder.groupware.common.YnConverter;
+import java.sql.Types;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -84,8 +87,115 @@ public class StructureRepository {
     });
   }
 
+  /** 체계 잠금 뒤 버전을 읽는다. 이후 같은 체계를 수정하는 요청은 트랜잭션 종료까지 기다린다. */
+  Optional<Integer> lockVersion(UUID tenant, long structureId) {
+    return jdbc.query("""
+        SELECT version FROM payroll_structures
+        WHERE tenant_id = :tenant AND id = :structure FOR UPDATE
+        """, structureParams(tenant, structureId),
+        rs -> rs.next() ? Optional.of(rs.getInt("version")) : Optional.empty());
+  }
+
+  /** 잠근 체계의 기존 항목을 elementId → 체계 항목 id로 읽어 비교 저장에 사용한다. */
+  Map<Long, Long> findItemIds(UUID tenant, long structureId) {
+    return jdbc.query("""
+        SELECT id, element_id FROM payroll_structure_items
+        WHERE tenant_id = :tenant AND structure_id = :structure
+        """, structureParams(tenant, structureId), rs -> {
+      var itemIds = new HashMap<Long, Long>();
+      while (rs.next()) itemIds.put(rs.getLong("element_id"), rs.getLong("id"));
+      return itemIds;
+    });
+  }
+
+  /**
+   * 추가 대상 가운데 같은 회사의 사용 중 항목을 id 순으로 공유 잠금한다.
+   * 저장이 끝날 때까지 GP-35의 비활성화·삭제가 기다리므로 검사한 상태로 연결할 수 있다.
+   */
+  List<Long> lockUsableElements(UUID tenant, List<Long> elementIds) {
+    return jdbc.queryForList("""
+        SELECT id FROM payroll_elements
+        WHERE tenant_id = :tenant AND id IN (:elements) AND use_yn = 'Y'
+        ORDER BY id FOR SHARE
+        """, new MapSqlParameterSource("tenant", tenant).addValue("elements", elementIds), Long.class);
+  }
+
+  /** 토큰 회사와 폼 설정으로 체계를 추가하고 항목 저장에 사용할 새 ID를 반환한다. */
+  long insert(UUID tenant, StructureRequest request) {
+    return jdbc.queryForObject("""
+        INSERT INTO payroll_structures
+          (tenant_id, name, pay_type, annual_input_yn, pay_day_rule, period_start_day,
+           attendance_mode, payslip_footer, remark, use_yn)
+        VALUES (:tenant, :name, :payType, :annualInput, :payDayRule, :periodStartDay,
+                :attendanceMode, :payslipFooter, :remark, :use)
+        RETURNING id
+        """, formParams(new MapSqlParameterSource("tenant", tenant), request), Long.class);
+  }
+
+  /** 폼을 갱신한다. 수정 시각과 다음 저장에 사용할 버전은 DB가 기록한다. */
+  int update(UUID tenant, long structureId, StructureRequest request) {
+    return jdbc.update("""
+        UPDATE payroll_structures SET name = :name, pay_type = :payType, annual_input_yn = :annualInput,
+          pay_day_rule = :payDayRule, period_start_day = :periodStartDay, attendance_mode = :attendanceMode,
+          payslip_footer = :payslipFooter, remark = :remark, use_yn = :use,
+          version = version + 1, updated_at = now()
+        WHERE tenant_id = :tenant AND id = :structure AND version = :version
+        """, formParams(structureParams(tenant, structureId), request));
+  }
+
+  /** 새 항목을 같은 회사의 체계와 급여 항목에 연결한다. */
+  void insertItem(UUID tenant, long structureId, StructureRequest.Item item) {
+    jdbc.update("""
+        INSERT INTO payroll_structure_items
+          (tenant_id, structure_id, element_id, default_amount, default_rate, required_yn, sort_order)
+        VALUES (:tenant, :structure, :element, :amount, :rate, :required, :sortOrder)
+        """, itemParams(tenant, structureId, item));
+  }
+
+  /** 유지되는 항목의 행 ID를 사용해 체계의 입력값만 갱신한다. 부모 체계의 잠금과 버전 검사 안에서 호출된다. */
+  void updateItem(UUID tenant, long structureId, long itemId, StructureRequest.Item item) {
+    jdbc.update("""
+        UPDATE payroll_structure_items SET default_amount = :amount, default_rate = :rate,
+          required_yn = :required, sort_order = :sortOrder, updated_at = now()
+        WHERE tenant_id = :tenant AND structure_id = :structure AND id = :item
+        """, itemParams(tenant, structureId, item).addValue("item", itemId));
+  }
+
+  /** 전체 저장 목록에서 빠진 항목만 같은 회사의 잠긴 체계에서 제거한다. */
+  void deleteItem(UUID tenant, long structureId, long itemId) {
+    jdbc.update("""
+        DELETE FROM payroll_structure_items WHERE tenant_id = :tenant
+          AND structure_id = :structure AND id = :item
+        """, structureParams(tenant, structureId).addValue("item", itemId));
+  }
+
   /** 체계 단위 SQL에 토큰의 회사와 경로의 체계 ID를 공통으로 전달한다. */
   private MapSqlParameterSource structureParams(UUID tenant, long structureId) {
     return new MapSqlParameterSource("tenant", tenant).addValue("structure", structureId);
+  }
+
+  /** 폼의 선택값에는 계약의 기본값을 적용하고 허용 필드만 생성·수정 SQL로 보낸다. */
+  private MapSqlParameterSource formParams(MapSqlParameterSource params, StructureRequest request) {
+    return params
+        .addValue("name", request.name())
+        .addValue("payType", request.payType())
+        .addValue("annualInput", YN.convertToDatabaseColumn(Boolean.TRUE.equals(request.annualInput())))
+        .addValue("payDayRule", request.payDayRule())
+        .addValue("periodStartDay", request.periodStartDay() == null ? 1 : request.periodStartDay())
+        .addValue("attendanceMode", request.attendanceMode() == null ? "MANUAL" : request.attendanceMode())
+        .addValue("payslipFooter", request.payslipFooter())
+        .addValue("remark", request.remark())
+        .addValue("use", YN.convertToDatabaseColumn(!Boolean.FALSE.equals(request.use())))
+        .addValue("version", request.version());
+  }
+
+  /** 체계 항목의 선택값과 기본값을 생성·수정 SQL에 같은 방식으로 전달한다. */
+  private MapSqlParameterSource itemParams(UUID tenant, long structureId, StructureRequest.Item item) {
+    return structureParams(tenant, structureId)
+        .addValue("element", item.elementId())
+        .addValue("amount", item.defaultAmount(), Types.NUMERIC)
+        .addValue("rate", item.defaultRate(), Types.NUMERIC)
+        .addValue("required", YN.convertToDatabaseColumn(Boolean.TRUE.equals(item.required())))
+        .addValue("sortOrder", item.sortOrder() == null ? 0 : item.sortOrder());
   }
 }
