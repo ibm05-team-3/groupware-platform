@@ -1,5 +1,6 @@
 package com.goodlifecoder.groupware.tenant.service;
 
+import com.goodlifecoder.groupware.common.config.AppProperties;
 import com.goodlifecoder.groupware.common.config.MailProperties;
 import com.goodlifecoder.groupware.security.dao.RefreshTokenDAO;
 import com.goodlifecoder.groupware.security.mail.InvitationMailSender;
@@ -42,6 +43,7 @@ public class InvitationService {
     private final InvitationRepository invitations;
     private final InvitationMailSender invitationMailSender;
     private final InvitationTokens invitationTokens;
+    private final AppProperties appProperties;
 
     static final String CREATE_PERMISSION = "user:createInvitation";
     static final String DELETE_PERMISSION = "user:deleteInvitation";
@@ -78,7 +80,7 @@ public class InvitationService {
                 .tokenHash(tokenHash)
                 .build());
         try {
-            invitationMailSender.send(normalized, mailProperties.inviteUrl(rawToken));
+            invitationMailSender.send(normalized, appProperties.tenantWeb().invitationUrl(rawToken));
         } catch (RuntimeException ex) {
             invitations.delete(saved);
             log.warn("초대 메일을 보내지 못했습니다. to={}", normalized, ex);
@@ -99,7 +101,7 @@ public class InvitationService {
         String previousTokenHash = invitation.getTokenHash();
         invitation.replaceLink(employeeId, tokenHash);
         try {
-            invitationMailSender.send(email, mailProperties.inviteUrl(rawToken));
+            invitationMailSender.send(email, appProperties.tenantWeb().invitationUrl(rawToken));
         } catch (RuntimeException ex) {
             invitation.replaceLink(previousEmployeeId, previousTokenHash);
             log.warn("초대 메일을 보내지 못했습니다. to={}", email, ex);

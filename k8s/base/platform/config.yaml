@@ -13,8 +13,7 @@ metadata:
 data:
   SPRING_PROFILES_ACTIVE: prod
   SPRING_CLOUD_CONFIG_LABEL: main
-  FRONTEND_URL: https://user.darkhanmarie.site
-  USER_WEB_URL: https://user.darkhanmarie.site
+  TENANT_WEB_BASE_URL: https://user.darkhanmarie.site
   MAIL_ENABLED: "false"
   APP_CORS_ALLOWED_ORIGINS: https://user.darkhanmarie.site,https://admin.darkhanmarie.site
   NAVER_REDIRECT_URI: https://api.darkhanmarie.site/user-service/user/oauth2/code/naver

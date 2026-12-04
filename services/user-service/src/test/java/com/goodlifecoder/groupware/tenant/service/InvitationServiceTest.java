@@ -8,6 +8,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.goodlifecoder.groupware.common.config.AppProperties;
 import com.goodlifecoder.groupware.common.config.MailProperties;
 import com.goodlifecoder.groupware.security.dao.RefreshTokenDAO;
 import com.goodlifecoder.groupware.security.mail.InvitationMailSender;
@@ -429,8 +430,10 @@ class InvitationServiceTest {
 
     private InvitationService service(boolean mailEnabled) {
         MailProperties properties = new MailProperties(
-                mailEnabled, "roomlink@gmail.com", "Groupware", "http://localhost:5173/", Duration.ofMinutes(30));
-        return new InvitationService(properties, users, memberships, invitations, mail, tokens);
+                mailEnabled, "roomlink@gmail.com", "Groupware", Duration.ofMinutes(30));
+        AppProperties appProperties = new AppProperties(
+                new AppProperties.TenantWeb("http://localhost:5173/"), null);
+        return new InvitationService(properties, users, memberships, invitations, mail, tokens, appProperties);
     }
 
     private static UserEntity account(String email) {

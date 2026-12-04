@@ -21,7 +21,7 @@ class SmtpSignupVerificationMailSenderTest {
         MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
         when(mailSender.createMimeMessage()).thenReturn(message);
         MailProperties mailProperties = new MailProperties(
-                true, "roomlink@gmail.com", "Groupware", "http://localhost:5173", Duration.ofMinutes(30));
+                true, "roomlink@gmail.com", "Groupware", Duration.ofMinutes(30));
         SmtpSignupVerificationMailSender sender = new SmtpSignupVerificationMailSender(mailSender, mailProperties);
 
         sender.send("person@gmail.com", "raw-token");

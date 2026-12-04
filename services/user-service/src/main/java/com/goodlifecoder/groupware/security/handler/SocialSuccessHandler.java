@@ -41,11 +41,11 @@ public class SocialSuccessHandler implements AuthenticationSuccessHandler {
                 ? authService.openPlatformSession(sub, previous).orElse(null)
                 : authService.openSession(sub, previous);
         if (sessionId == null) {
-            response.sendRedirect(appProperties.frontend().url());
+            response.sendRedirect(appProperties.tenantWeb().baseUrl());
             return;
         }
 
         response.addHeader(HttpHeaders.SET_COOKIE, sessionCookieFactory.write(sessionId).toString());
-        response.sendRedirect(SocialReturnPath.redirect(appProperties.frontend().url(), request));
+        response.sendRedirect(SocialReturnPath.redirect(appProperties.tenantWeb().baseUrl(), request));
     }
 }

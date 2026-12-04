@@ -30,7 +30,7 @@ import ApprovalFormManagePage from './pages/approval/ApprovalFormManagePage'
 import PrivacyPolicyPage from './pages/user/PrivacyPolicyPage'
 import AccountSettingsPage from './pages/user/AccountSettingsPage'
 
-/** `acme.localhost` 처럼 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
+/** `acme.lvh.me` 처럼 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
 function SubdomainApp() {
   return (
     <div className="flex min-h-dvh flex-col bg-white text-ink">

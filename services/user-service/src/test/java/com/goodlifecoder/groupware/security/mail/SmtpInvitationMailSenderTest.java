@@ -21,7 +21,7 @@ class SmtpInvitationMailSenderTest {
         MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
         when(mailSender.createMimeMessage()).thenReturn(message);
         MailProperties mailProperties = new MailProperties(
-                true, "roomlink@gmail.com", "Groupware", "http://localhost:5173", Duration.ofMinutes(30));
+                true, "roomlink@gmail.com", "Groupware", Duration.ofMinutes(30));
         SmtpInvitationMailSender sender = new SmtpInvitationMailSender(mailSender, mailProperties);
         String inviteUrl = "http://localhost:5173/invitations/accept?token=raw-token";
 

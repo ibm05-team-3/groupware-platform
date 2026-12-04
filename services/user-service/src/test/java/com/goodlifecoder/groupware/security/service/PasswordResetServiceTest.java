@@ -1,5 +1,6 @@
 package com.goodlifecoder.groupware.security.service;
 
+import com.goodlifecoder.groupware.common.config.AppProperties;
 import com.goodlifecoder.groupware.common.config.MailProperties;
 import com.goodlifecoder.groupware.security.dao.PasswordResetTokenDAO;
 import com.goodlifecoder.groupware.security.mail.PasswordResetMailDispatcher;
@@ -132,8 +133,10 @@ class PasswordResetServiceTest {
 
     private PasswordResetService service(boolean enabled) {
         MailProperties mailProperties = new MailProperties(
-                enabled, "roomlink@gmail.com", "Groupware", "http://localhost:5173", Duration.ofMinutes(30));
-        return new PasswordResetService(mailProperties, users, tokens, mail, limits, encoder, auth);
+                enabled, "roomlink@gmail.com", "Groupware", Duration.ofMinutes(30));
+        AppProperties appProperties = new AppProperties(
+                new AppProperties.TenantWeb("http://localhost:5173"), null);
+        return new PasswordResetService(mailProperties, users, tokens, mail, limits, encoder, auth, appProperties);
     }
 
     private static UserEntity account() {

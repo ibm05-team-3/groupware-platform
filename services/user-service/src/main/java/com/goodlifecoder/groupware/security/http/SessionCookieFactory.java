@@ -56,10 +56,15 @@ public class SessionCookieFactory {
     /** HttpOnly 세션 쿠키. Secure 와 SameSite 는 설정을 따른다. */
     private ResponseCookie.ResponseCookieBuilder base(String value) {
         // sessionCookieName is the configured cookie name. The value is a session id.
-        return ResponseCookie.from(appProperties.cookie().sessionCookieName(), value)
+        ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(appProperties.cookie().sessionCookieName(), value)
                 .httpOnly(true)
                 .secure(appProperties.cookie().secure())
                 .path("/")
                 .sameSite(appProperties.cookie().sameSite());
+        String domain = appProperties.cookie().domain();
+        if (domain != null && !domain.isBlank()) {
+            builder.domain(domain);
+        }
+        return builder;
     }
 }

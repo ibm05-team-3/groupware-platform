@@ -73,9 +73,9 @@ management:
 app:
   cors:
     allowed-origins:
-      - http://localhost:5173
       - http://localhost:3000
-      - http://*.localhost:5173
+      - http://lvh.me:5173
+      - http://*.lvh.me:5173
 
 auth:
   access-token-issuer: user-service
