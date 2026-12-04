@@ -28,6 +28,7 @@ import ApprovalLineManagePage from './pages/approval/ApprovalLineManagePage'
 import ApprovalFormManagePage from './pages/approval/ApprovalFormManagePage'
 
 import PrivacyPolicyPage from './pages/user/PrivacyPolicyPage'
+import AccountSettingsPage from './pages/user/AccountSettingsPage'
 
 /** `acme.localhost` 처럼 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
 function SubdomainApp() {
@@ -135,6 +136,11 @@ function App() {
          * 작성일: 2026-11-24
          */}
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
+        {/**
+         * @author 조휘재
+         * 작성일: 2026-12-04
+         */}
+        <Route path="/my/settings" element={<AccountSettingsPage />} />
 
       </Route>
     </Routes>
