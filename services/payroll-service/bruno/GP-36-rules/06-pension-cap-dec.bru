@@ -1,0 +1,20 @@
+meta {
+  name: 국민연금 상한 (2026-12, 659만)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/payroll/calculations/withholding-preview
+  body: json
+  auth: none
+}
+
+body:json {
+  { "taxableAmount": 8000000, "taxFamilyCount": 1, "taxChildCount": 0, "withholdingRate": 100, "payDate": "2026-12-25" }
+}
+
+assert {
+  res.status: eq 200
+  res.body.nationalPension: eq 313020
+}

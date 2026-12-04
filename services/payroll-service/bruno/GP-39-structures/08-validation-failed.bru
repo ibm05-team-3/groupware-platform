@@ -1,0 +1,45 @@
+meta {
+  name: 실패 — 입력 오류 (필드별 errors)
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/payroll/structures
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "BRU 입력 오류",
+    "payType": "HOURLY",
+    "annualInput": true,
+    "payDayRule": "MONTH_25",
+    "periodStartDay": 30,
+    "items": [
+      { "elementId": {{basePayId}}, "sortOrder": 10 },
+      { "elementId": {{basePayId}}, "sortOrder": 20 },
+      { "elementId": {{mealId}}, "defaultAmount": -1, "sortOrder": 30 }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}
+
+tests {
+  const errs = res.body.errors || [];
+  const has = (fieldPart, code) => errs.some(e => String(e.field).includes(fieldPart) && e.code === code);
+  test("시급제 + 연봉 입력 → INVALID_VALUE", function() { expect(errs.some(e => e.code === 'INVALID_VALUE' && /annualInput|payType/.test(e.field))).to.equal(true); });
+  test("지급일 규칙 형식 → INVALID_VALUE", function() { expect(has('payDayRule', 'INVALID_VALUE')).to.equal(true); });
+  test("정산 시작일 1~28 밖 → INVALID_VALUE", function() { expect(has('periodStartDay', 'INVALID_VALUE')).to.equal(true); });
+  test("같은 항목 두 번 → DUPLICATE_ELEMENT", function() { expect(errs.some(e => e.code === 'DUPLICATE_ELEMENT')).to.equal(true); });
+  test("음수 금액 → INVALID_VALUE (items[2])", function() { expect(has('items[2]', 'INVALID_VALUE')).to.equal(true); });
+}
+
+docs {
+  400 VALIDATION_FAILED + errors[{ field, code }]. field 예: payDayRule, items[2].defaultAmount. 화면은 해당 칸·셀에 표시.
+}

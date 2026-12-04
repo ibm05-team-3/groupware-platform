@@ -1,0 +1,43 @@
+meta {
+  name: 본사 — 간이세액표 업로드
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/platform/payroll/tax-tables
+  body: multipartForm
+  auth: none
+}
+
+vars:pre-request {
+  contextOverride: platform
+  permissionsOverride: ["payroll:manageTaxTables"]
+}
+
+script:pre-request {
+  // 실행마다 다른 미래 시행일 (2100-01-01 + 분 단위 카운터) → 중복 409를 피함
+  const d = new Date(Date.UTC(2100, 0, 1));
+  d.setUTCDate(d.getUTCDate() + (Math.floor(Date.now() / 60000) % 250000));
+  bru.setVar('uploadDate', d.toISOString().slice(0, 10));
+}
+
+body:multipart-form {
+  effectiveDate: {{uploadDate}}
+  file: @file(../src/main/resources/db/tax-tables/2026-03-01.csv)
+}
+
+assert {
+  res.status: eq 201
+  res.body.rows: eq 647
+}
+
+tests {
+  test("2026-03-01이 아닌 시행일 → 10,000천원 초과 식 없음 경고", () =>
+    expect((res.body.warnings || []).length).to.be.above(0));
+}
+
+docs {
+  본사(플랫폼 운영사) 화면. context=platform 토큰만. 국세청 간이세액표 CSV(이상·미만·가족 1~11).
+  같은 분 안에 다시 돌리면 16번처럼 409가 날 수 있다.
+}

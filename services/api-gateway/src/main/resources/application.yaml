@@ -32,6 +32,12 @@ spring:
               filters:
                 - StripPrefix=1
               uri: lb://user-service
+            - id: payroll-service
+              predicates:
+                - Path=/payroll-service/**
+              filters:
+                - StripPrefix=1
+              uri: lb://payroll-service
 
             - id: approval-service
               predicates:
@@ -67,9 +73,9 @@ management:
 app:
   cors:
     allowed-origins:
-      - http://localhost:5173
       - http://localhost:3000
-      - http://*.localhost:5173
+      - http://lvh.me:5173
+      - http://*.lvh.me:5173
 
 auth:
   access-token-issuer: user-service

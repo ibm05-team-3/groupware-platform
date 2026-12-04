@@ -8,6 +8,7 @@
 -- 이 파일은 user-service 권한만 넣는다. 다시 실행해도 다른 서비스 권한을 지우지 않는다.
 
 -- 고객사-관리자. 초대를 만들고 보고 취소하고, 가입자를 보고, 로그인 계정의 테넌트 소속을 확인하고, 가입자를 테넌트에서 뺀다.
+-- 테넌트를 만든 루트에게는 생성 시점에 user_tenant_roles 로 붙인다.
 INSERT INTO roles (code, scope, permissions, created_at, updated_at)
 VALUES (
     'tenant_admin',

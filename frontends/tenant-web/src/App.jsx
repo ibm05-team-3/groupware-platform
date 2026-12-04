@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router'
 
 import UserLayout from './components/UserLayout'
 import SubdomainHeader from './components/SubdomainHeader'
+import AiDock from './ai/AiDock'
 
 import HomePage from './pages/user/HomePage'
 import SubdomainPage from './pages/SubdomainPage'
@@ -14,6 +15,7 @@ import SignupPage from './pages/user/SignupPage'
 import SignupCheckEmailPage from './pages/user/SignupCheckEmailPage'
 import SignupConfirmPage from './pages/user/SignupConfirmPage'
 import PasswordResetPage from './pages/user/PasswordResetPage'
+import InvitationAcceptPage from './pages/user/InvitationAcceptPage'
 import TenantSelectPage from './pages/user/TenantSelectPage'
 import TenantCreatePage from './pages/user/TenantCreatePage'
 import LogoutPage from './pages/user/LogoutPage'
@@ -26,13 +28,15 @@ import ApprovalLineManagePage from './pages/approval/ApprovalLineManagePage'
 import ApprovalFormManagePage from './pages/approval/ApprovalFormManagePage'
 
 import PrivacyPolicyPage from './pages/user/PrivacyPolicyPage'
+import AccountSettingsPage from './pages/user/AccountSettingsPage'
 
-/** `acme.localhost` 처럼 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
+/** `acme.lvh.me` 처럼 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
 function SubdomainApp() {
   return (
     <div className="flex min-h-dvh flex-col bg-white text-ink">
       <SubdomainHeader />
-      <main className="flex flex-1 flex-col">
+      <AiDock>
+      <main className="flex min-h-full flex-col">
         <Routes>
           <Route path="/members" element={<HelloPage title="조직원 관리" />} />
           <Route path="/payroll" element={<HelloPage title="급여 관리" />} />
@@ -52,6 +56,7 @@ function SubdomainApp() {
           <Route path="*" element={<SubdomainPage />} />
         </Routes>
       </main>
+      </AiDock>
     </div>
   )
 }
@@ -96,6 +101,11 @@ function App() {
       <Route path="/password-reset" element={<PasswordResetPage />} />
       {/**
        * @author 조휘재
+       * 작성일: 2026-12-03
+       */}
+      <Route path="/invitations/accept" element={<InvitationAcceptPage />} />
+      {/**
+       * @author 조휘재
        * 작성일: 2026-11-24
        */}
       <Route path="/tenants" element={<TenantSelectPage />} />
@@ -126,6 +136,11 @@ function App() {
          * 작성일: 2026-11-24
          */}
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
+        {/**
+         * @author 조휘재
+         * 작성일: 2026-12-04
+         */}
+        <Route path="/my/settings" element={<AccountSettingsPage />} />
 
       </Route>
     </Routes>

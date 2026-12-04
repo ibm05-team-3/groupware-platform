@@ -1,0 +1,57 @@
+meta {
+  name: 직원 급여 저장 (이후 시작일 = 이력)
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/payroll/assignments/employees/1001
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  // 현재 시작일 + 1개월
+  const d = new Date(bru.getVar('curStart') + 'T00:00:00Z');
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  bru.setVar('nextStart', d.toISOString().slice(0, 10));
+}
+
+body:json {
+  {
+    "structureId": {{structureId}},
+    "inputMode": "ANNUAL",
+    "baseAmount": 40000000,
+    "startDate": "{{nextStart}}",
+    "taxFamilyCount": 3,
+    "taxChildCount": 1,
+    "withholdingRate": 100,
+    "pension": true,
+    "health": true,
+    "employment": true,
+    "insuranceAcquiredDate": "2024-03-02",
+    "items": [],
+    "version": {{curVersion}}
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.current.startDate: eq {{nextStart}}
+  res.body.current.inputMode: eq ANNUAL
+}
+
+tests {
+  test("이력 1건 추가, 이전 배정은 새 시작일 전날 종료", () => {
+    const h = res.body.history;
+    expect(h.length).to.equal(Number(bru.getVar('historyCount')) + 1);
+    const prevEnd = new Date(bru.getVar('nextStart') + 'T00:00:00Z'); prevEnd.setUTCDate(prevEnd.getUTCDate() - 1);
+    expect(h[0].endDate).to.equal(prevEnd.toISOString().slice(0, 10));
+  });
+  bru.setVar('staleVersion', bru.getVar('curVersion'));
+  bru.setVar('curVersion', res.body.current.version);
+}
+
+docs {
+  체계·입력 방식·금액·시작일이 바뀌고 새 시작일이 더 늦으면 → 기존 배정을 전날로 끝내고 새 행. 연봉제는 체계의 annualInput=true일 때만.
+}

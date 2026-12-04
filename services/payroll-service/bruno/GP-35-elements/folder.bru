@@ -1,0 +1,19 @@
+meta {
+  name: GP-35 급여 항목
+  seq: 1
+}
+
+docs {
+  # GP-35 급여 항목 (화면 /payroll/elements)
+
+  | API | 권한 |
+  |---|---|
+  | GET /payroll/elements | payroll:getElements (초안·승인) |
+  | POST /payroll/elements/batch | payroll:saveElements (승인) |
+
+  - 01~10: 정상 흐름 (조회 → 추가 → 찾기 → 수정 → 삭제)
+  - 11~19: 실패 요청 (409·400·403·401·404)
+  - 새 코드는 실행마다 다르게 만든다(BRU_…) → 여러 번 돌려도 중복 충돌 없음
+  - 02는 실행마다 무작위 회사로 기본 12개를 만든다 → 로컬 DB에 12행씩 쌓인다 (테스트 회사 데이터는 그대로)
+  - ELEMENT_IN_USE(사용 중 삭제)는 급여 체계가 생기는 GP-39에서 추가
+}

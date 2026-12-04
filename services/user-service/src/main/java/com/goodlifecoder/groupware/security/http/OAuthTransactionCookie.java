@@ -55,10 +55,15 @@ public class OAuthTransactionCookie {
     private ResponseCookie.ResponseCookieBuilder base(String value) {
         // The provider returns with a cross-site top-level GET, so this cookie stays Lax
         // even when the session cookie is Strict.
-        return ResponseCookie.from(appProperties.cookie().oauthTransactionName(), value)
+        ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(appProperties.cookie().oauthTransactionName(), value)
                 .httpOnly(true)
                 .secure(appProperties.cookie().secure())
                 .path("/")
                 .sameSite("Lax");
+        String domain = appProperties.cookie().domain();
+        if (domain != null && !domain.isBlank()) {
+            builder.domain(domain);
+        }
+        return builder;
     }
 }

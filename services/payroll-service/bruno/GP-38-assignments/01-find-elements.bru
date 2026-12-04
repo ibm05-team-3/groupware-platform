@@ -1,0 +1,23 @@
+meta {
+  name: 항목 ID 찾기
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const f = (c) => res.body.content.find(r => r.code === c);
+  ['BASE_PAY','MEAL','POSITION'].forEach(c => test(c + ' 있음', () => expect(f(c)).to.exist));
+  bru.setVar('basePayId', f('BASE_PAY').id);
+  bru.setVar('mealId', f('MEAL').id);
+  bru.setVar('positionId', f('POSITION').id);
+}

@@ -28,14 +28,15 @@ public class InvitationSignupService {
     private final PasswordEncoder passwordEncoder;
     private final AuthService authService;
 
-    /** 초대 이메일을 보여 준다. 계정을 만들지 않는다. */
+    /** 초대 이메일과 활성 계정 여부를 보여 준다. 계정을 만들지 않는다. */
     @Transactional
-    public String email(String rawToken) {
+    public InvitationLookup email(String rawToken) {
         String email = SignupService.normalizeEmail(invitation(rawToken).getEmail());
         if (email.isBlank()) {
             throw new InvalidInvitationTokenException();
         }
-        return email;
+        boolean registered = users.findByEmail(email).map(UserEntity::isEnabled).orElse(false);
+        return new InvitationLookup(email, registered);
     }
 
     /**
@@ -68,6 +69,10 @@ public class InvitationSignupService {
 
     /** 열린 계정 세션. */
     public record AccountSession(String sessionId, String userId) {
+    }
+
+    /** 초대 이메일과 활성 계정 여부. */
+    public record InvitationLookup(String email, boolean registered) {
     }
 
     /** 토큰이나 비밀번호가 비어 있다. */

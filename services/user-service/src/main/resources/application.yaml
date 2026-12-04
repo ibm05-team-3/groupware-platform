@@ -49,14 +49,14 @@ spring:
         registration:
           naver:
             client-name: naver
-            redirect-uri: http://localhost:8081/user-service/user/oauth2/code/naver
+            redirect-uri: http://lvh.me:5173/user-service/user/oauth2/code/naver
             authorization-grant-type: authorization_code
             scope: email
             client-id: ${NAVER_CLIENT_ID}
             client-secret: ${NAVER_CLIENT_SECRET}
           google:
             client-name: google
-            redirect-uri: http://localhost:8081/user-service/user/oauth2/code/google
+            redirect-uri: http://lvh.me:5173/user-service/user/oauth2/code/google
             authorization-grant-type: authorization_code
             scope: openid,email
             client-id: ${GOOGLE_CLIENT_ID}
@@ -73,13 +73,16 @@ app:
     enabled: ${MAIL_ENABLED:false} # false면 가입, 비밀번호 재설정, 직원 초대가 실패한다
     from: ${MAIL_USERNAME:} # Gmail은 로그인 계정 주소여야 한다
     from-name: Groupware
-    link-base-url: ${USER_WEB_URL:http://localhost:5173}
     reset-token-ttl: 30m
-  frontend:
-    url: http://localhost:5173
+  # 브라우저가 tenant-web 으로 돌아오는 기준 주소. 소셜 로그인 복귀와 메일 속 화면 링크가 이 주소로 시작한다.
+  tenant-web:
+    base-url: ${TENANT_WEB_BASE_URL:http://lvh.me:5173}
   cookie:
+    # 개발 화면은 lvh.me 와 *.lvh.me 가 세션 쿠키를 공유한다.
+    # 운영은 config 서버 user-service-prod.yaml 의 Strict, Secure 가 이 값을 덮는다.
     secure: false
     same-site: Lax
+    domain: lvh.me
     session-cookie-name: session
     oauth-transaction-name: oauth_tx
     oauth-transaction-max-age: 10m

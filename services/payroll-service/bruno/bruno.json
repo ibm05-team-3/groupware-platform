@@ -1,0 +1,10 @@
+{
+  "version": "1",
+  "name": "payroll-service",
+  "type": "collection",
+  "ignore": ["node_modules", ".git"],
+  "scripts": {
+    "moduleWhitelist": ["crypto", "fs", "path"],
+    "filesystemAccess": { "allow": true }
+  }
+}

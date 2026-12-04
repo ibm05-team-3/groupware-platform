@@ -1,0 +1,30 @@
+meta {
+  name: 고정 지급 예상 (연봉 4,000만)
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/payroll/calculations/preview
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "structureId": {{calcStructureId}}, "inputMode": "ANNUAL", "baseAmount": 40000000,
+    "startDate": "2026-12-01", "payMonth": "2026-12",
+    "taxFamilyCount": 1, "taxChildCount": 0, "withholdingRate": 100,
+    "pension": true, "health": true, "employment": true, "insuranceAcquiredDate": "2024-03-02",
+    "items": []
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("기본급 = 연봉 ÷ 12 원 미만 버림 = 3,333,333", () =>
+    expect(res.body.payments.find(p => p.name === '기본급').amount).to.equal(3333333));
+}

@@ -1,0 +1,25 @@
+meta {
+  name: 실패 — 현재보다 이전 시작일
+  type: http
+  seq: 10
+}
+
+put {
+  url: {{baseUrl}}/payroll/assignments/employees/1001
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "structureId": {{structureId}}, "inputMode": "MONTHLY", "baseAmount": 2500000, "startDate": "2000-01-01",
+    "taxFamilyCount": 1, "taxChildCount": 0, "withholdingRate": 100,
+    "pension": true, "health": true, "employment": true, "insuranceAcquiredDate": "2024-03-02",
+    "items": [], "version": {{curVersion}}
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq START_DATE_BEFORE_CURRENT
+}

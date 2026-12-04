@@ -41,7 +41,7 @@ class RootSignupServiceTest {
     private final SignupMailRateLimiter limiter = mock(SignupMailRateLimiter.class);
     private final SignupEmailCodeStore codes = mock(SignupEmailCodeStore.class);
     private final RootSignupStore store = mock(RootSignupStore.class);
-    private final MailProperties mailProperties = new MailProperties(true, "from@acme.com", "Acme", "http://localhost:5173", Duration.ofMinutes(30));
+    private final MailProperties mailProperties = new MailProperties(true, "from@acme.com", "Acme", Duration.ofMinutes(30));
     private final RootSignupService service = new RootSignupService(
             users, social, encoder, mailProperties, mail, limiter, codes, store);
 
