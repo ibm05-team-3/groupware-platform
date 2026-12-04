@@ -1,5 +1,6 @@
 package com.goodlifecoder.groupware.common.exception;
 
+import com.goodlifecoder.groupware.rule.MissingRuleException;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +61,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(exception,
                 problem(HttpStatus.FORBIDDEN, "접근 권한이 없습니다.", "ACCESS_DENIED"),
                 new HttpHeaders(), HttpStatus.FORBIDDEN, request);
+    }
+
+    /** 지급일에 시행 중인 기준 또는 범위가 없으면 계산을 중단하고 기준 이름을 화면에 알린다. */
+    @ExceptionHandler(MissingRuleException.class)
+    ResponseEntity<Object> handleMissingRule(MissingRuleException exception, WebRequest request) {
+        return handleExceptionInternal(exception,
+                problem(HttpStatus.BAD_REQUEST, exception.getMessage(), "RULE_NOT_FOUND"),
+                new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
 
     /** 연결 실패·타임아웃·상대 HTTP 오류 → 503 SERVICE_UNAVAILABLE. 상대 응답과 주소는 숨긴다. */

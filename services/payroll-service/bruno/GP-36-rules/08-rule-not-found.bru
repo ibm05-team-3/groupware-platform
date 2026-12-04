@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 간이세액표 시행 전 지급일
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/payroll/calculations/withholding-preview
+  body: json
+  auth: none
+}
+
+body:json {
+  { "taxableAmount": 3000000, "taxFamilyCount": 1, "taxChildCount": 0, "withholdingRate": 100, "payDate": "2026-02-25" }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq RULE_NOT_FOUND
+}

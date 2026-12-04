@@ -135,14 +135,14 @@
 | 3-2 | GET | `/payroll-service/payroll/assignments/employees/{employeeId}` | getAssignments | 직원별 급여 | 개발 완료 |
 | 3-3 | PUT | `/payroll-service/payroll/assignments/employees/{employeeId}` | saveAssignments | 직원별 급여 | 개발 완료 |
 | 3-4 | POST | `/payroll-service/payroll/assignments/bulk` | saveAssignments | 직원별 급여 | 개발 완료 |
-| 3-5 | POST | `/payroll-service/payroll/calculations/preview` | previewCalculation | 직원별 급여 | GP-36에서 구현 |
-| 4-1 | GET | `/payroll-service/payroll/tax-tables` | getTaxTables | 원천징수·4대보험 | 작성 |
-| 4-2 | GET | `/payroll-service/payroll/tax-tables/versions` | getTaxTables | 원천징수·4대보험 | 작성 |
-| 4-3 | GET | `/payroll-service/payroll/child-deductions` | getTaxTables | 원천징수·4대보험 | 작성 |
-| 4-4 | GET | `/payroll-service/payroll/insurance-rates` | getTaxTables | 원천징수·4대보험 | 작성 |
-| 4-5 | POST | `/payroll-service/payroll/calculations/withholding-preview` | previewCalculation | 원천징수·4대보험 | 작성 |
-| 4-6 | POST | `/payroll-service/platform/payroll/tax-tables` | manageTaxTables | 본사(플랫폼 운영사) | 작성 |
-| 4-7 | POST | `/payroll-service/platform/payroll/insurance-rates/batch` | manageTaxTables | 본사(플랫폼 운영사) | 작성 |
+| 3-5 | POST | `/payroll-service/payroll/calculations/preview` | previewCalculation | 직원별 급여 | 개발 완료 |
+| 4-1 | GET | `/payroll-service/payroll/tax-tables` | getTaxTables | 원천징수·4대보험 | 개발 완료 |
+| 4-2 | GET | `/payroll-service/payroll/tax-tables/versions` | getTaxTables | 원천징수·4대보험 | 개발 완료 |
+| 4-3 | GET | `/payroll-service/payroll/child-deductions` | getTaxTables | 원천징수·4대보험 | 개발 완료 |
+| 4-4 | GET | `/payroll-service/payroll/insurance-rates` | getTaxTables | 원천징수·4대보험 | 개발 완료 |
+| 4-5 | POST | `/payroll-service/payroll/calculations/withholding-preview` | previewCalculation | 원천징수·4대보험 | 개발 완료 |
+| 4-6 | POST | `/payroll-service/platform/payroll/tax-tables` | manageTaxTables | 본사(플랫폼 운영사) | 개발 완료 |
+| 4-7 | POST | `/payroll-service/platform/payroll/insurance-rates/batch` | manageTaxTables | 본사(플랫폼 운영사) | 개발 완료 |
 | 5-1 | GET | `/payroll-service/payroll/runs` | getRuns | 급여 정산·추가 급여 | 작성 |
 | 5-2 | POST | `/payroll-service/payroll/runs` | createRun | 급여 정산·추가 급여 | 작성 |
 | 5-3 | GET | `/payroll-service/payroll/runs/{runId}` | getRuns | 정산 상세 | 작성 |
@@ -462,25 +462,32 @@
 
 ### 3-5. 고정 지급 예상 (저장 없음)
 
-GP-36에서 구현.
-
 | 항목 | 내용 |
 |---|---|
 | Method / URL | `POST /payroll-service/payroll/calculations/preview` |
 | 권한 | `payroll:previewCalculation` |
 | 설명 | 직원별 급여 폼 값을 바꿀 때마다 호출. 근태가 필요한 항목은 0시간 기준. **AI 도구로도 사용** |
 
-**Request** — 3-3 Request와 같은 형식 + `payMonth`(기준월, 없으면 이번 달)
+**Request** — 3-3 Request와 같은 폼 + `payMonth`(YYYY-MM, 생략 시 서울 기준 이번 달). `employeeId`는 필요 없고, 현재 배정 버전은 검사하지 않는다.
 
 **Response 200**
 ```json
 {
   "payMonth": "2026-12",
-  "payments": [ { "elementId": 1, "name": "기본급", "amount": 3000000, "taxable": true, "calcDetail": "월급 3,000,000" } ],
-  "deductions": [ { "elementId": 7, "name": "국민연금", "amount": 142500, "calcDetail": "3,000,000 × 4.75%" } ],
-  "totalPayment": 3350000, "totalDeduction": 410000, "netPay": 2940000, "taxableAmount": 3150000
+  "payDate": "2026-12-25",
+  "payments": [
+    { "elementId": 1, "name": "기본급", "amount": 3000000, "taxable": true, "calcDetail": "월급 3,000,000" },
+    { "elementId": 2, "name": "식대", "amount": 200000, "taxable": false, "calcDetail": "체계 기본 금액 200,000 (비과세 200,000, 과세 0)" },
+    { "elementId": 6, "name": "직책수당", "amount": 150000, "taxable": true, "calcDetail": "개인 추가 150,000" }
+  ],
+  "deductions": [
+    { "elementId": 7, "name": "국민연금", "amount": 149620, "calcDetail": "3,150,000 × 4.75% = 149,620" }
+  ],
+  "totalPayment": 3350000, "totalDeduction": 149620, "netPay": 3200380, "taxableAmount": 3150000
 }
 ```
+
+예시는 공제로 국민연금만 연결한 체계다. `taxable`은 급여 항목 설정 값이며, 비과세 한도를 넘긴 지급액은 `taxableAmount`에 포함한다. 지급일은 체계 지급일 규칙으로 결정하며, 체계·개인 항목 검증은 3-3과 같다. 타사 또는 사용 안 함 체계는 400 `VALIDATION_FAILED`의 `structureId/STRUCTURE_NOT_USABLE`, 기준이 없으면 400 `RULE_NOT_FOUND`다.
 
 ---
 
@@ -488,13 +495,14 @@ GP-36에서 구현.
 
 ### 4-1. 간이세액표 조회
 
-`GET /payroll-service/payroll/tax-tables?effectiveDate=2026-03-01&salaryFrom=2900&salaryTo=3200` · `payroll:getTaxTables`
+`GET /payroll-service/payroll/tax-tables?effectiveDate=2026-03-01&salaryFrom=3000&salaryTo=3019` · `payroll:getTaxTables`
 ```json
 { "effectiveDate": "2026-03-01", "content": [
-  { "salaryFrom": 3000, "salaryTo": 3020, "taxByFamily": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }
-] }
+  { "salaryFrom": 3000, "salaryTo": 3020, "taxByFamily": [74350, 56850, 31940, 26690, 21440, 17100, 13730, 10350, 6980, 3600, 0] }
+], "formulas": ["10,000천원 초과 14,000천원 이하 = 10,000천원 세액 + 초과액 × 98% × 35% + 25,000원"] }
 ```
-- `salaryFrom·To` 천원 단위, 비과세 제외 월급여. `taxByFamily[0]` = 가족 1명 … `[10]` = 11명 (원). `effectiveDate` 없으면 최신 시행분. (값은 국세청 원본으로 채움 — 예시의 0은 자리표시)
+- `salaryFrom·To`는 천원 단위다. 요청 범위와 겹치는 행을 하한 순으로 반환하며 범위가 없으면 전체 행(2026-03-01은 647행)을 반환한다. `taxByFamily[0]`은 가족 1명 세액, `[10]`은 11명 세액이다(원).
+- `effectiveDate` 생략 시 최신 시행분을 사용한다. 지정한 시행분이 없으면 400 `RULE_NOT_FOUND`다. `formulas`는 초과 구간 식 설명 배열이며 위 예시는 첫 원소만 표시했다. 식이 없는 시행분은 빈 배열이다.
 
 ### 4-2. 간이세액표 버전 목록
 
@@ -507,17 +515,21 @@ GP-36에서 구현.
 { "effectiveDate": "2026-03-01", "oneChild": 20830, "twoChildren": 45830, "extraPerChild": 33330 }
 ```
 
+시행일을 생략하면 최신 공제표를 조회한다. 지정 시행분 또는 공제 값이 없으면 400 `RULE_NOT_FOUND`다.
+
 ### 4-4. 4대보험 요율
 
 `GET /payroll-service/payroll/insurance-rates?year=2026` · `payroll:getTaxTables`
 ```json
 { "content": [
-  { "id": 1, "insuranceType": "NATIONAL_PENSION", "startDate": "2026-01-01", "endDate": null,
-    "employeeRate": 4.75, "employerRate": 4.75, "baseMin": null, "baseMax": null, "remark": null },
+  { "id": 1, "insuranceType": "NATIONAL_PENSION", "startDate": "2026-01-01", "endDate": "2026-06-30",
+    "employeeRate": 4.75, "employerRate": 4.75, "baseMin": 400000, "baseMax": 6370000, "remark": "기준소득월액 40만~637만 (보건복지부고시 제2025-24호, 2025.7~2026.6)" },
   { "id": 3, "insuranceType": "LONG_TERM_CARE", "startDate": "2026-01-01", "endDate": null,
     "employeeRate": 13.14, "employerRate": 13.14, "baseMin": null, "baseMax": null, "remark": "건강보험료 대비 %" }
 ] }
 ```
+
+요청 연도와 하루라도 겹치는 행을 모두 반환한다. `year` 생략 시 서울 기준 올해다. 예시는 일부 행이다.
 
 ### 4-5. 원천징수 계산 미리보기
 
@@ -526,10 +538,20 @@ GP-36에서 구현.
 { "taxableAmount": 3000000, "taxFamilyCount": 3, "taxChildCount": 1, "withholdingRate": 100, "payDate": "2026-12-25" }
 ```
 ```json
-{ "incomeTax": 0, "localIncomeTax": 0, "nationalPension": 142500, "health": 107850, "longTermCare": 14170, "employment": 27000,
-  "basis": { "taxTableEffectiveDate": "2026-03-01", "childDeduction": 20830 } }
+{ "incomeTax": 11110, "localIncomeTax": 1110, "nationalPension": 142500, "health": 107850, "longTermCare": 14170, "employment": 27000,
+  "calcDetail": {
+    "incomeTax": "간이세액표 3,000천원 / 가족 3명: 31,940원 − 자녀 공제 20,830원, 0원 하한 × 100% = 11,110원",
+    "localIncomeTax": "11,110 × 10% = 1,110원",
+    "nationalPension": "3,000,000 × 4.75% = 142,500",
+    "health": "3,000,000 × 3.595% = 107,850",
+    "longTermCare": "107,850 × 13.14% = 14,170",
+    "employment": "3,000,000 × 0.9% = 27,000"
+  },
+  "basis": { "taxTableEffectiveDate": "2026-03-01", "childDeduction": 20830, "pensionBase": 3000000,
+    "rateStartDates": { "NATIONAL_PENSION": "2026-07-01", "HEALTH": "2026-01-01", "LONG_TERM_CARE": "2026-01-01", "EMPLOYMENT": "2026-01-01" } } }
 ```
-- 지방소득세 = 소득세 × 10%. 원 단위 처리 규칙(절사 단위)은 계산 코드에서 확정 — 확인 필요.
+- `pension`, `health`, `employment`는 선택이며 각각 기본 `true`다. 건강보험 미가입에는 장기요양도 0이다. `rateStartDates`에는 적용한 보험 요율이 들어간다.
+- 자녀 수는 0 이상이고 가족 수보다 적어야 한다. 잘못된 금액·가족 수·비율·지급일은 400 `VALIDATION_FAILED`, 지급일 기준 표·요율·초과식 누락은 400 `RULE_NOT_FOUND`다. 세금과 보험은 10원 미만을 버린다.
 
 ### 4-6. 간이세액표 업로드 (본사 — 플랫폼 운영사)
 
@@ -541,12 +563,15 @@ GP-36에서 구현.
 | 권한 | `payroll:manageTaxTables` (platform_admin, `context=platform` 토큰만) |
 | 설명 | 국세청 간이세액표 CSV를 시행일 단위로 등록. 같은 시행일이 있으면 409 |
 
-Request: `effectiveDate`(form), `file`(CSV: 이상, 미만, 가족1~11 = 13열) → 201 `{ "effectiveDate": "2026-03-01", "rows": 647 }`
-오류: 400 `INVALID_CSV`(+ 줄 번호), 409 `TAX_TABLE_EXISTS`.
+요청은 `effectiveDate`(form), `file`(UTF-8 CSV의 이상·미만·가족 1~11 세액, 총 13열)이다. 헤더는 선택이며 세액의 빈칸·`-`는 0으로 처리한다. 성공 시 201 `{ "effectiveDate": "2099-01-01", "rows": 647, "warnings": ["해당 시행일의 10,000천원 초과 계산식이 등록되지 않았습니다."] }` 형식이다. 식이 있는 시행일은 `warnings: []`다.
+
+오류는 400 `INVALID_CSV`(`line`은 1부터, `reason` 포함), 시행일 입력 실패 400 `VALIDATION_FAILED`, 같은 시행일 409 `TAX_TABLE_EXISTS`다. 행 하나라도 잘못되면 모두 취소한다.
 
 ### 4-7. 4대보험 요율 저장 (본사 — 플랫폼 운영사)
 
-`POST /payroll-service/platform/payroll/insurance-rates/batch` · `payroll:manageTaxTables` — 0-3 형식, rows 필드는 4-4와 같음. 같은 보험·시작일 중복 409 `DUPLICATE_RATE`. 기간 겹침 400.
+`POST /payroll-service/platform/payroll/insurance-rates/batch` · `payroll:manageTaxTables` · 응답 200 `{ "created": 1, "updated": 0, "deleted": 0 }`.
+
+`rows`는 0-3의 C/U/D 형식과 4-4의 요율 필드를 사용한다. 이 테이블에는 버전이 없다. U·D는 `id`로 지정하며 **본사 단일 운영자 전제**다. 같은 보험·시작일 충돌은 409 `DUPLICATE_RATE`, 대상이 없으면 404 `RESOURCE_NOT_FOUND`, 입력 오류나 최종 상태의 기간 겹침은 400 `VALIDATION_FAILED`다. 겹침에는 `errors[].code=PERIOD_OVERLAP`을 반환한다. 확정 정산에 사용된 기간의 변경 제한은 확인 필요(GP-37 이후).
 
 ---
 
@@ -866,3 +891,4 @@ Request `{ "payslipIds": [3001, 3002], "channels": ["APP", "EMAIL"] }` → 200 `
 | 2026-12-03 | v0.2.1 | GP-35 1-1·1-2 개발 완료, 기본 항목 잠금·참조 항목 보존·미사용 일반 항목 실제 삭제 및 코드 재사용 반영 |
 | 2026-12-04 | v0.2.2 | GP-39 2-1~2-6 개발 완료. 체계 항목 사용 상태, 미확정 정산 기준, 항목 검증 코드, 삭제 버전 조건 반영 |
 | 2026-12-04 | v0.2.3 | GP-38 3-1~3-4 개발 완료. 직원 목록 결합, 현재 배정·이력·일괄 배정, HR 조회 계약 반영 |
+| 2026-12-04 | v0.2.4 | GP-36 3-5·4-1~4-7 개발 완료. 세액·보험 계산과 근거, 지급 예상, 본사 기준표 등록 반영 |

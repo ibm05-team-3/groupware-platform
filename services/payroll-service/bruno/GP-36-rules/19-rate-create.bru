@@ -1,0 +1,26 @@
+meta {
+  name: 본사 — 4대보험 요율 추가 (1990년, 정리용)
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/platform/payroll/insurance-rates/batch
+  body: json
+  auth: none
+}
+
+vars:pre-request {
+  contextOverride: platform
+  permissionsOverride: ["payroll:manageTaxTables"]
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "C", "insuranceType": "EMPLOYMENT", "startDate": "1990-01-01", "endDate": "1990-12-31",
+                "employeeRate": 0.5, "employerRate": 0.5, "remark": "Bruno 확인용" } ] }
+}
+
+assert {
+  res.status: eq 200
+  res.body.created: eq 1
+}

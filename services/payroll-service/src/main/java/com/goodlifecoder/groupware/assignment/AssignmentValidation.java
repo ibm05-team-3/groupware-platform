@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** 배정 화면 필드와 개인 항목의 오류를 경로별로 수집한다. */
@@ -69,6 +70,35 @@ final class AssignmentValidation {
         } else if (!"EXCLUDE".equals(item.action())) {
           errors.add(new FieldError(field + ".action", "INVALID_VALUE"));
         }
+      }
+    }
+    if (!errors.isEmpty()) throw AssignmentProblem.invalid(errors);
+  }
+
+  /** 저장과 미리보기에서 토큰 회사의 체계 사용 상태 및 입력 방식 계약을 같은 규칙으로 확인한다. */
+  static void structure(AssignmentRequest request, AssignmentRepository.Structure structure, Long currentStructureId) {
+    if (structure == null || (!structure.use() && !request.structureId().equals(currentStructureId))) {
+      throw AssignmentProblem.invalid(List.of(new FieldError("structureId", "STRUCTURE_NOT_USABLE")));
+    }
+    boolean modeMatches = "HOURLY".equals(structure.payType()) ? "HOURLY".equals(request.inputMode())
+        : "MONTHLY".equals(request.inputMode()) || (structure.annualInput() && "ANNUAL".equals(request.inputMode()));
+    if (!modeMatches) throw AssignmentProblem.invalid(List.of(new FieldError("inputMode", "INPUT_MODE_MISMATCH")));
+  }
+
+  /** 개인 항목이 같은 회사에서 사용 가능하고 체계의 포함·필수 조건을 지키는지 확인한다. */
+  static void items(AssignmentRequest request, Set<Long> existing, Map<Long, Boolean> structureItems,
+      Map<Long, Boolean> elements) {
+    var errors = new ArrayList<FieldError>();
+    for (int index = 0; index < request.items().size(); index++) {
+      var item = request.items().get(index);
+      Long id = item.elementId();
+      String field = "items[" + index + "].elementId";
+      if (!elements.containsKey(id) || (!elements.get(id) && !existing.contains(id))) {
+        errors.add(new FieldError(field, "ELEMENT_NOT_USABLE"));
+      } else if ("ADD".equals(item.action()) == structureItems.containsKey(id)) {
+        errors.add(new FieldError(field, "INVALID_VALUE"));
+      } else if ("EXCLUDE".equals(item.action()) && Boolean.TRUE.equals(structureItems.get(id))) {
+        throw AssignmentProblem.badRequest("REQUIRED_ELEMENT_EXCLUDED", "체계의 필수 항목은 제외할 수 없습니다.");
       }
     }
     if (!errors.isEmpty()) throw AssignmentProblem.invalid(errors);

@@ -1,0 +1,25 @@
+meta {
+  name: 본사 — 요율 삭제 (정리)
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/platform/payroll/insurance-rates/batch
+  body: json
+  auth: none
+}
+
+vars:pre-request {
+  contextOverride: platform
+  permissionsOverride: ["payroll:manageTaxTables"]
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "D", "id": {{rateId}} } ] }
+}
+
+assert {
+  res.status: eq 200
+  res.body.deleted: eq 1
+}

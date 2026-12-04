@@ -1,0 +1,52 @@
+meta {
+  name: 고정 지급 예상 (월 300만 + 식대 + 직책수당)
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/payroll/calculations/preview
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "structureId": {{calcStructureId}},
+    "inputMode": "MONTHLY",
+    "baseAmount": 3000000,
+    "startDate": "2026-12-01",
+    "payMonth": "2026-12",
+    "taxFamilyCount": 3,
+    "taxChildCount": 1,
+    "withholdingRate": 100,
+    "pension": true, "health": true, "employment": true, "insuranceAcquiredDate": "2024-03-02",
+    "items": [ { "elementId": {{el_POSITION}}, "action": "ADD", "amount": 150000 } ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.totalPayment: eq 3350000
+  res.body.taxableAmount: eq 3150000
+  res.body.totalDeduction: eq 323380
+  res.body.netPay: eq 3026620
+}
+
+tests {
+  const d = (n) => (res.body.deductions.find(x => x.name === n) || {}).amount;
+  test("공제 항목별 금액", () => {
+    expect(d('국민연금')).to.equal(149620);
+    expect(d('건강보험')).to.equal(113240);
+    expect(d('장기요양보험')).to.equal(14870);
+    expect(d('고용보험')).to.equal(28350);
+    expect(d('소득세')).to.equal(15730);
+    expect(d('지방소득세')).to.equal(1570);
+  });
+  test("지급일 2026-12-25 (THIS_MONTH_25)", () => expect(res.body.payDate).to.equal('2026-12-25'));
+}
+
+docs {
+  직원별 급여 화면 아래 '고정 지급 예상' 상자. 저장 안 함.
+  과세 = 300만 + 직책 15만 (식대 20만은 비과세 한도 안). 소득세: 3,140~3,160 구간 가족3 36,560 − 자녀 20,830.
+}
