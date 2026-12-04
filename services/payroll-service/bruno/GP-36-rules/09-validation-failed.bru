@@ -1,0 +1,26 @@
+meta {
+  name: 실패 — 입력 오류 (자녀 수·비율)
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/payroll/calculations/withholding-preview
+  body: json
+  auth: none
+}
+
+body:json {
+  { "taxableAmount": -1, "taxFamilyCount": 1, "taxChildCount": 3, "withholdingRate": 90, "payDate": "2026-12-25" }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}
+
+tests {
+  const e = res.body.errors || [];
+  ['taxableAmount','taxChildCount','withholdingRate'].forEach(f =>
+    test(f + ' 오류', () => expect(e.some(x => String(x.field).includes(f))).to.equal(true)));
+}

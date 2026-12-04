@@ -1,0 +1,30 @@
+meta {
+  name: 실패 — 잘못된 CSV (열 부족)
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/platform/payroll/tax-tables
+  body: multipartForm
+  auth: none
+}
+
+vars:pre-request {
+  contextOverride: platform
+  permissionsOverride: ["payroll:manageTaxTables"]
+}
+
+body:multipart-form {
+  effectiveDate: 2099-12-31
+  file: @file(GP-36-rules/fixtures/bad-tax-table.csv)
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq INVALID_CSV
+}
+
+tests {
+  test("오류 줄 번호 2", () => expect(res.body.line).to.equal(2));
+}

@@ -1,0 +1,24 @@
+meta {
+  name: 국민연금 상한 (2026-05, 637만)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/payroll/calculations/withholding-preview
+  body: json
+  auth: none
+}
+
+body:json {
+  { "taxableAmount": 8000000, "taxFamilyCount": 1, "taxChildCount": 0, "withholdingRate": 100, "payDate": "2026-05-25" }
+}
+
+assert {
+  res.status: eq 200
+  res.body.nationalPension: eq 302570
+}
+
+docs {
+  지급일에 따라 다른 요율 행(상·하한)을 고른다. 7월 1일부터 상한 659만.
+}
