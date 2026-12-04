@@ -11,6 +11,7 @@ import com.goodlifecoder.groupware.tenant.dto.InvitationEmailResponse;
 import com.goodlifecoder.groupware.tenant.dto.InvitationSignupRequest;
 import com.goodlifecoder.groupware.tenant.service.InvitationSignupService;
 import com.goodlifecoder.groupware.tenant.service.InvitationSignupService.AccountSession;
+import com.goodlifecoder.groupware.tenant.service.InvitationSignupService.InvitationLookup;
 import com.goodlifecoder.groupware.tenant.service.InvitationSignupService.InvalidInvitationTokenException;
 import java.util.Map;
 import java.util.Optional;
@@ -37,12 +38,13 @@ class InvitationSignupControllerTest {
 
     @Test
     void returnsTheInvitationEmail() {
-        when(invitationSignupService.email("raw-token")).thenReturn("person@example.com");
+        when(invitationSignupService.email("raw-token"))
+                .thenReturn(new InvitationLookup("person@example.com", true));
 
         ResponseEntity<?> response = controller.email("raw-token");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isEqualTo(new InvitationEmailResponse("person@example.com"));
+        assertThat(response.getBody()).isEqualTo(new InvitationEmailResponse("person@example.com", true));
     }
 
     @Test

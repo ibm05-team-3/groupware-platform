@@ -7,6 +7,7 @@ import com.goodlifecoder.groupware.tenant.dto.InvitationEmailResponse;
 import com.goodlifecoder.groupware.tenant.dto.InvitationSignupRequest;
 import com.goodlifecoder.groupware.tenant.service.InvitationSignupService;
 import com.goodlifecoder.groupware.tenant.service.InvitationSignupService.AccountSession;
+import com.goodlifecoder.groupware.tenant.service.InvitationSignupService.InvitationLookup;
 import com.goodlifecoder.groupware.tenant.service.InvitationSignupService.InvalidInvitationTokenException;
 import com.goodlifecoder.groupware.tenant.service.InvitationSignupService.InvalidSignupException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,11 +36,12 @@ public class InvitationSignupController {
     private final InvitationSignupService invitationSignupService;
     private final SessionCookieFactory sessionCookieFactory;
 
-    /** 초대 행의 이메일을 돌려준다. 계정을 만들지 않는다. */
+    /** 초대 이메일과 활성 계정 여부를 돌려준다. 계정을 만들지 않는다. */
     @GetMapping("/user/invitations/signup")
     public ResponseEntity<?> email(@RequestParam(name = "token", required = false) String token) {
         try {
-            return ResponseEntity.ok(new InvitationEmailResponse(invitationSignupService.email(token)));
+            InvitationLookup lookup = invitationSignupService.email(token);
+            return ResponseEntity.ok(new InvitationEmailResponse(lookup.email(), lookup.registered()));
         } catch (InvalidSignupException ex) {
             return ResponseEntity.badRequest().body(Map.of("code", "INVALID_REQUEST"));
         } catch (InvalidInvitationTokenException ex) {

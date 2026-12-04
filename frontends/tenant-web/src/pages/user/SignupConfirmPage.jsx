@@ -11,11 +11,11 @@ import { GoogleLogo, NaverLogo } from './SocialLogos'
 
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
-/** 확인된 가입 토큰을 실은 소셜 가입 주소. */
+/** 확인된 가입 토큰을 실은 소셜 가입 주소. 성공하면 테넌트 선택으로 간다. */
 function socialSignupUrl(registrationId, signupToken) {
   const params = new URLSearchParams({
     root_signup_token: signupToken,
-    return_to: '/',
+    return_to: '/tenants',
   })
   return `${BACKEND_API_BASE_URL}/user-service/user/oauth2/authorization/${registrationId}?${params}`
 }

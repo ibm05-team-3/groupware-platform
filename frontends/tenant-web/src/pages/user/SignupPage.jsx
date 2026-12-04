@@ -6,8 +6,16 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { storeSignupEmail } from './signupEmailStorage'
+import '../../assets/auth/google-sign-in.css'
+import { GoogleLogo, NaverLogo } from './SocialLogos'
 
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
+
+/** 소셜 가입 주소. 계정이 없으면 만들고, 성공하면 테넌트 선택 화면으로 돌아온다. */
+function socialSignupUrl(registrationId) {
+  const params = new URLSearchParams({ return_to: '/tenants' })
+  return `${BACKEND_API_BASE_URL}/user-service/user/oauth2/authorization/${registrationId}?${params}`
+}
 
 /** 응답 JSON의 code. 본문이 없거나 형식이 아니면 빈 문자열이다. */
 async function readCode(response) {
@@ -40,7 +48,7 @@ function TextField({ id, label, type, value, onChange, autoComplete }) {
   )
 }
 
-/** 이메일만 받아 확인 메일을 보낸다. 비밀번호는 코드를 확인한 뒤에 받는다. */
+/** 이메일 확인 메일과 구글·네이버 가입을 연다. 비밀번호는 코드를 확인한 뒤에 받는다. */
 function SignupPage() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
@@ -101,7 +109,7 @@ function SignupPage() {
         </Link>
         <form onSubmit={handleSubmit} className="grid w-full gap-4 rounded-lg border border-line bg-label p-6 shadow-sm sm:gap-5 sm:p-8">
           <h2 className="text-xl font-semibold text-brand sm:text-2xl">회원가입</h2>
-          <p className="text-sm text-tool sm:text-base">이메일로 확인 코드를 보냅니다. 코드를 확인한 뒤에 비밀번호를 정하거나 소셜 계정으로 가입합니다.</p>
+          <p className="text-sm text-tool sm:text-base">이메일로 확인 코드를 보냅니다. 코드를 확인한 뒤에 비밀번호를 정합니다.</p>
           <TextField
             id="email"
             label="이메일"
@@ -128,6 +136,31 @@ function SignupPage() {
               </Link>
             </p>
           </div>
+          <div className="flex items-center gap-3">
+            <span className="h-px flex-1 bg-line" />
+            <span className="text-sm text-tool">또는</span>
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <a
+            className="gsi-material-button block no-underline"
+            style={{ width: '100%', maxWidth: 'none' }}
+            href={socialSignupUrl('google')}
+          >
+            <span className="gsi-material-button-content-wrapper">
+              <GoogleLogo />
+              <span className="gsi-material-button-contents">Google로 가입</span>
+            </span>
+          </a>
+          <a
+            className="relative flex h-10 w-full items-center justify-center rounded-md no-underline"
+            style={{ backgroundColor: '#03A94D' }}
+            href={socialSignupUrl('naver')}
+          >
+            <span className="absolute left-1 flex">
+              <NaverLogo />
+            </span>
+            <span className="text-sm font-medium text-white">네이버로 가입</span>
+          </a>
           {result !== '' && (
             <p className="min-w-0 rounded-lg border border-line bg-white p-3 text-sm">{result}</p>
           )}

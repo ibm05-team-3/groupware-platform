@@ -1,5 +1,6 @@
 package com.goodlifecoder.groupware.security.service;
 
+import com.goodlifecoder.groupware.common.config.AppProperties;
 import com.goodlifecoder.groupware.common.config.MailProperties;
 import com.goodlifecoder.groupware.security.dao.PasswordResetTokenDAO;
 import com.goodlifecoder.groupware.security.mail.PasswordResetMailDispatcher;
@@ -33,6 +34,7 @@ public class PasswordResetService {
     private final PasswordResetRateLimiter passwordResetRateLimiter;
     private final PasswordEncoder passwordEncoder;
     private final AuthService authService;
+    private final AppProperties appProperties;
 
     /**
      * 재설정 메일을 예약한다.
@@ -56,7 +58,7 @@ public class PasswordResetService {
         UUID userId = account.get().getId();
         String token = passwordResetTokenDAO.issue(userId);
         try {
-            passwordResetMailDispatcher.send(userId, normalized, mailProperties.resetUrl(token));
+            passwordResetMailDispatcher.send(userId, normalized, appProperties.tenantWeb().passwordResetUrl(token));
         } catch (RuntimeException ex) {
             passwordResetTokenDAO.revoke(userId);
             log.warn("비밀번호 재설정 메일 발송을 예약하지 못했습니다. to={}", normalized, ex);

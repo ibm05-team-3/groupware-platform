@@ -6,14 +6,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import '../../assets/auth/google-sign-in.css'
-import { refreshSession } from '../../session'
+import { logout, refreshSession } from '../../session'
 import { GoogleLogo, NaverLogo } from './SocialLogos'
 
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
-/** 소셜 로그인 뒤 이 초대 수락 주소로 돌아온다. */
+/** 소셜 로그인 뒤 이 초대 수락 주소로 돌아온다. 초대 메일과 같은 소셜 이메일만 통과한다. */
 function socialLoginUrl(registrationId, token) {
   const params = new URLSearchParams({
+    invitation_token: token,
     return_to: `/invitations/accept?token=${token}`,
   })
   return `${BACKEND_API_BASE_URL}/user-service/user/oauth2/authorization/${registrationId}?${params}`
@@ -49,7 +50,7 @@ function acceptMessage(code, status) {
 
 /**
  * 초대 메일 링크의 수락 화면.
- * 계정이 없으면 비밀번호로 만들고, 있으면 로그인한 뒤 초대를 수락한다.
+ * 계정이 있으면 이 화면에서 로그인하고, 없으면 이 화면에서 비밀번호를 정한다.
  */
 function InvitationAcceptPage() {
   const [token] = useState(() => new URLSearchParams(window.location.search).get('token')?.trim() ?? '')
@@ -65,49 +66,6 @@ function InvitationAcceptPage() {
   useEffect(() => {
     document.title = phase === 'done' ? '초대 수락 완료' : '초대 수락'
   }, [phase])
-
-  useEffect(() => {
-    if (!token) return undefined
-    const controller = new AbortController()
-
-    async function load() {
-      try {
-        const emailResponse = await fetch(
-          `${BACKEND_API_BASE_URL}/user-service/user/invitations/signup?token=${encodeURIComponent(token)}`,
-          { signal: controller.signal },
-        )
-        if (!emailResponse.ok) {
-          setPhase('invalid')
-          return
-        }
-        const emailBody = await emailResponse.json().catch(() => null)
-        const invitedEmail = typeof emailBody?.email === 'string' ? emailBody.email : ''
-        if (!invitedEmail) {
-          setPhase('invalid')
-          return
-        }
-        setEmail(invitedEmail)
-        const sessionResponse = await fetch(`${BACKEND_API_BASE_URL}/user-service/user/session`, {
-          credentials: 'include',
-          signal: controller.signal,
-        })
-        if (sessionResponse.ok) {
-          const session = await sessionResponse.json().catch(() => null)
-          if (session?.authenticated === true) {
-            const accepted = await acceptInvitation(token, controller.signal)
-            if (accepted === 'done' || accepted === 'already') return
-          }
-        }
-        setPhase('form')
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        setPhase('invalid')
-      }
-    }
-
-    load()
-    return () => controller.abort()
-  }, [token])
 
   async function acceptInvitation(rawToken, signal) {
     const response = await fetch(`${BACKEND_API_BASE_URL}/user-service/user/invitations/accept`, {
@@ -132,6 +90,66 @@ function InvitationAcceptPage() {
     if (message !== 'session') setResult(message)
     return message
   }
+
+  useEffect(() => {
+    if (!token) return undefined
+    const controller = new AbortController()
+
+    async function load() {
+      try {
+        const emailResponse = await fetch(
+          `${BACKEND_API_BASE_URL}/user-service/user/invitations/signup?token=${encodeURIComponent(token)}`,
+          { signal: controller.signal },
+        )
+        if (!emailResponse.ok) {
+          setPhase('invalid')
+          return
+        }
+        const emailBody = await emailResponse.json().catch(() => null)
+        const invitedEmail = typeof emailBody?.email === 'string' ? emailBody.email : ''
+        if (!invitedEmail) {
+          setPhase('invalid')
+          return
+        }
+        setEmail(invitedEmail)
+        setMode(emailBody?.registered === true ? 'login' : 'signup')
+        const sessionResponse = await fetch(`${BACKEND_API_BASE_URL}/user-service/user/session`, {
+          credentials: 'include',
+          signal: controller.signal,
+        })
+        if (sessionResponse.ok) {
+          const session = await sessionResponse.json().catch(() => null)
+          if (session?.authenticated === true) {
+            const accepted = await acceptInvitation(token, controller.signal)
+            if (accepted === 'done' || accepted === 'already') return
+            if (accepted === '로그인한 계정이 초대 메일과 다릅니다.') {
+              try {
+                await logout()
+              } catch {
+                if (!controller.signal.aborted) setPhase('error')
+                return
+              }
+              if (controller.signal.aborted) return
+              setResult('')
+              setPhase('form')
+              return
+            }
+            if (accepted !== 'session') {
+              setPhase('error')
+              return
+            }
+          }
+        }
+        setPhase('form')
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        setPhase('invalid')
+      }
+    }
+
+    load()
+    return () => controller.abort()
+  }, [token])
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -225,9 +243,15 @@ function InvitationAcceptPage() {
             </Link>
           </div>
         )}
+        {phase === 'error' && (
+          <div className="grid w-full gap-4 rounded-lg border border-line bg-label p-6 shadow-sm sm:gap-5 sm:p-8">
+            <h2 className="text-xl font-semibold text-brand sm:text-2xl">초대를 수락할 수 없습니다</h2>
+            <p className="text-sm text-ink sm:text-base">{result || '초대 수락에 실패했습니다.'}</p>
+          </div>
+        )}
         {phase === 'form' && (
           <form onSubmit={handleSubmit} className="grid w-full gap-4 rounded-lg border border-line bg-label p-6 shadow-sm sm:gap-5 sm:p-8">
-            <h2 className="text-xl font-semibold text-brand sm:text-2xl">초대 수락</h2>
+            <h2 className="text-xl font-semibold text-brand sm:text-2xl">{mode === 'signup' ? '비밀번호 설정' : '로그인'}</h2>
             <p className="text-sm text-ink sm:text-base">{email}</p>
             <label htmlFor="password" className="grid gap-1.5 text-sm font-medium text-ink sm:text-base">
               비밀번호
@@ -264,18 +288,6 @@ function InvitationAcceptPage() {
             >
               {submitting ? '처리 중' : mode === 'signup' ? '가입하고 수락' : '로그인하고 수락'}
             </button>
-            <button
-              type="button"
-              className="text-sm font-semibold text-brand"
-              onClick={() => {
-                setMode(mode === 'signup' ? 'login' : 'signup')
-                setResult('')
-                setPassword('')
-                setPasswordConfirm('')
-              }}
-            >
-              {mode === 'signup' ? '이미 계정이 있습니다' : '계정을 새로 만듭니다'}
-            </button>
             <div className="flex items-center gap-3">
               <span className="h-px flex-1 bg-line" />
               <span className="text-sm text-tool">또는</span>
@@ -288,7 +300,7 @@ function InvitationAcceptPage() {
             >
               <span className="gsi-material-button-content-wrapper">
                 <GoogleLogo />
-                <span className="gsi-material-button-contents">Google로 로그인</span>
+                <span className="gsi-material-button-contents">{mode === 'signup' ? 'Google로 가입' : 'Google로 로그인'}</span>
               </span>
             </a>
             <a
@@ -299,7 +311,7 @@ function InvitationAcceptPage() {
               <span className="absolute left-1 flex">
                 <NaverLogo />
               </span>
-              <span className="text-sm font-medium text-white">네이버 로그인</span>
+              <span className="text-sm font-medium text-white">{mode === 'signup' ? '네이버로 가입' : '네이버 로그인'}</span>
             </a>
             {result !== '' && (
               <p className="min-w-0 rounded-lg border border-line bg-white p-3 text-sm">{result}</p>
