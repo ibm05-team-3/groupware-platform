@@ -90,9 +90,15 @@ public class AssignmentRepository {
         Map.of("tenant", tenant, "structure", structure, "ids", ids), (rs, n) -> new AssignmentPreviewQuery.Element(
             rs.getLong("id"), rs.getString("code"), rs.getString("name"), rs.getString("kind"),
             rs.getString("calc_type"), YN.convertToEntityAttribute(rs.getString("taxable_yn")),
-            rs.getObject("nontax_limit", Long.class), YN.convertToEntityAttribute(rs.getString("system_yn")),
+            nullableWon(rs, "nontax_limit"), YN.convertToEntityAttribute(rs.getString("system_yn")),
             YN.convertToEntityAttribute(rs.getString("use_yn")), YN.convertToEntityAttribute(rs.getString("required_yn")),
-            rs.getObject("default_amount", Long.class), rs.getBigDecimal("rate")));
+            nullableWon(rs, "default_amount"), rs.getBigDecimal("rate")));
+  }
+
+  /** NUMERIC으로 저장된 선택 금액을 null을 유지해 원 단위 정수로 읽는다. */
+  private static Long nullableWon(ResultSet rs, String column) throws SQLException {
+    var value = rs.getBigDecimal(column);
+    return value == null ? null : value.longValueExact();
   }
 
   /** 체계에 포함된 항목과 제외 불가 여부를 읽는다. 부모 체계를 잠근 다음 호출한다. */

@@ -19,8 +19,9 @@ public final class WithholdingCalculator {
     long tableTax = 0;
     String basis = "770천원 미만";
     if (thousands >= 770) {
-      var row = table.rows().find(Math.min(thousands, 10_000)).orElseThrow(
-          () -> new MissingRuleException(Math.min(thousands, 10_000) + "천원 간이세액표 구간"));
+      var row = table.rows().find(Math.min(thousands, 10_000))
+          .filter(candidate -> thousands < 10_000 || candidate.salaryFrom() == 10_000)
+          .orElseThrow(() -> new MissingRuleException(Math.min(thousands, 10_000) + "천원 간이세액표 구간"));
       int family = input.taxFamilyCount();
       var amounts = row.taxByFamily();
       long familyTax = amounts.get(Math.min(family, 11) - 1);

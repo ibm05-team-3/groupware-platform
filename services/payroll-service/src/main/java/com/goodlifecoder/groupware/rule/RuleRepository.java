@@ -5,6 +5,7 @@ import static com.goodlifecoder.groupware.rule.RuleSnapshot.*;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.support.SqlArrayValue;
 import org.springframework.stereotype.Repository;
 
 /** 기준일로 공통 세액표·보험 요율을 조회해 계산기의 입력을 구성한다. 세 테이블은 모든 회사가 공유한다. */
@@ -102,6 +104,72 @@ public class RuleRepository {
         (rs, n) -> insuranceRate(rs));
   }
 
+  /** 시행일 전체를 중복 없이 등록하기 위해 다른 기준표 쓰기를 트랜잭션 종료까지 대기시킨다. */
+  boolean taxDateExistsForWrite(LocalDate date) {
+    jdbc.getJdbcTemplate().execute("LOCK TABLE payroll_tax_table_rows IN SHARE ROW EXCLUSIVE MODE");
+    return Boolean.TRUE.equals(jdbc.queryForObject("""
+        SELECT EXISTS(SELECT 1 FROM payroll_tax_table_rows WHERE effective_date = :date)
+        """, Map.of("date", date), Boolean.class));
+  }
+
+  /** 검증한 시행일의 전체 행을 PostgreSQL 정수 배열로 일괄 삽입한다. */
+  void insertTaxRows(LocalDate date, List<TaxRow> rows) {
+    var batch = rows.stream().map(row -> new MapSqlParameterSource("date", date)
+        .addValue("from", row.salaryFrom()).addValue("to", row.salaryTo())
+        .addValue("family", new SqlArrayValue("integer", row.taxByFamily().toArray())))
+        .toArray(MapSqlParameterSource[]::new);
+    jdbc.batchUpdate("""
+        INSERT INTO payroll_tax_table_rows(effective_date, salary_from, salary_to, tax_by_family)
+        VALUES (:date, :from, :to, :family)
+        """, batch);
+  }
+
+  /** 본사 일괄 저장끼리 기간 상태가 엇갈리지 않도록 쓰기를 잠그고 변경 전 목록을 읽는다. */
+  List<InsuranceRate> lockInsuranceRates() {
+    jdbc.getJdbcTemplate().execute("LOCK TABLE payroll_insurance_rates IN SHARE ROW EXCLUSIVE MODE");
+    return jdbc.query("SELECT * FROM payroll_insurance_rates ORDER BY id", (rs, n) -> insuranceRate(rs));
+  }
+
+  /** 대상의 ID로 제거하고 키 변경 후 재삽입에 필요한 원래 생성 시각을 반환한다. */
+  OffsetDateTime removeInsuranceRate(long id) {
+    return jdbc.queryForObject("DELETE FROM payroll_insurance_rates WHERE id = :id RETURNING created_at",
+        Map.of("id", id), OffsetDateTime.class);
+  }
+
+  /** 새 요율을 쓰거나, 동일 배치에서 키가 바뀐 기존 행의 ID·생성 시각을 보존한다. */
+  void insertInsuranceRate(InsuranceRate rate, OffsetDateTime createdAt) {
+    var params = rateParams(rate);
+    if (createdAt == null) {
+      jdbc.update("""
+          INSERT INTO payroll_insurance_rates
+            (insurance_type, start_date, end_date, employee_rate, employer_rate, base_min, base_max, remark)
+          VALUES (:type, :start, :end, :employee, :employer, :min, :max, :remark)
+          """, params);
+    } else {
+      jdbc.update("""
+          INSERT INTO payroll_insurance_rates
+            (id, insurance_type, start_date, end_date, employee_rate, employer_rate, base_min, base_max, remark, created_at)
+          VALUES (:id, :type, :start, :end, :employee, :employer, :min, :max, :remark, :created)
+          """, params.addValue("created", createdAt));
+    }
+  }
+
+  /** 보험·시작일 키가 그대로인 행의 요율과 기간을 ID로 수정한다. */
+  void updateInsuranceRate(InsuranceRate rate) {
+    jdbc.update("""
+        UPDATE payroll_insurance_rates SET end_date = :end, employee_rate = :employee,
+          employer_rate = :employer, base_min = :min, base_max = :max, remark = :remark, updated_at = now()
+        WHERE id = :id
+        """, rateParams(rate));
+  }
+
+  private MapSqlParameterSource rateParams(InsuranceRate rate) {
+    return new MapSqlParameterSource("id", rate.id()).addValue("type", rate.insuranceType().name())
+        .addValue("start", rate.startDate()).addValue("end", rate.endDate())
+        .addValue("employee", rate.employeeRate()).addValue("employer", rate.employerRate())
+        .addValue("min", rate.baseMin()).addValue("max", rate.baseMax()).addValue("remark", rate.remark());
+  }
+
   /** 고정된 내부 테이블 이름에만 적용하며 사용자 입력은 기준일 파라미터로 전달한다. */
   private LocalDate latestDate(String table, LocalDate date, String label) {
     String sql = "SELECT max(effective_date) FROM " + table;
@@ -115,7 +183,13 @@ public class RuleRepository {
     return new InsuranceRate(rs.getLong("id"), InsuranceType.valueOf(rs.getString("insurance_type")),
         rs.getObject("start_date", LocalDate.class), rs.getObject("end_date", LocalDate.class),
         rs.getBigDecimal("employee_rate"), rs.getBigDecimal("employer_rate"),
-        rs.getObject("base_min", Long.class), rs.getObject("base_max", Long.class), rs.getString("remark"));
+        nullableWon(rs, "base_min"), nullableWon(rs, "base_max"), rs.getString("remark"));
+  }
+
+  /** PostgreSQL NUMERIC(15,0)을 null을 유지한 원 단위 정수로 바꾼다. */
+  private Long nullableWon(ResultSet rs, String column) throws SQLException {
+    var value = rs.getBigDecimal(column);
+    return value == null ? null : value.longValueExact();
   }
 
   public record TaxVersion(LocalDate effectiveDate, long rows) {}
