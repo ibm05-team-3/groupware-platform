@@ -1,0 +1,92 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: hr-service
+  profiles:
+    active: local          # 실제 PostgreSQL로 실행할 때는 postgres 로 변경
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  mvc:
+    problemdetails:
+      enabled: true        # 에러 응답을 ProblemDetail 형식으로
+  # 직원 사진 업로드 크기 제한 (기본 1MB → 5MB). 화면에서도 같은 크기로 먼저 막는다
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+# 액세스 토큰(JWT) 검증: user-service 가 ES256 으로 서명. 여기는 공개 키만 둔다 (비밀 키는 user-service 만 가짐)
+# 이름·환경 변수(JWT_SECRET)는 user-service 설정과 맞춤 → 배포 때 같은 값을 넣으면 된다. 기본값은 개발용 공개 키
+auth:
+  access-token-issuer: user-service
+  access-token-public: ${JWT_SECRET:-----BEGIN PUBLIC KEY-----MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7wOxzOM9xtHw9RvbS19kvJeoioQxiI9vA5BfCEUAkO4bzjy+ODGws6oL7Vv6Dv0YXGdwLqmIkrn6RKujHYoH7g==-----END PUBLIC KEY-----}
+
+---
+# 로컬: DB 설치 없이 H2 파일 DB (PostgreSQL 호환 모드, 테이블 자동 생성)
+# 서버를 다시 켜도 데이터가 남는다. 처음부터 다시 하려면 서버를 끄고 build/h2 폴더를 지운다 (그러면 샘플 데이터가 다시 들어감)
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    # jdbc:p6spy: 를 앞에 붙이면 p6spy 가 H2 드라이버를 감싸 실행 SQL 을 ? 대신 실제 값으로 찍는다 (spy.properties)
+    url: jdbc:p6spy:h2:file:./build/h2/hrdb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;LOCK_TIMEOUT=10000
+    driver-class-name: com.p6spy.engine.spy.P6SpyDriver
+    username: sa
+    password:
+    # (메모리 DB 를 쓰던 때) 테이블을 만든 DB 연결이 닫히면 CHECK 제약 검사가 "The database has been closed" 로 실패해
+    # 서버를 켜고 30분(Hikari 기본 연결 수명) 뒤부터 행 추가가 409 였다. 파일 DB 에서도 해가 없어 그대로 둔다.
+    hikari:
+      max-lifetime: 0
+  jpa:
+    hibernate:
+      # 있는 테이블·데이터는 두고 엔티티에 새로 생긴 테이블·컬럼만 추가한다 (create 는 켤 때마다 지움).
+      # 컬럼 삭제·타입 변경·enum 값 추가(CHECK 제약)는 반영하지 않는다 → 엔티티에서 NOT NULL 컬럼을 지웠거나
+      # enum 에 값을 추가했으면 서버를 끄고 build/h2 를 지운 뒤 다시 켠다 (안 그러면 저장이 409)
+      ddl-auto: update
+    # SQL 은 p6spy 가 값까지 넣어 찍으므로 Hibernate 자체 SQL 출력은 끈다 (두 번 찍히지 않게)
+    show-sql: false
+  # devtools 의 LiveReload 서버(35729)는 server.address 와 상관없이 모든 네트워크 주소에 열린다 → 끈다.
+  # (프론트 새로고침은 Vite 가 하므로 필요 없음. 코드 변경 시 자동 재시작은 그대로 동작)
+  devtools:
+    livereload:
+      enabled: false
+
+# 로컬 개발 서버는 내 PC 에서만 열리게 한다 (기본값은 모든 네트워크 주소라 같은 사내망에서 API 를 직접 부를 수 있음)
+server:
+  address: 127.0.0.1
+
+# 로그인(JWT)이 나오기 전까지 사용할 고정 테넌트 (팀장 승인)
+# 운영 환경에는 이 값을 절대 넣지 않는다 → 값이 없으면 고정 테넌트가 동작하지 않음
+hr:
+  tenant:
+    fixed-id: 00000000-0000-0000-0000-000000000001
+  # 직원 사진 저장 폴더 (build/ 아래라 git 에 안 들어감). 오브젝트 스토리지 확정 전 임시
+  storage:
+    dir: build/storage
+
+---
+# 실제 PostgreSQL: src/main/resources/db/schema-dev.sql 로 테이블을 먼저 만들고 실행
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  # 접속 정보는 환경 변수로 받는다 (배포 환경은 K8s Secret 등으로 주입).
+  # 환경 변수가 없으면 콜론(:) 뒤 기본값 = 로컬 개발용 PostgreSQL
+  datasource:
+    url: ${HR_DB_URL:jdbc:postgresql://localhost:5432/hr_service}
+    username: ${HR_DB_USERNAME:postgres}
+    password: ${HR_DB_PASSWORD:postgres}
+    hikari:
+      # 행 잠금(FOR UPDATE 등)을 10초까지만 기다린다. PostgreSQL 기본은 무한 대기 → 앞 요청이 오래 걸리면 뒤 요청이 멈춤.
+      # 넘으면 잠금 오류(55P03) → GlobalExceptionHandler 가 409 "다른 처리가 같은 데이터를 바꾸는 중" (로컬 H2 의 LOCK_TIMEOUT=10000 과 같게)
+      connection-init-sql: SET lock_timeout = '10s'
+  jpa:
+    hibernate:
+      ddl-auto: validate   # 엔티티와 테이블이 안 맞으면 실행 시 에러로 알려줌
+# hr.tenant.fixed-id 는 넣지 않는다: 있으면 토큰 없는 요청이 인증 없이 통과 (공통 규칙 v13 "각 서비스가 인증")

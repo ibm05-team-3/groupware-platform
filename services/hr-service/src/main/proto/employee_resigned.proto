@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package groupware.hr;
+
+option java_multiple_files = true;
+option java_package = "com.goodlifecoder.groupware.hr.event";
+
+// 퇴사 — 멤버십 해제 요청. 토픽 hr.employee.resigned, 키 tenant_id
+// 명세: Confluence 「hr-service API 요청 명세서 (서버 요청)」. 받는 쪽: user-service
+message EmployeeResigned {
+  string event_id = 1;     // UUID. 같은 메시지를 두 번 받으면 한 번만 처리
+  string tenant_id = 2;    // UUID
+  string user_id = 3;      // UUID, 퇴사 전 employees.user_id
+  int64 employee_id = 4;   // employees.id
+  string resign_date = 5;  // YYYY-MM-DD
+  string occurred_at = 6;  // ISO-8601
+}

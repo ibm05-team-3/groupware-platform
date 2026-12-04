@@ -1,0 +1,64 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.1.1'
+    id 'io.spring.dependency-management' version '1.1.7'
+    // src/main/proto 의 .proto → Java 클래스 생성 (Kafka 메시지, 팀 규칙: proto)
+    id 'com.google.protobuf' version '0.9.6'
+}
+
+group = 'com.goodlifecoder.groupware'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Spring Boot 4: 기능별 스타터 (예전 spring-boot-starter-web → webmvc)
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    // 서비스 간 비동기: 퇴사 시 멤버십 해제 요청 (EmployeeResignedPublisher)
+    implementation 'org.springframework.boot:spring-boot-starter-kafka'
+    implementation 'com.google.protobuf:protobuf-java'
+
+    // 로컬 개발용: 코드 저장 → VS Code 자동 컴파일(bin/main) → 클래스가 바뀌면 백엔드 자동 재시작. jar·운영 배포에는 들어가지 않음
+    // 의존성(이 파일)이 바뀐 경우는 자동 재시작으로 새 jar 를 못 읽는다 → Java: Reload Projects 후 F5 로 다시 실행
+    developmentOnly 'org.springframework.boot:spring-boot-devtools'
+
+    // 로컬 SQL 로그: ? 자리에 실제 값을 넣은 SQL 출력. local 프로필의 datasource url(jdbc:p6spy:...)일 때만 동작
+    // 운영 jar 에는 넣지 않는다 (SQL 값에 개인정보가 있어 실수로라도 로그에 남지 않게). 컴파일(SqlLogFormatter)·F5 실행·테스트에만
+    compileOnly 'p6spy:p6spy:3.9.1'
+    developmentOnly 'p6spy:p6spy:3.9.1'
+    testImplementation 'p6spy:p6spy:3.9.1'
+
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    runtimeOnly 'org.postgresql:postgresql'   // 팀 DB: PostgreSQL 17
+    runtimeOnly 'com.h2database:h2'           // 로컬 테스트용 (DB 설치 없이 실행)
+
+    // Spring Boot 4: 스타터마다 짝이 되는 테스트 스타터
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+protobuf {
+    protoc {
+        // 생성 코드와 실행 라이브러리(protobuf-java) 버전을 맞춘다 (다르면 실행 시 버전 검사에서 실패)
+        artifact = "com.google.protobuf:protoc:${dependencyManagement.importedProperties['protobuf-java.version']}"
+    }
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    // 테스트는 local 프로필(p6spy)로 돌아 SQL 이 실제 값(이름·연락처 등)까지 찍힌다 → 테스트 로그에는 남기지 않음
+    systemProperty 'logging.level.p6spy', 'OFF'
+}
