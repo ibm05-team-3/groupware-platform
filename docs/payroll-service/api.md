@@ -825,10 +825,10 @@ Request `{ "payslipIds": [3001, 3002], "channels": ["APP", "EMAIL"] }` → 200 `
 
 | 대상 API | 권한 (호출하는 사용자 토큰에 필요) | 쓰는 곳 |
 |---|---|---|
-| `GET /hr-service/internal/hr/employees?status=&departmentId=&employmentTypeCode=&keyword=&page=&size=` | `hr:listEmployeeSummaries` | 3-1 직원별 급여 목록 (size 최대 200, 사번 순) |
-| `GET /hr-service/internal/hr/employees?ids=1,2,3` | `hr:listEmployeeSummaries` | 3-4 일괄 배정 직원 확인, 정산 대상·스냅샷 (최대 200개, 없는 id는 빠짐) |
+| `GET /hr-service/internal/hr/employees?departmentId=&employmentTypeCode=&keyword=&page=&size=` | `hr:listEmployeeSummaries` | 3-1 직원별 급여 목록 (size 최대 200, 사번 순) · HR 구현 예정 |
+| `GET /hr-service/internal/hr/employees?ids=1,2,3` | `hr:listEmployeeSummaries` | 3-4 일괄 배정 직원 확인, 정산 대상·스냅샷 (최대 200개, 없는 id는 빠짐) · HR 구현 예정 |
 | `GET /hr-service/internal/hr/employees?date=YYYY-MM-DD&page=` | `hr:listEmployeeSummaries` | 5-2·5-6 정산 대상 — 그날 재직자 + `onLeave` |
-| `GET /hr-service/internal/hr/employees/{id}` | `hr:getEmployeeSummary` | 3-2 직원 상세 (다른 회사·없음 404) |
+| `GET /hr-service/internal/hr/employees/{id}` | `hr:getEmployeeSummary` | 3-2 직원 상세 (다른 회사·없음 404) · HR 구현 예정 |
 | `GET /hr-service/internal/hr/employees/{id}/leave-periods?from=&to=` | `hr:getEmployeeSummary` | 휴직 기간 (일할 계산 — 2차 검토) |
 | `GET /hr-service/hr/departments` · `GET /hr-service/hr/grades` | `hr:listDepartments` · `hr:listGrades` | 조회 조건 콤보 |
 | `GET /hr-service/internal/hr/employees/me/id` | `hr:getMyId` (tenant_member, hr가 넣음) | 6-6~6-8 내 명세서 — 연결 없으면 404 → `MY_EMPLOYEE_NOT_LINKED` |
@@ -836,7 +836,8 @@ Request `{ "payslipIds": [3001, 3002], "channels": ["APP", "EMAIL"] }` → 200 `
 | (알림) 명세서 발송 알림·메일 | 확인 필요 | 6-4 |
 
 - 직원 응답 필드: `id, userId, empNo, name, status, hireDate, resignDate, departmentId·Name, positionId·Name, gradeId·Name, employmentTypeCode`. 생년월일·주소·연락처는 오지 않는다.
-- 어댑터는 목록의 `status=ACTIVE,ON_LEAVE`와 `{content,page,size,totalElements,totalPages}`를 가정한다. `ids` 응답은 배열 또는 `content` 배열로 읽는다. 새 필드는 무시하고 이름·부서 등의 null을 허용한다.
+- HR 답변으로 확인(status 생략 = 재직+휴직). 단일 상태가 필요한 경우에만 `status=값`을 보낸다.
+- 확인 필요인 응답 형식은 목록의 `{content,page,size,totalElements,totalPages}`와 `ids`의 배열 또는 `content` 배열이다. 새 필드는 무시하고 이름·부서 등의 null을 허용한다.
 - 연결·읽기 제한은 각각 3초다. HR 오류는 상태 코드만 사용한다. 404 상세는 급여의 `EMPLOYEE_NOT_FOUND`, 401·403은 403 `ACCESS_DENIED`, 연결·타임아웃·5xx는 503 `SERVICE_UNAVAILABLE`이다.
 - 퇴사 5년 지난 직원은 `id·status`만 오고 나머지 null — 스냅샷이 있는 정산 화면은 스냅샷 값을 쓴다.
 - hr는 입사·퇴사 등 이벤트를 보내지 않는다(퇴사 `hr.employee.resigned`만 있음). 급여는 필요할 때 위 API로 조회하고, 확정 때 스냅샷한다.

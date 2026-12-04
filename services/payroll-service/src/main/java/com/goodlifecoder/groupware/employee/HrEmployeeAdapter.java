@@ -29,8 +29,8 @@ import tools.jackson.databind.json.JsonMapper;
  * EmployeeQueryPort → Eureka hr-service. 공통 Builder가 사용자의 검증된 원본 Bearer와
  * 연결·읽기 3초 제한을 적용하며 HR은 전달받은 JWT의 tenant_id로 직원을 제한한다.
  * 확인 필요(hr-service 코드 미확인, 12-02 서버 요청 명세서 기준).
- * 재직·휴직은 status에 쉼표로 함께 전달하고, 페이지는 content/page/size/totalElements/totalPages,
- * ids 응답은 배열 또는 content가 있는 응답으로 읽는다.
+ * HR 답변으로 확인(status 생략 = 재직+휴직). 목록·상세·ID 일괄 조회는 HR 구현 예정이다.
+ * 페이지는 content/page/size/totalElements/totalPages, ids 응답은 배열 또는 content로 가정한다.
  */
 @Component
 @ConditionalOnProperty(name = "payroll.employee.source", havingValue = "hr", matchIfMissing = true)
@@ -49,11 +49,17 @@ public class HrEmployeeAdapter implements EmployeeQueryPort {
   /** 화면 필터와 페이지를 HR에 전달한다. 급여 회사는 전달되는 JWT에서 HR이 읽는다. */
   @Override
   public Page list(UUID tenant, Filter filter, int page, int size) {
-    var result = call(() -> client.list("ACTIVE,ON_LEAVE", filter.departmentId(),
+    return search(filter, page, size, null);
+  }
+
+  /** 기본 목록은 상태를 생략하고, 한 상태만 조회할 때는 해당 값 하나를 HR에 보낸다. */
+  Page search(Filter filter, int page, int size, EmployeeStatus status) {
+    var result = call(() -> client.list(status == null ? null : status.name(), filter.departmentId(),
         filter.employmentTypeCode(), filter.keyword(), page, size), false);
     if (result.content() == null) throw unavailable();
     return new Page(result.content().stream()
-        .filter(row -> "ACTIVE".equals(row.status()) || "ON_LEAVE".equals(row.status())).toList(),
+        .filter(row -> status == null ? "ACTIVE".equals(row.status()) || "ON_LEAVE".equals(row.status())
+            : status.name().equals(row.status())).toList(),
         result.totalElements(), result.totalPages());
   }
 
@@ -110,10 +116,12 @@ public class HrEmployeeAdapter implements EmployeeQueryPort {
   @JsonIgnoreProperties(ignoreUnknown = true)
   record HrPage(List<Employee> content, int page, int size, long totalElements, int totalPages) {}
 
+  enum EmployeeStatus { ACTIVE, ON_LEAVE, RESIGNED }
+
   @HttpExchange("/internal/hr/employees")
   interface HrEmployees {
     @GetExchange
-    HrPage list(@RequestParam String status, @RequestParam(required = false) Long departmentId,
+    HrPage list(@RequestParam(required = false) String status, @RequestParam(required = false) Long departmentId,
         @RequestParam(required = false) String employmentTypeCode,
         @RequestParam(required = false) String keyword, @RequestParam int page, @RequestParam int size);
 

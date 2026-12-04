@@ -46,8 +46,7 @@ class HrEmployeeAdapterTest {
       var server = MockRestServiceServer.bindTo(builder).build();
       server.expect(requestTo(org.hamcrest.Matchers.startsWith(PATH + "?")))
           .andExpect(header("Authorization", "Bearer original-user-jwt"))
-          .andExpect(queryParam("status", org.hamcrest.Matchers.anyOf(
-              org.hamcrest.Matchers.is("ACTIVE,ON_LEAVE"), org.hamcrest.Matchers.is("ACTIVE%2CON_LEAVE"))))
+          .andExpect(request -> assertThat(request.getURI().getRawQuery()).doesNotContain("status="))
           .andExpect(queryParam("departmentId", "10")).andExpect(queryParam("employmentTypeCode", "REGULAR"))
           .andExpect(queryParam("keyword", "E100")).andExpect(queryParam("page", "1")).andExpect(queryParam("size", "20"))
           .andRespond(withSuccess("""
@@ -58,6 +57,11 @@ class HrEmployeeAdapterTest {
           "{\"id\":1006,\"status\":\"RESIGNED\",\"extra\":true}", MediaType.APPLICATION_JSON));
       server.expect(requestTo(org.hamcrest.Matchers.startsWith(PATH + "?ids="))).andRespond(withSuccess(
           "{\"content\":[{\"id\":1001,\"status\":\"ACTIVE\"}]}", MediaType.APPLICATION_JSON));
+      server.expect(requestTo(org.hamcrest.Matchers.startsWith(PATH + "?")))
+          .andExpect(queryParamList("status", org.hamcrest.Matchers.contains("ON_LEAVE")))
+          .andRespond(withSuccess("""
+              {"content":[{"id":1005,"status":"ON_LEAVE"}],"page":0,"size":20,"totalElements":1,"totalPages":1}
+              """, MediaType.APPLICATION_JSON));
       var adapter = new HrEmployeeAdapter(builder);
       var page = adapter.list(tenant, new EmployeeQueryPort.Filter(10L, "REGULAR", "E100"), 1, 20);
       assertThat(page.totalElements()).isEqualTo(21);
@@ -67,6 +71,9 @@ class HrEmployeeAdapterTest {
           assertThat(employee.departmentName()).isNull());
       assertThat(adapter.findByIds(tenant, List.of(1001L, 9999L)))
           .extracting(EmployeeQueryPort.Employee::id).containsExactly(1001L);
+      assertThat(adapter.search(new EmployeeQueryPort.Filter(null, null, null), 0, 20,
+          HrEmployeeAdapter.EmployeeStatus.ON_LEAVE).content())
+          .extracting(EmployeeQueryPort.Employee::id).containsExactly(1005L);
       server.verify();
     });
   }
