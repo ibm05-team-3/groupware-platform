@@ -1,0 +1,20 @@
+meta {
+  name: 다시 불러와도 포함 체크 유지
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/lines?step=TARGET
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const l5 = res.body.content.find(l => l.employeeId === 1005);
+  test("1005 포함 유지", () => expect(l5.included).to.equal(true));
+}

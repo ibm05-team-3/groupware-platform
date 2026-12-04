@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 같은 달 정기 정산
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs
+  body: json
+  auth: none
+}
+
+body:json {
+  { "runType": "REGULAR", "payMonth": "{{payMonth}}", "structureId": {{runStructureId}} }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq REGULAR_RUN_EXISTS
+}

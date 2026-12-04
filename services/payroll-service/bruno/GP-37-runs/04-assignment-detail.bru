@@ -1,0 +1,25 @@
+meta {
+  name: 1005 배정 상태 확인
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/payroll/assignments/employees/1005
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const cur = res.body.current;
+  bru.setVar('a1005Start', cur ? cur.startDate : '2026-01-01');
+  bru.setVar('a1005Version', cur ? cur.version : 'null');
+}
+
+docs {
+  배정이 있으면 그 시작일로 다시 저장(같은 날 = 정정, 이력 안 늘어남), 없으면 2026-01-01부터 새로 배정.
+}

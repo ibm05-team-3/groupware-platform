@@ -1,0 +1,24 @@
+meta {
+  name: ④ 확정
+  type: http
+  seq: 40
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/confirm
+  body: json
+  auth: none
+}
+
+body:json {
+  { "force": false, "reason": null, "version": {{runVersion}} }
+}
+
+tests {
+  // 확인 필요 건이 없으면 바로 200, 있으면(직전 달 정산과 5% 이상 차이 등) 409 → 41에서 사유와 함께 확정
+  test("200 확정 또는 409 UNRESOLVED_WARNINGS", () => {
+    if (res.status === 200) expect(res.body.status).to.equal('CONFIRMED');
+    else { expect(res.status).to.equal(409); expect(res.body.code).to.equal('UNRESOLVED_WARNINGS'); }
+  });
+  bru.setVar('confirmed', res.status === 200 ? 'Y' : '');
+}
