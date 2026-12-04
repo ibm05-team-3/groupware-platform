@@ -1,0 +1,42 @@
+package com.goodlifecoder.groupware.assignment;
+
+import com.goodlifecoder.groupware.employee.EmployeeQueryPort.Filter;
+import com.goodlifecoder.groupware.security.TenantContext;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+/** 직원별 급여 화면 → 토큰 회사와 권한 검사 → 급여 배정 서비스. */
+@RestController
+@RequestMapping("/payroll/assignments")
+public class AssignmentController {
+  private final AssignmentService service;
+
+  public AssignmentController(AssignmentService service) {
+    this.service = service;
+  }
+
+  /**
+   * GET /payroll-service/payroll/assignments, payroll:getAssignments.
+   * 직원·급여 필터와 page/size → 현재 배정이 붙은 페이지 200.
+   * 400 VALIDATION_FAILED/TOO_MANY_EMPLOYEES, 401/403, 503 SERVICE_UNAVAILABLE.
+   */
+  @GetMapping
+  @PreAuthorize("@perm.has('payroll:getAssignments')")
+  public AssignmentView.Page list(@RequestParam(required = false) Long departmentId,
+      @RequestParam(required = false) String employmentType, @RequestParam(required = false) String status,
+      @RequestParam(required = false) String q, @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "20") int size) {
+    return service.list(TenantContext.current().tenantId(), new Filter(departmentId, employmentType, q),
+        status, page, size);
+  }
+
+  /**
+   * GET /payroll-service/payroll/assignments/employees/{employeeId}, payroll:getAssignments.
+   * 토큰 회사·직원 ID → 200 HR 직원 및 현재 배정·이력, 404 EMPLOYEE_NOT_FOUND, 401/403/503.
+   */
+  @GetMapping("/employees/{employeeId}")
+  @PreAuthorize("@perm.has('payroll:getAssignments')")
+  public AssignmentView.Detail detail(@PathVariable long employeeId) {
+    return service.detail(TenantContext.current().tenantId(), employeeId);
+  }
+}
