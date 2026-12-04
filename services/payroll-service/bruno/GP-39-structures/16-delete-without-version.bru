@@ -1,0 +1,16 @@
+meta {
+  name: 실패 — 삭제 version 누락
+  type: http
+  seq: 16
+}
+
+delete {
+  url: {{baseUrl}}/payroll/structures/{{structureId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}

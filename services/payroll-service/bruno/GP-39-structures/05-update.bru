@@ -1,0 +1,53 @@
+meta {
+  name: 급여 체계 수정 (항목 변경·삭제)
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/payroll/structures/{{structureId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "{{structureName}}",
+    "payType": "MONTHLY",
+    "annualInput": true,
+    "payDayRule": "NEXT_MONTH_05",
+    "periodStartDay": 1,
+    "attendanceMode": "MANUAL",
+    "payslipFooter": "문의: 인사팀",
+    "use": true,
+    "version": {{structureVersion}},
+    "items": [
+      { "elementId": {{basePayId}}, "required": true, "sortOrder": 10 },
+      { "elementId": {{mealId}}, "defaultAmount": 220000, "sortOrder": 20 }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.items.length: eq 2
+  res.body.payDayRule: eq NEXT_MONTH_05
+}
+
+tests {
+  const b = res.body;
+  test("version + 1", function() { expect(b.version).to.equal(Number(bru.getVar('structureVersion')) + 1); });
+  test("식대 금액 변경, 국민연금 빠짐", function() {
+    expect(b.items.find(i => i.elementCode === 'MEAL').defaultAmount).to.equal(220000);
+    expect(b.items.some(i => i.elementCode === 'NATIONAL_PENSION')).to.equal(false);
+  });
+  test("남는 항목(기본급)의 id 유지", function() {
+    expect(b.items.find(i => i.elementCode === 'BASE_PAY').id).to.equal(Number(bru.getVar('baseItemId')));
+  });
+  bru.setVar('oldStructureVersion', bru.getVar('structureVersion'));
+  bru.setVar('structureVersion', b.version);
+}
+
+docs {
+  [저장] — 폼 + 항목 전체를 보냄. 항목은 elementId 기준으로 비교해 변경·추가·삭제, 남는 항목 id 유지.
+}

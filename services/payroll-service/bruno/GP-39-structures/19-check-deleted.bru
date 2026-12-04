@@ -1,0 +1,16 @@
+meta {
+  name: 삭제 확인
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/payroll/structures/{{structureId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+  res.body.code: eq RESOURCE_NOT_FOUND
+}
