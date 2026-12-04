@@ -1,0 +1,45 @@
+meta {
+  name: 정산용 체계 만들기 (없을 때만)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/payroll/structures
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  if (bru.getVar('runStructureId')) bru.runner.skipRequest();
+}
+
+body:json {
+  {
+    "name": "BRU 정산 체계",
+    "payType": "MONTHLY",
+    "annualInput": false,
+    "payDayRule": "THIS_MONTH_25",
+    "periodStartDay": 1,
+    "attendanceMode": "MANUAL",
+    "items": [
+      { "elementId": {{basePayId}}, "required": true, "sortOrder": 10 },
+      { "elementId": {{overtimeId}}, "sortOrder": 30 },
+      { "elementId": {{nightId}}, "sortOrder": 40 },
+      { "elementId": {{pensionId}}, "required": true, "sortOrder": 200 },
+      { "elementId": {{healthId}}, "required": true, "sortOrder": 210 },
+      { "elementId": {{ltcId}}, "required": true, "sortOrder": 220 },
+      { "elementId": {{employmentId}}, "required": true, "sortOrder": 230 },
+      { "elementId": {{incomeTaxId}}, "required": true, "sortOrder": 240 },
+      { "elementId": {{localTaxId}}, "required": true, "sortOrder": 250 }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  bru.setVar('runStructureId', res.body.id);
+}

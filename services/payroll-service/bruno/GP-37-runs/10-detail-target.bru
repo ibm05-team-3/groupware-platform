@@ -1,0 +1,22 @@
+meta {
+  name: 정산 상세 (① 대상)
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{runId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq TARGET
+}
+
+tests {
+  test("미배정 경고 1건 이상 (1004)", () => expect(res.body.summary.warnings.unassigned).to.be.at.least(1));
+  test("포함 인원 0 (1005는 휴직 제외로 시작)", () => expect(res.body.summary.headcount).to.equal(0));
+  bru.setVar('runVersion', res.body.version);
+}

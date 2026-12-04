@@ -1,0 +1,33 @@
+meta {
+  name: GP-37 급여 정산
+  seq: 5
+}
+
+docs {
+  # GP-37 정기 급여 정산 (화면 /payroll/runs)
+
+  **준비**
+  - IntelliJ 실행 설정 환경 변수 `PAYROLL_EMPLOYEE_SOURCE=local` (고정 직원 1001~1006)
+  - 04·05 SQL이 로컬 DB에 들어가 있어야 함 (세액표·보험 요율)
+  - 실행: `bru run --env local-direct --sandbox=developer` (엑셀 파일을 스크립트로 만들기 때문에 developer 필수)
+
+  | API | 권한 |
+  |---|---|
+  | GET /payroll/runs, /runs/{id}, /runs/{id}/lines | payroll:getRuns |
+  | POST /payroll/runs | payroll:createRun |
+  | POST lines/batch, targets/reload, attendance(template·upload), calculate | payroll:editRun |
+  | POST steps/{step}/lock·unlock, confirm | payroll:confirmRun |
+
+  **데이터 설계** (다른 폴더와 안 겹치게)
+  - 체계 'BRU 정산 체계' (기본급 필수 + 연장·야간 + 법정 공제 6개)를 찾고 없으면 만든다.
+  - 직원 **1005(휴직)**만 이 체계에 월급 3,000,000원으로 배정한다. GP-38이 쓰는 1001~1004는 건드리지 않는다.
+  - 정산은 이 체계로만 만든다 → 1005는 '휴직' 제외로 시작, 1004는 '미배정' 줄, 1001~1003은 다른 체계라 대상 아님.
+  - 귀속월은 실행마다 다른 먼 미래 달(3000년~)을 쓴다 → 같은 달 정기 정산 409와 확정 정산이 쌓이는 문제를 피함.
+
+  **정답 값** (1005, 월급 3,000,000 · 연장 10h · 야간 2h)
+  - 통상시급 3,000,000 ÷ 209 = 14,354원 (원 미만 버림)
+  - 연장 14,354 × 1.5 × 10 = 215,310 / 야간 14,354 × 0.5 × 2 = 14,354
+  - 지급 합계 3,229,664 (기본급을 3,100,000으로 고치면 3,329,664)
+
+  **엑셀**: 21번 요청이 `fixtures/generated/`에 xlsx 두 개를 만든다 (사번은 정산 줄에서 읽음). 이 폴더는 .gitignore로 커밋되지 않는다.
+}

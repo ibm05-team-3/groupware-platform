@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 사유 없이 이전 단계로
+  type: http
+  seq: 37
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/steps/ATTENDANCE/unlock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{runVersion}} }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq REASON_REQUIRED
+}

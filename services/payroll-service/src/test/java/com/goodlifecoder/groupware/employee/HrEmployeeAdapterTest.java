@@ -109,6 +109,29 @@ class HrEmployeeAdapterTest {
   }
 
   @Test
+  void readsAllDatePagesWithoutStatusFilterAndKeepsOnLeave() {
+    context.run(app -> {
+      var builder = app.getBean("serviceRestClientBuilder", RestClient.Builder.class).clone();
+      var server = MockRestServiceServer.bindTo(builder).build();
+      for (int page = 0; page < 2; page++) {
+        server.expect(requestTo(org.hamcrest.Matchers.startsWith(PATH + "?")))
+            .andExpect(queryParam("date", "2026-12-01")).andExpect(queryParam("page", String.valueOf(page)))
+            .andExpect(queryParam("size", "200"))
+            .andExpect(request -> assertThat(request.getURI().getQuery()).doesNotContain("status"))
+            .andRespond(withSuccess("""
+                {"content":[{"id":%d,"status":"ON_LEAVE","onLeave":true}],"page":%d,
+                 "size":200,"totalElements":201,"totalPages":2}
+                """.formatted(1001 + page, page), MediaType.APPLICATION_JSON));
+      }
+      var employees = new HrEmployeeAdapter(builder).findOnDate(LocalEmployeeAdapter.TEST_TENANT,
+          java.time.LocalDate.of(2026, 12, 1));
+      assertThat(employees).extracting(EmployeeQueryPort.Employee::id).containsExactly(1001L, 1002L);
+      assertThat(employees).allMatch(employee -> Boolean.TRUE.equals(employee.onLeave()));
+      server.verify();
+    });
+  }
+
+  @Test
   void mapsStatusWithoutReadingBodyAndAppliesThreeSecondTimeouts() {
     var tenant = LocalEmployeeAdapter.TEST_TENANT;
     context.run(app -> {

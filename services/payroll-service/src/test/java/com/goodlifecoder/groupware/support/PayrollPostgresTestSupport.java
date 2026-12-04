@@ -74,7 +74,12 @@ public final class PayrollPostgresTestSupport {
 
   /** 요청을 실제 보안 필터로 검증할 수 있도록 팀 클레임 형식의 ES256 토큰을 생성한다. */
   public String token(UUID tenant, String context, String... permissions) throws JOSEException {
-    var claims = new JWTClaimsSet.Builder().issuer("user-service").subject("test-member")
+    return tokenFor(tenant, context, "test-member", permissions);
+  }
+
+  /** 감사 이력이 JWT의 회원 UUID를 쓰는 API도 같은 테스트 서명 키로 호출한다. */
+  public String tokenFor(UUID tenant, String context, String subject, String... permissions) throws JOSEException {
+    var claims = new JWTClaimsSet.Builder().issuer("user-service").subject(subject)
         .claim("context", context).claim("permissions", List.of(permissions))
         .expirationTime(Date.from(Instant.now().plusSeconds(300)));
     if (tenant != null) claims.claim("tenant_id", tenant.toString());

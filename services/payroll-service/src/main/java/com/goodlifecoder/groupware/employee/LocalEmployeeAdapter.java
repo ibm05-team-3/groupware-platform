@@ -53,6 +53,16 @@ public class LocalEmployeeAdapter implements EmployeeQueryPort {
     return employees(tenant).stream().filter(employee -> employee.id() == id).findFirst();
   }
 
+  /** 입·퇴사일을 포함한 날짜 경계로 조회하고 정가을 직원의 휴직 상태를 재현한다. */
+  @Override
+  public List<Employee> findOnDate(UUID tenant, LocalDate date) {
+    return employees(tenant).stream().filter(e -> e.hireDate() != null && !e.hireDate().isAfter(date)
+        && (e.resignDate() == null || !e.resignDate().isBefore(date)))
+        .map(e -> new Employee(e.id(), e.userId(), e.empNo(), e.name(), e.status(), e.hireDate(), e.resignDate(),
+            e.departmentId(), e.departmentName(), e.positionId(), e.positionName(), e.gradeId(), e.gradeName(),
+            e.employmentTypeCode(), e.id() == 1005)).toList();
+  }
+
   /** HR 한 요청의 한도를 재현하고 퇴사자를 포함해 해당 회사에 존재하는 직원만 반환한다. */
   @Override
   public List<Employee> findByIds(UUID tenant, List<Long> ids) {

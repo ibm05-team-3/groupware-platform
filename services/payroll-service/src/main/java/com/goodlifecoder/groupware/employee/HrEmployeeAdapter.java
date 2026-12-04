@@ -1,5 +1,6 @@
 package com.goodlifecoder.groupware.employee;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -51,6 +52,20 @@ public class HrEmployeeAdapter implements EmployeeQueryPort {
   @Override
   public Optional<Employee> findById(UUID tenant, long id) {
     return Optional.ofNullable(call(() -> client.detail(id), true));
+  }
+
+  /** 날짜 조회는 상태 필터 없이 첫 페이지부터 끝까지 읽어 정산 대상 선정에 전달한다. */
+  @Override
+  public List<Employee> findOnDate(UUID tenant, LocalDate date) {
+    var employees = new ArrayList<Employee>();
+    int page = 0;
+    Page result;
+    do {
+      int requestedPage = page++;
+      result = requireContent(call(() -> client.onDate(date.toString(), requestedPage, MAX_REQUEST_SIZE), false));
+      employees.addAll(result.content());
+    } while (page < result.totalPages());
+    return List.copyOf(employees);
   }
 
   /** 최대 200개씩 ids를 보내고 페이지의 직원만 합친다. HR에 없는 ID는 결과에 포함되지 않는다. */
@@ -111,5 +126,8 @@ public class HrEmployeeAdapter implements EmployeeQueryPort {
 
     @GetExchange
     Page byIds(@RequestParam String ids);
+
+    @GetExchange
+    Page onDate(@RequestParam String date, @RequestParam int page, @RequestParam int size);
   }
 }

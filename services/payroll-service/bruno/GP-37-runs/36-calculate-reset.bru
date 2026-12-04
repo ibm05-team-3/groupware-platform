@@ -1,0 +1,24 @@
+meta {
+  name: ③ 다시 계산 (수기 값 버림)
+  type: http
+  seq: 36
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/calculate
+  body: json
+  auth: none
+}
+
+body:json {
+  { "keepEdited": false }
+}
+
+assert {
+  res.status: eq 200
+  res.body.summary.totalPayment: eq 3229664
+}
+
+tests {
+  bru.setVar('runVersion', res.body.version);
+}

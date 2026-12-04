@@ -1,0 +1,28 @@
+meta {
+  name: 실패 — 잘못된 엑셀은 전체 취소
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/attendance/upload
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  file: @file(GP-37-runs/fixtures/generated/attendance-bad.xlsx)
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq INVALID_EXCEL
+}
+
+tests {
+  test("행 번호 2·3 오류 (머리말이 1행)", () => {
+    const rows = res.body.errors.map(e => e.rowIndex);
+    expect(rows).to.include(2);
+    expect(rows).to.include(3);
+  });
+}
