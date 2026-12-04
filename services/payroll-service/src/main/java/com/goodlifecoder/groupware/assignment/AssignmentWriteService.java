@@ -98,12 +98,7 @@ public class AssignmentWriteService {
       throw AssignmentProblem.badRequest("START_DATE_BEFORE_CURRENT", "시작일을 현재 배정 시작일 이후로 입력하세요.");
     }
     var structure = repository.lockStructure(tenant, request.structureId());
-    if (structure == null || (!structure.use() && (current == null || current.structureId() != request.structureId()))) {
-      throw AssignmentProblem.invalid(List.of(new FieldError("structureId", "STRUCTURE_NOT_USABLE")));
-    }
-    boolean modeMatches = "HOURLY".equals(structure.payType()) ? "HOURLY".equals(request.inputMode())
-        : "MONTHLY".equals(request.inputMode()) || (structure.annualInput() && "ANNUAL".equals(request.inputMode()));
-    if (!modeMatches) throw AssignmentProblem.invalid(List.of(new FieldError("inputMode", "INPUT_MODE_MISMATCH")));
+    AssignmentValidation.structure(request, structure, current == null ? null : current.structureId());
 
     // 2) 새 연결에만 활성 조건을 적용한다. 기존 항목 ID는 같은 행을 수정할 때 보존한다.
     var existing = current == null ? new HashMap<Long, Long>() : repository.itemIds(tenant, current.id());
@@ -132,20 +127,7 @@ public class AssignmentWriteService {
     if (request.items().isEmpty()) return;
     var structureItems = repository.structureItems(tenant, request.structureId());
     var elements = repository.lockElements(tenant, request.items().stream().map(AssignmentRequest.Item::elementId).toList());
-    var errors = new ArrayList<FieldError>();
-    for (int index = 0; index < request.items().size(); index++) {
-      var item = request.items().get(index);
-      Long id = item.elementId();
-      String field = "items[" + index + "].elementId";
-      if (!elements.containsKey(id) || (!elements.get(id) && !existing.contains(id))) {
-        errors.add(new FieldError(field, "ELEMENT_NOT_USABLE"));
-      } else if ("ADD".equals(item.action()) == structureItems.containsKey(id)) {
-        errors.add(new FieldError(field, "INVALID_VALUE"));
-      } else if ("EXCLUDE".equals(item.action()) && Boolean.TRUE.equals(structureItems.get(id))) {
-        throw AssignmentProblem.badRequest("REQUIRED_ELEMENT_EXCLUDED", "체계의 필수 항목은 제외할 수 없습니다.");
-      }
-    }
-    if (!errors.isEmpty()) throw AssignmentProblem.invalid(errors);
+    AssignmentValidation.items(request, existing, structureItems, elements);
   }
 
   private void checkChanged(int affected) {

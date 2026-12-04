@@ -1,5 +1,6 @@
 package com.goodlifecoder.groupware.rule;
 
+import com.goodlifecoder.groupware.security.TenantContext;
 import java.time.LocalDate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -9,9 +10,11 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/payroll")
 public class RuleController {
   private final RuleReadService service;
+  private final PayrollPreviewService payrollPreview;
 
-  public RuleController(RuleReadService service) {
+  public RuleController(RuleReadService service, PayrollPreviewService payrollPreview) {
     this.service = service;
+    this.payrollPreview = payrollPreview;
   }
 
   /** GET /payroll-service/payroll/tax-tables, payroll:getTaxTables. 시행일·천원 범위 → 200 행과 초과식, 400 검증/기준 누락 및 401/403. */
@@ -48,5 +51,12 @@ public class RuleController {
   @PreAuthorize("@perm.has('payroll:previewCalculation')")
   public RuleReadService.WithholdingView withholding(@RequestBody RuleReadService.WithholdingRequest request) {
     return service.preview(request);
+  }
+
+  /** POST /payroll-service/payroll/calculations/preview, payroll:previewCalculation. 토큰 회사·배정 폼·귀속월 → 200 지급·공제·예상 실수령. 400 입력·필수 항목·기준 누락, 401/403. */
+  @PostMapping("/calculations/preview")
+  @PreAuthorize("@perm.has('payroll:previewCalculation')")
+  public PayrollPreviewService.Preview payroll(@RequestBody PayrollPreviewService.Request request) {
+    return payrollPreview.calculate(TenantContext.current().tenantId(), request);
   }
 }

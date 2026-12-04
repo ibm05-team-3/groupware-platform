@@ -62,12 +62,37 @@ public class AssignmentRepository {
 
   /** GP-39 저장과 같은 체계 행에서 잠금을 잡아 검증한 폼·항목 정책이 저장 중 바뀌지 않게 한다. */
   Structure lockStructure(UUID tenant, long id) {
+    return findStructure(tenant, id, true);
+  }
+
+  /** 저장은 정책을 잠그고, 계산 미리보기는 같은 트랜잭션 스냅샷에서 지급일 규칙도 읽는다. */
+  Structure findStructure(UUID tenant, long id, boolean lock) {
     return jdbc.query("""
-        SELECT pay_type, annual_input_yn, use_yn FROM payroll_structures
-        WHERE tenant_id = :tenant AND id = :id FOR SHARE
-        """, Map.of("tenant", tenant, "id", id), rs -> rs.next() ? new Structure(
+        SELECT pay_type, annual_input_yn, use_yn, pay_day_rule, period_start_day FROM payroll_structures
+        WHERE tenant_id = :tenant AND id = :id
+        """ + (lock ? " FOR SHARE" : ""), Map.of("tenant", tenant, "id", id), rs -> rs.next() ? new Structure(
         rs.getString("pay_type"), YN.convertToEntityAttribute(rs.getString("annual_input_yn")),
-        YN.convertToEntityAttribute(rs.getString("use_yn"))) : null);
+        YN.convertToEntityAttribute(rs.getString("use_yn")), rs.getString("pay_day_rule"),
+        rs.getInt("period_start_day")) : null);
+  }
+
+  /** 체계 항목과 요청의 개인 항목만 같은 회사에서 조회해 계산 및 정책 검사에 전달한다. */
+  List<AssignmentPreviewQuery.Element> previewElements(UUID tenant, long structure, List<Long> ids) {
+    String where = ids.isEmpty() ? "i.id IS NOT NULL" : "(i.id IS NOT NULL OR e.id IN (:ids))";
+    return jdbc.query("""
+        SELECT e.id, e.code, e.name, e.kind, e.calc_type, e.taxable_yn, e.nontax_limit, e.system_yn,
+               e.use_yn, i.required_yn, i.default_amount, COALESCE(i.default_rate, e.calc_rate) AS rate
+        FROM payroll_elements e
+        LEFT JOIN payroll_structure_items i
+          ON i.tenant_id = e.tenant_id AND i.element_id = e.id AND i.structure_id = :structure
+        WHERE e.tenant_id = :tenant AND
+        """ + " " + where + " ORDER BY COALESCE(i.sort_order, e.sort_order), e.code",
+        Map.of("tenant", tenant, "structure", structure, "ids", ids), (rs, n) -> new AssignmentPreviewQuery.Element(
+            rs.getLong("id"), rs.getString("code"), rs.getString("name"), rs.getString("kind"),
+            rs.getString("calc_type"), YN.convertToEntityAttribute(rs.getString("taxable_yn")),
+            rs.getObject("nontax_limit", Long.class), YN.convertToEntityAttribute(rs.getString("system_yn")),
+            YN.convertToEntityAttribute(rs.getString("use_yn")), YN.convertToEntityAttribute(rs.getString("required_yn")),
+            rs.getObject("default_amount", Long.class), rs.getBigDecimal("rate")));
   }
 
   /** 체계에 포함된 항목과 제외 불가 여부를 읽는다. 부모 체계를 잠근 다음 호출한다. */
@@ -199,5 +224,5 @@ public class AssignmentRepository {
       int withholdingRate, boolean pension, boolean health, boolean employment, LocalDate acquired,
       LocalDate lost, String remark, int version) {}
 
-  record Structure(String payType, boolean annualInput, boolean use) {}
+  record Structure(String payType, boolean annualInput, boolean use, String payDayRule, int periodStartDay) {}
 }
