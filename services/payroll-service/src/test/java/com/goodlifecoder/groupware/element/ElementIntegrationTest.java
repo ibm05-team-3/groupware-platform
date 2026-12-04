@@ -6,15 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.jayway.jsonpath.JsonPath;
-import com.nimbusds.jose.*;
-import com.nimbusds.jose.crypto.ECDSASigner;
-import com.nimbusds.jose.jwk.*;
-import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
-import com.nimbusds.jwt.*;
+import com.goodlifecoder.groupware.support.PayrollPostgresTestSupport;
 import java.net.*;
 import java.net.http.*;
-import java.sql.*;
-import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
@@ -22,7 +16,6 @@ import org.springframework.beans.factory.annotation.*;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.test.context.*;
 import org.springframework.test.web.servlet.*;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -39,46 +32,16 @@ import org.springframework.web.context.WebApplicationContext;
       "spring.cloud.compatibility-verifier.enabled=false"
     })
 class ElementIntegrationTest {
-  static final ECKey KEY;
-  static final String SCHEMA = "gp35_" + UUID.randomUUID().toString().replace("-", "");
-  static final String URL =
-      System.getenv()
-          .getOrDefault("PAYROLL_TEST_URL", "jdbc:postgresql://localhost:5432/payroll_service");
-  static final String USER = System.getenv().getOrDefault("PAYROLL_TEST_USER", "payroll_service");
-  static final String PASSWORD = System.getenv("PAYROLL_TEST_PASSWORD");
-
-  static {
-    try {
-      KEY = new ECKeyGenerator(Curve.P_256).keyID("es256-2026").generate();
-    } catch (Exception e) {
-      throw new ExceptionInInitializerError(e);
-    }
-  }
+  private static final PayrollPostgresTestSupport POSTGRES = new PayrollPostgresTestSupport("gp35");
 
   @DynamicPropertySource
   static void properties(DynamicPropertyRegistry p) throws Exception {
-    try (var c = DriverManager.getConnection(URL, USER, PASSWORD);
-        var statement = c.createStatement()) {
-      statement.execute("CREATE SCHEMA " + SCHEMA);
-      statement.execute("SET search_path TO " + SCHEMA);
-      ScriptUtils.executeSqlScript(c, new ClassPathResource("db/02-schema.sql"));
-    }
-    p.add("spring.datasource.url", () -> URL + "?currentSchema=" + SCHEMA);
-    p.add("spring.datasource.username", () -> USER);
-    p.add("spring.datasource.password", () -> PASSWORD);
-    String pem =
-        "-----BEGIN PUBLIC KEY-----\n"
-            + Base64.getEncoder().encodeToString(KEY.toPublicJWK().toECPublicKey().getEncoded())
-            + "\n-----END PUBLIC KEY-----";
-    p.add("auth.access-token-public", () -> pem);
+    POSTGRES.configure(p);
   }
 
   @AfterAll
   static void clean() throws Exception {
-    try (var c = DriverManager.getConnection(URL, USER, PASSWORD);
-        var s = c.createStatement()) {
-      s.execute("DROP SCHEMA " + SCHEMA + " CASCADE");
-    }
+    POSTGRES.clean();
   }
 
   @Autowired WebApplicationContext context;
@@ -95,19 +58,7 @@ class ElementIntegrationTest {
   }
 
   String token(UUID tenant, String context, String... permissions) throws Exception {
-    var claims =
-        new JWTClaimsSet.Builder()
-            .issuer("user-service")
-            .subject("test-member")
-            .claim("context", context)
-            .claim("permissions", List.of(permissions))
-            .expirationTime(java.util.Date.from(Instant.now().plusSeconds(300)));
-    if (tenant != null) claims.claim("tenant_id", tenant.toString());
-    var signed =
-        new SignedJWT(
-            new JWSHeader.Builder(JWSAlgorithm.ES256).keyID("es256-2026").build(), claims.build());
-    signed.sign(new ECDSASigner(KEY));
-    return "Bearer " + signed.serialize();
+    return POSTGRES.token(tenant, context, permissions);
   }
 
   List<Map<String, Object>> list(UUID t) throws Exception {

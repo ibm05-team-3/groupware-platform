@@ -1,0 +1,23 @@
+meta {
+  name: 급여 체계 삭제 (원본, 정리)
+  type: http
+  seq: 18
+}
+
+delete {
+  url: {{baseUrl}}/payroll/structures/{{structureId}}?version={{structureVersion}}
+  body: none
+  auth: none
+}
+
+params:query {
+  version: {{structureVersion}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  정리용. 원본 체계가 사라지면 식대도 다시 삭제 가능한 상태가 된다.
+}

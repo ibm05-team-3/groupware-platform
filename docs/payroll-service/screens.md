@@ -117,7 +117,8 @@
 | 오른쪽 | 기본 설정 폼 / 지급 항목·공제 항목 그리드(편집). [항목 추가] → 팝업: 급여 항목 그리드에서 체크해 추가 |
 | 버튼 | 툴바 [신규] [복사] [삭제] [조회] [저장] — 저장은 폼 + 두 탭 변경을 함께 |
 | 규칙 | 작성 중인 정산이 있으면 저장 후 "다음 정산부터 반영 / 작성 중 정산은 다시 불러오기 필요" 안내 |
-| API | `GET /payroll-service/payroll/structures`, `GET /payroll-service/payroll/structures/{id}`, `PUT /payroll-service/payroll/structures/{id}`(폼+항목 전체), `POST /payroll-service/payroll/structures`, `POST /payroll-service/payroll/structures/{id}/copy`, `DELETE …` |
+| 항목·삭제 상태 | `elementUse=false`인 기존 항목은 "사용 안 함"으로 표시한다. 삭제에서 409 `STRUCTURE_IN_USE`가 오면 "사용 안 함으로 바꾸세요"를 안내한다. |
+| API | `GET /payroll-service/payroll/structures`, `GET /payroll-service/payroll/structures/{structureId}`, `PUT /payroll-service/payroll/structures/{structureId}`(폼+항목 전체), `POST /payroll-service/payroll/structures`, `POST /payroll-service/payroll/structures/{structureId}/copy`, `DELETE /payroll-service/payroll/structures/{structureId}?version={version}` |
 
 ### 3-3. 직원별 급여 — `/payroll/assignments` · GP-38(+GP-36 세금 정보) · 유형 B
 
