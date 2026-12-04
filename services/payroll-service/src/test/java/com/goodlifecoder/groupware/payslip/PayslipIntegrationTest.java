@@ -177,6 +177,22 @@ class PayslipIntegrationTest {
   }
 
   @Test
+  void sentRunRemainsVisibleAndRejectsPayrollMutations() throws Exception {
+    long run = run(TENANT, "2026-12", "CONFIRMED");
+    line(TENANT, run, 1001, true, "김하늘");
+    issue(run).andExpect(status().isOk());
+    send(List.of(slip(TENANT, run, 1001)), List.of("APP")).andExpect(status().isOk());
+
+    admin(get("/payroll/runs/{id}", run)).andExpect(jsonPath("$.status").value("SENT"))
+        .andExpect(jsonPath("$.version").value(1));
+    admin(get("/payroll/runs").param("status", "SENT")).andExpect(jsonPath("$.content[0].status").value("SENT"));
+    for (String suffix : List.of("calculate", "targets/reload", "lines/batch", "confirm", "steps/ATTENDANCE/unlock")) {
+      code(admin(post("/payroll/runs/" + run + "/" + suffix).contentType("application/json").content("{\"version\":1}")),
+          409, "RUN_ALREADY_CONFIRMED");
+    }
+  }
+
+  @Test
   void blocksCrossTenantTargetsAndSeparatesMemberAndPublisherPermissions() throws Exception {
     UUID foreign = UUID.randomUUID();
     long foreignRun = run(foreign, "2026-12", "CONFIRMED");
