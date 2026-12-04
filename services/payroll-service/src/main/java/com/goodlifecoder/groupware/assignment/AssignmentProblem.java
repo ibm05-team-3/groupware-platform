@@ -26,5 +26,10 @@ final class AssignmentProblem extends ErrorResponseException {
     return new AssignmentProblem(HttpStatus.NOT_FOUND, "EMPLOYEE_NOT_FOUND", "직원을 찾을 수 없습니다.");
   }
 
+  static AssignmentProblem versionConflict() {
+    return new AssignmentProblem(HttpStatus.CONFLICT, "VERSION_CONFLICT",
+        "다른 사람이 먼저 수정했습니다. 다시 조회해 주세요.");
+  }
+
   record FieldError(String field, String code) {}
 }

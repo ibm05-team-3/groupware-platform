@@ -4,6 +4,7 @@ import com.goodlifecoder.groupware.common.YnConverter;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +53,133 @@ public class AssignmentRepository {
             rs.getString("action"), rs.getBigDecimal("amount")));
   }
 
+  /** 다른 급여 저장과 충돌하지 않도록 현재 배정을 토큰 회사와 직원으로 잠근다. */
+  Row lockCurrent(UUID tenant, long employee) {
+    return jdbc.query(ASSIGNMENTS + """
+        AND a.employee_id = :employee AND a.end_date IS NULL FOR UPDATE OF a
+        """, Map.of("tenant", tenant, "employee", employee), rs -> rs.next() ? row(rs) : null);
+  }
+
+  /** GP-39 저장과 같은 체계 행에서 잠금을 잡아 검증한 폼·항목 정책이 저장 중 바뀌지 않게 한다. */
+  Structure lockStructure(UUID tenant, long id) {
+    return jdbc.query("""
+        SELECT pay_type, annual_input_yn, use_yn FROM payroll_structures
+        WHERE tenant_id = :tenant AND id = :id FOR SHARE
+        """, Map.of("tenant", tenant, "id", id), rs -> rs.next() ? new Structure(
+        rs.getString("pay_type"), YN.convertToEntityAttribute(rs.getString("annual_input_yn")),
+        YN.convertToEntityAttribute(rs.getString("use_yn"))) : null);
+  }
+
+  /** 체계에 포함된 항목과 제외 불가 여부를 읽는다. 부모 체계를 잠근 다음 호출한다. */
+  Map<Long, Boolean> structureItems(UUID tenant, long id) {
+    return jdbc.query("""
+        SELECT element_id, required_yn FROM payroll_structure_items
+        WHERE tenant_id = :tenant AND structure_id = :id
+        """, Map.of("tenant", tenant, "id", id), rs -> {
+      var items = new java.util.HashMap<Long, Boolean>();
+      while (rs.next()) items.put(rs.getLong("element_id"), YN.convertToEntityAttribute(rs.getString("required_yn")));
+      return items;
+    });
+  }
+
+  /** 같은 회사 항목을 ID 순서로 잠그고 현재 사용 상태를 반환한다. */
+  Map<Long, Boolean> lockElements(UUID tenant, List<Long> elements) {
+    if (elements.isEmpty()) return Map.of();
+    return jdbc.query("""
+        SELECT id, use_yn FROM payroll_elements WHERE tenant_id = :tenant AND id IN (:elements)
+        ORDER BY id FOR SHARE
+        """, Map.of("tenant", tenant, "elements", elements), rs -> {
+      var items = new java.util.HashMap<Long, Boolean>();
+      while (rs.next()) items.put(rs.getLong("id"), YN.convertToEntityAttribute(rs.getString("use_yn")));
+      return items;
+    });
+  }
+
+  /** 기존 개인 항목의 행 ID를 읽어 유지할 행을 식별한다. */
+  Map<Long, Long> itemIds(UUID tenant, long assignment) {
+    return jdbc.query("""
+        SELECT id, element_id FROM payroll_assignment_items
+        WHERE tenant_id = :tenant AND assignment_id = :assignment
+        """, assignmentParams(tenant, assignment), rs -> {
+      var items = new java.util.HashMap<Long, Long>();
+      while (rs.next()) items.put(rs.getLong("element_id"), rs.getLong("id"));
+      return items;
+    });
+  }
+
+  /** 새 현재 배정을 만들고 개인 항목이 연결될 ID를 돌려준다. */
+  long insert(UUID tenant, long employee, AssignmentRequest request, int version) {
+    return jdbc.queryForObject("""
+        INSERT INTO payroll_assignments
+          (tenant_id, employee_id, structure_id, input_mode, base_amount, start_date, tax_family_count,
+           tax_child_count, withholding_rate, pension_yn, health_yn, employment_yn, insurance_acquired_date,
+           insurance_lost_date, remark, version)
+        VALUES (:tenant, :employee, :structure, :mode, :amount, :start, :family, :children, :rate,
+                :pension, :health, :employment, :acquired, :lost, :remark, :version)
+        RETURNING id
+        """, formParams(new MapSqlParameterSource("tenant", tenant).addValue("employee", employee), request)
+            .addValue("version", version),
+        Long.class);
+  }
+
+  /** 버전이 일치하는 현재 행에서만 폼을 수정한다. */
+  int update(UUID tenant, Row row, AssignmentRequest request) {
+    return jdbc.update("""
+        UPDATE payroll_assignments SET structure_id = :structure, input_mode = :mode, base_amount = :amount,
+          start_date = :start, tax_family_count = :family, tax_child_count = :children, withholding_rate = :rate,
+          pension_yn = :pension, health_yn = :health, employment_yn = :employment,
+          insurance_acquired_date = :acquired, insurance_lost_date = :lost, remark = :remark,
+          updated_at = now(), version = version + 1
+        WHERE tenant_id = :tenant AND id = :assignment AND version = :version AND end_date IS NULL
+        """, formParams(assignmentParams(tenant, row.id()), request).addValue("version", row.version()));
+  }
+
+  /** 기존 현재 행을 새 배정 시작 전날로 닫아 이력으로 보존한다. */
+  int close(UUID tenant, Row row, LocalDate end) {
+    return jdbc.update("""
+        UPDATE payroll_assignments SET end_date = :end, updated_at = now(), version = version + 1
+        WHERE tenant_id = :tenant AND id = :assignment AND version = :version AND end_date IS NULL
+        """, assignmentParams(tenant, row.id()).addValue("end", end).addValue("version", row.version()));
+  }
+
+  /** 부모 배정의 버전 검사 후 기존 행의 ID를 보존하면서 요청과 비교 저장한다. */
+  void saveItems(UUID tenant, long assignment, List<AssignmentRequest.Item> items, Map<Long, Long> existing) {
+    for (var item : items) {
+      Long id = existing.remove(item.elementId());
+      var params = assignmentParams(tenant, assignment).addValue("element", item.elementId())
+          .addValue("action", item.action()).addValue("amount", "ADD".equals(item.action()) ? item.amount() : null,
+              Types.NUMERIC);
+      if (id == null) {
+        jdbc.update("""
+            INSERT INTO payroll_assignment_items(tenant_id, assignment_id, element_id, action, amount)
+            VALUES (:tenant, :assignment, :element, :action, :amount)
+            """, params);
+      } else {
+        jdbc.update("""
+            UPDATE payroll_assignment_items SET action = :action, amount = :amount, updated_at = now()
+            WHERE tenant_id = :tenant AND assignment_id = :assignment AND id = :id
+            """, params.addValue("id", id));
+      }
+    }
+    if (!existing.isEmpty()) {
+      jdbc.update("""
+          DELETE FROM payroll_assignment_items
+          WHERE tenant_id = :tenant AND assignment_id = :assignment AND id IN (:ids)
+          """, assignmentParams(tenant, assignment).addValue("ids", existing.values()));
+    }
+  }
+
+  private MapSqlParameterSource formParams(MapSqlParameterSource params, AssignmentRequest request) {
+    return params.addValue("structure", request.structureId()).addValue("mode", request.inputMode())
+        .addValue("amount", request.baseAmount()).addValue("start", request.startDate())
+        .addValue("family", request.taxFamilyCount()).addValue("children", request.taxChildCount())
+        .addValue("rate", request.withholdingRate()).addValue("pension", YN.convertToDatabaseColumn(!Boolean.FALSE.equals(request.pension())))
+        .addValue("health", YN.convertToDatabaseColumn(!Boolean.FALSE.equals(request.health())))
+        .addValue("employment", YN.convertToDatabaseColumn(!Boolean.FALSE.equals(request.employment())))
+        .addValue("acquired", request.insuranceAcquiredDate(), Types.DATE)
+        .addValue("lost", request.insuranceLostDate(), Types.DATE).addValue("remark", request.remark());
+  }
+
   private static MapSqlParameterSource assignmentParams(UUID tenant, long assignment) {
     return new MapSqlParameterSource("tenant", tenant).addValue("assignment", assignment);
   }
@@ -70,4 +198,6 @@ public class AssignmentRepository {
       BigDecimal baseAmount, LocalDate startDate, LocalDate endDate, int taxFamilyCount, int taxChildCount,
       int withholdingRate, boolean pension, boolean health, boolean employment, LocalDate acquired,
       LocalDate lost, String remark, int version) {}
+
+  record Structure(String payType, boolean annualInput, boolean use) {}
 }
