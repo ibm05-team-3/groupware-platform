@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 페이지 크기 초과
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/payroll/assignments?size=101
+  body: none
+  auth: none
+}
+
+params:query {
+  size: 101
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}

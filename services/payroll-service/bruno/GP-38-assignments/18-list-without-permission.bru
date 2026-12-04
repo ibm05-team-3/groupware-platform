@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 배정 권한 없음
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/payroll/assignments
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getMyPayslips"]
+}
+
+assert {
+  res.status: eq 403
+  res.body.code: eq ACCESS_DENIED
+}

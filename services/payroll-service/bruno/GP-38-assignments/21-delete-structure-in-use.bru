@@ -1,0 +1,24 @@
+meta {
+  name: 실패 — 배정된 체계 삭제 (STRUCTURE_IN_USE)
+  type: http
+  seq: 21
+}
+
+delete {
+  url: {{baseUrl}}/payroll/structures/{{structureId}}?version={{structureVersion}}
+  body: none
+  auth: none
+}
+
+params:query {
+  version: {{structureVersion}}
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq STRUCTURE_IN_USE
+}
+
+docs {
+  GP-39 체계 삭제. 배정(이력 포함)에 쓰인 체계 → 409 "사용 안 함으로 바꾸세요". (GP-39 Bruno에서 못 했던 요청)
+}

@@ -1,0 +1,21 @@
+meta {
+  name: 체계 목록 — 배정 인원 반영
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{baseUrl}}/payroll/structures
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const s = res.body.content.find(r => r.id === Number(bru.getVar('structureId')));
+  test("1001·1002·1003 → 3명 이상", () => expect(s.headcount).to.be.at.least(3));
+  bru.setVar('structureVersion', s.version);
+}
