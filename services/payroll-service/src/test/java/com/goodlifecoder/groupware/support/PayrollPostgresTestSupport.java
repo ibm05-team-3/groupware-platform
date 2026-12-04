@@ -42,13 +42,16 @@ public final class PayrollPostgresTestSupport {
   }
 
   /** 빈 스키마에 제품과 같은 02 SQL을 적용하고 DataSource와 운영 검증용 공개 키를 테스트에 주입한다. */
-  public void configure(DynamicPropertyRegistry properties) throws Exception {
+  public void configure(DynamicPropertyRegistry properties, String... seedScripts) throws Exception {
     try (var connection = DriverManager.getConnection(URL, USER, PASSWORD);
         var statement = connection.createStatement()) {
       statement.execute("CREATE SCHEMA " + schema);
       schemaCreated = true;
       statement.execute("SET search_path TO " + schema);
       ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/02-schema.sql"));
+      for (String script : seedScripts) {
+        ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/" + script));
+      }
     }
     String schemaUrl = URL + (URL.contains("?") ? "&" : "?") + "currentSchema=" + schema;
     properties.add("spring.datasource.url", () -> schemaUrl);
