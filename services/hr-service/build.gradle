@@ -19,7 +19,13 @@ repositories {
     mavenCentral()
 }
 
+ext {
+    set('springCloudVersion', '2025.1.5') // user-service·attendance-service 와 같은 버전
+}
+
 dependencies {
+    // 서비스 등록: 급여·근태·user-service 가 Eureka 이름 hr-service 로 /internal/hr/** 를 부른다
+    implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
     // Spring Boot 4: 기능별 스타터 (예전 spring-boot-starter-web → webmvc)
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
@@ -48,6 +54,12 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+dependencyManagement {
+    imports {
+        mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
+    }
 }
 
 protobuf {
