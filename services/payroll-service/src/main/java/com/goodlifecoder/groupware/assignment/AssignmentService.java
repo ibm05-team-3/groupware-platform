@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** HR 직원 원본과 급여 DB의 같은 회사 배정을 화면 응답으로 합친다. */
 @Service
 public class AssignmentService {
-  private static final int HR_PAGE_SIZE = 200;
+  private static final int HR_PAGE_SIZE = EmployeeQueryPort.MAX_REQUEST_SIZE;
   private static final int FILTER_LIMIT = 2000;
   private final EmployeeQueryPort employees;
   private final AssignmentRepository repository;

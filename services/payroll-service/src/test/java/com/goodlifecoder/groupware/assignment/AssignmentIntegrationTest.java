@@ -95,9 +95,9 @@ class AssignmentIntegrationTest {
     perform(get(PATH).param("status", "UNASSIGNED").param("size", "1").param("page", "1"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(3))
         .andExpect(jsonPath("$.content[0].employeeId").value(1004));
-    perform(get(PATH).param("departmentId", "10").param("employmentType", "REGULAR").param("q", "1005"))
+    perform(get(PATH).param("departmentId", "10").param("employmentType", "20").param("q", "1005"))
         .andExpect(jsonPath("$.content[0].employeeStatus").value("ON_LEAVE"));
-    doReturn(new EmployeeQueryPort.Page(List.of(), 2001, 11))
+    doReturn(new EmployeeQueryPort.Page(List.of(), 0, 200, 2001, 11))
         .when(employees).list(eq(TENANT), any(), eq(0), eq(200));
     problem(perform(get(PATH).param("status", "ASSIGNED")), 400, "TOO_MANY_EMPLOYEES");
     doThrow(new org.springframework.web.client.ResourceAccessException("test timeout"))
@@ -164,9 +164,9 @@ class AssignmentIntegrationTest {
   void statusFilterReadsPastTheFirstHrPage() throws Exception {
     var firstPage = employees.list(TENANT, new EmployeeQueryPort.Filter(10L, null, null), 0, 3);
     var secondPage = employees.list(TENANT, new EmployeeQueryPort.Filter(20L, null, null), 0, 2);
-    doReturn(new EmployeeQueryPort.Page(firstPage.content(), 205, 2))
+    doReturn(new EmployeeQueryPort.Page(firstPage.content(), 0, 200, 205, 2))
         .when(employees).list(eq(TENANT), any(), eq(0), eq(200));
-    doReturn(new EmployeeQueryPort.Page(secondPage.content(), 205, 2))
+    doReturn(new EmployeeQueryPort.Page(secondPage.content(), 1, 200, 205, 2))
         .when(employees).list(eq(TENANT), any(), eq(1), eq(200));
     perform(get(PATH).param("status", "UNASSIGNED").param("page", "3").param("size", "1"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(5))
@@ -227,6 +227,18 @@ class AssignmentIntegrationTest {
       mvc.perform(body(post(PATH + "/bulk"), bulk(List.of(1001), "2026-12-01"))
           .header("Authorization", token)).andExpect(status().isOk());
     }
+  }
+
+  @Test
+  void excludesResignedEmployeesFromDefaultListButAllowsDetailAndAssignment() throws Exception {
+    perform(get(PATH)).andExpect(jsonPath("$.content[*].employeeId",
+        org.hamcrest.Matchers.not(hasItem(1006))));
+    perform(get(DETAIL, 1006)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.employee.status").value("RESIGNED"))
+        .andExpect(jsonPath("$.employee.departmentId").isEmpty());
+    save(1006, form("2026-12-01")).andExpect(status().isOk());
+    perform(body(post(PATH + "/bulk"), bulk(List.of(1006), "2027-01-01")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.assigned").value(1));
   }
 
   @Test

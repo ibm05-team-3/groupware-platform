@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — xlsx가 아닌 파일
+  type: http
+  seq: 25
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/attendance/upload
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  file: @file(GP-37-runs/fixtures/not-excel.csv)
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq INVALID_EXCEL
+}

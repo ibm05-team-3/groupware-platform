@@ -7,7 +7,7 @@ const gateway = {
   changeOrigin: true,
 }
 
-/** localhost 와 *.localhost 요청을 lvh.me 로 돌려 세션 쿠키 Domain 과 맞춘다. */
+/** 루프백 호스트 요청을 로컬 등록 도메인으로 돌려 세션 쿠키 Domain 과 맞춘다. */
 function localDomainRedirect() {
   return {
     name: 'local-domain-redirect',
@@ -37,7 +37,7 @@ export default defineConfig({
     localDomainRedirect(),
   ],
   server: {
-    // lvh.me(127.0.0.1) 와 localhost(::1) 가 같은 개발 서버에 닿게 연다.
+    // 로컬 등록 도메인과 루프백이 같은 개발 서버에 닿게 연다.
     host: true,
     allowedHosts: ['.lvh.me'],
     proxy: {

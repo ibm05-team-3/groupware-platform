@@ -1,0 +1,28 @@
+meta {
+  name: 실패 — 초안 담당자(confirmRun 없음)의 확정
+  type: http
+  seq: 47
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/confirm
+  body: json
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getRuns","payroll:createRun","payroll:editRun"]
+}
+
+body:json {
+  { "force": false, "version": 0 }
+}
+
+assert {
+  res.status: eq 403
+  res.body.code: eq ACCESS_DENIED
+}
+
+docs {
+  payroll_drafter는 정산을 만들고 고칠 수 있지만 확정·잠금은 payroll_approver만.
+}

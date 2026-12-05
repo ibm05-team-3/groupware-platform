@@ -1,0 +1,24 @@
+meta {
+  name: 정산용 체계 찾기
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/payroll/structures
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const s = res.body.content.find(r => r.name === 'BRU 정산 체계');
+  bru.setVar('runStructureId', s ? s.id : '');
+}
+
+docs {
+  'BRU 정산 체계'가 있으면 그 id를 쓰고, 없으면 03에서 만든다 (배정된 체계는 지울 수 없어서 고정 이름으로 재사용).
+}

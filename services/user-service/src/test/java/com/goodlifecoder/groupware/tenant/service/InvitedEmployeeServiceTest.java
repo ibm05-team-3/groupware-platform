@@ -37,7 +37,7 @@ class InvitedEmployeeServiceTest {
     private static final String USER_ID = "00000000-0000-0000-0000-0000000000bb";
     private static final String AUTHORIZATION = "Bearer access-token";
     private static final List<String> PERMISSIONS = List.of(InvitedEmployeeService.REGISTER_PERMISSION);
-    private static final String HR_URL = "http://hr-service/internal/employees/15/user-id";
+    private static final String HR_URL = "http://hr-service/internal/hr/employees/15/user-id";
 
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer hr = MockRestServiceServer.bindTo(builder).build();

@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — ① 단계에서 근태 저장
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "U", "id": {{line5Id}}, "version": 1, "workHours": 160 } ] }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq STEP_LOCKED
+}
