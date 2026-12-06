@@ -1,0 +1,16 @@
+meta {
+  name: 일부만 발송 → 정산은 아직 CONFIRMED
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{psRunId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq CONFIRMED
+}

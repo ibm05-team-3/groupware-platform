@@ -1,0 +1,24 @@
+meta {
+  name: ① 확정 → ②
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{psRunId}}/steps/TARGET/lock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{psRunVersion}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq ATTENDANCE
+}
+
+tests {
+  bru.setVar('psRunVersion', res.body.version);
+}

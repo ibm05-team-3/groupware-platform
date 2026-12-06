@@ -1,0 +1,16 @@
+meta {
+  name: 전부 발송 → 정산 SENT
+  type: http
+  seq: 27
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{psRunId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq SENT
+}
