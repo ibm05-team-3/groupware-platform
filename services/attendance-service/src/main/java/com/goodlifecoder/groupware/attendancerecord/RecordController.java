@@ -1,16 +1,13 @@
 package com.goodlifecoder.groupware.attendancerecord;
 
-import com.goodlifecoder.groupware.common.client.HrClient;
 import com.goodlifecoder.groupware.security.entity.TokenUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.YearMonth;
-import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
@@ -18,7 +15,6 @@ import java.util.List;
 public class RecordController {
 
     private final RecordService service;
-    private final HrClient hrClient;
 
     @PostMapping("/clock-in")
     @ResponseStatus(HttpStatus.CREATED)
@@ -31,17 +27,10 @@ public class RecordController {
         return RecordResponse.from(service.clockOut(user.requireTenantId()));
     }
 
-    @GetMapping("/records/me")
-    public List<DayResponse> myMonth(@AuthenticationPrincipal TokenUser user, @RequestParam YearMonth month){
-
-        return service.findByMonth(user.requireTenantId(), month);
+    @PatchMapping("/records/{id}")
+    @PreAuthorize("@perm.has(authentication, 'editRecord')")
+    public RecordResponse correct(@AuthenticationPrincipal TokenUser user, @PathVariable Long id,
+                                  @Valid @RequestBody CorrectRequest req) {
+        return RecordResponse.from(service.correct(user.requireTenantId(), id, req, user.userId()));
     }
-
-    public record RecordResponse(Long id, LocalDate workDate, OffsetDateTime clockInAt,
-                                 OffsetDateTime clockOutAt, Status status) {
-        static RecordResponse from(AttendanceRecord r) {
-            return new RecordResponse(r.getId(), r.getWorkDate(), r.getClockInAt(), r.getClockOutAt(), r.getStatus());
-        }
-    }
-
 }
