@@ -8,11 +8,13 @@
   --ag-font-size: 13px;
   --ag-row-border: 1px solid var(--color-line);
   --ag-auto-height-max-body-height: 480px;
+  --ag-auto-height-min-body-height: 0px;
   --ag-wrapper-border-radius: 0;
   --ag-spacing: 6px;
   --ag-input-focus-border-color: var(--color-brand);
   --ag-selected-row-background-color: color-mix(in srgb, var(--color-brand) 9%, var(--color-white));
 }
+.payroll-grid-empty { --ag-auto-height-min-body-height: 80px; }
 .payroll-grid .ag-cell, .payroll-grid .ag-header-cell, .payroll-grid .ag-header-group-cell {
   border-right: 1px solid var(--color-line);
 }

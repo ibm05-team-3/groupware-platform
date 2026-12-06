@@ -22,8 +22,9 @@ const rowKey = ({ data }) => String(data.lineId ?? data.runId ?? data.elementId 
  */
 export function Grid({ label, rows, columns, totals, ...props }) {
   const scroll = rows.length > 12
+  const height = scroll ? ' h-[34rem]' : rows.length === 0 ? ' payroll-grid-empty' : ''
   return (
-    <section aria-label={label} className={'ag-theme-quartz ag-theme-hr payroll-grid min-w-0' + (scroll ? ' h-[34rem]' : '')}>
+    <section aria-label={label} className={'ag-theme-quartz ag-theme-hr payroll-grid min-w-0' + height}>
       <AgGridReact
         theme="legacy"
         domLayout={scroll ? 'normal' : 'autoHeight'}

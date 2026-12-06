@@ -10,6 +10,8 @@ import { attendanceFields, basisColumns, exportReview, hasWarning, reviewTotal, 
 
 const final = (status) => ['CONFIRMED', 'SENT'].includes(status)
 const stageIndex = (status) => steps.findIndex(([key]) => key === status)
+// ③과 ④는 같은 검토 데이터를 표시한다. 두 화면 사이에서는 조회 조건을 바꾸지 않는다.
+const requestedLines = (stage) => ['REVIEW', 'CONFIRMED'].includes(stage) ? null : stage
 const excelFields = Object.fromEntries(attendanceFields)
 const noElements = []
 
@@ -20,16 +22,17 @@ function viewFor(status, requested) {
 }
 
 /** [요약] 정산의 저장된 합계와 이전 확정 정기 정산의 실지급으로 지표를 표시한다. */
-function RunSummary({ summary, warnings }) {
+function RunSummary({ status, summary, warnings }) {
+  const calculated = !['TARGET', 'ATTENDANCE'].includes(status)
   const prior = summary.prevTotalNet
   const difference = prior == null || prior === 0 ? null : (summary.totalNet - prior) * 100 / prior
   return <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
     <Metric label="인원" value={number(summary.headcount) + '명'}
       note={summary.warnings?.unassigned ? '미배정 ' + summary.warnings.unassigned + '명' : undefined} />
-    <Metric label="지급 총액" value={won(summary.totalPayment)} />
-    <Metric label="공제 총액" value={won(summary.totalDeduction)} />
-    <Metric label="실지급 총액" value={won(summary.totalNet)} emphasis note={
-      [difference != null && '전월 대비 ' + percent(difference), '확인 필요 ' + warnings + '건'].filter(Boolean).join(' · ')
+    <Metric label="지급 총액" value={calculated ? won(summary.totalPayment) : '계산 전'} />
+    <Metric label="공제 총액" value={calculated ? won(summary.totalDeduction) : '계산 전'} />
+    <Metric label="실지급 총액" value={calculated ? won(summary.totalNet) : '계산 전'} emphasis={calculated} note={
+      calculated && [difference != null && '전월 대비 ' + percent(difference), '확인 필요 ' + warnings + '건'].filter(Boolean).join(' · ')
     } />
   </div>
 }
@@ -47,6 +50,7 @@ function ConfirmOverview({ run, lines }) {
   return <section className="space-y-2">
     <h2 className="border-l-4 border-brand pl-2.5 text-base font-bold">확인 필요 목록</h2>
     <p className="text-tool">{final(run.status) ? '확정된 정산입니다.' : '근태 누락 또는 전월 대비 5% 이상 변동한 직원을 확인해 주세요.'}</p>
+    <p className="text-xs text-tool">총 {number(lines.length)}건</p>
     <Grid label="확인 필요 직원" rows={lines.filter(hasWarning)} columns={warningColumns}
       rowClassRules={{ 'row-warning': ({ data }) => hasWarning(data) }} />
   </section>
@@ -71,6 +75,7 @@ export default function RunDetailRoute() {
 function RunDetail({ runId }) {
   const [query, setQuery] = useSearchParams()
   const requested = query.get('stage')
+  const lineStage = requestedLines(requested)
   const setLayoutDirty = useOutletContext()
   const [revision, setRevision] = useState(0)
   const [run, setRun] = useState(null)
@@ -108,7 +113,7 @@ function RunDetail({ runId }) {
       setLoading(true)
       try {
         const detail = await payrollApi.run(runId, controller.signal)
-        const stage = viewFor(detail.status, requested)
+        const stage = viewFor(detail.status, lineStage)
         const result = await payrollApi.lines(runId, stage === 'CONFIRMED' ? 'REVIEW' : stage, controller.signal)
         if (!controller.signal.aborted) {
           setChanges({})
@@ -129,7 +134,7 @@ function RunDetail({ runId }) {
     }
     load()
     return () => controller.abort()
-  }, [runId, requested, revision])
+  }, [runId, lineStage, revision])
 
   function refresh() {
     setChanges({})
@@ -177,7 +182,7 @@ function RunDetail({ runId }) {
     setNotice('')
     setChanges({})
     setErrorCells({})
-    setLoading(true)
+    if (requestedLines(stage) !== lineStage) setLoading(true)
     setQuery({ stage })
   }
 
@@ -204,14 +209,15 @@ function RunDetail({ runId }) {
   const elements = run?.elements ?? noElements
   const columns = useMemo(() => runColumns({ step: view, elements, editable, errors: errorCells, onToggle: toggle }),
     [view, elements, editable, errorCells, toggle])
-  const rowData = useMemo(() => lines.map((row) => {
+  const visibleLines = useMemo(() => view === 'TARGET' ? lines : lines.filter((line) => line.included), [view, lines])
+  const rowData = useMemo(() => visibleLines.map((row) => {
     const patch = changes[row.lineId]
     if (!patch) return row
     return { ...row, ...patch, items: row.items?.map((item) => {
       const changed = patch.items?.find((entry) => entry.elementId === item.elementId)
       return changed ? { ...item, ...changed, edited: true } : item
     }) }
-  }), [lines, changes])
+  }), [visibleLines, changes])
 
   /** [그리드 편집] 근태·제외 사유는 바로 기록하고 금액은 사유를 확인한 뒤 기록한다. */
   function handleCellEdit({ data, column, oldValue, newValue }) {
@@ -305,11 +311,11 @@ function RunDetail({ runId }) {
 
   const stageDisabled = loading || busy
   const warnings = lines.filter(hasWarning).length
-  const selectedRow = rowData.find((row) => row.lineId === selected)
-  const earlierStep = ['ATTENDANCE', 'REVIEW'].includes(run.status) ? steps[stageIndex(run.status) - 1][0] : null
+  const selectedRow = rowData.find((row) => row.lineId === selected) ?? rowData[0]
+  const earlierStep = run.status === view && ['ATTENDANCE', 'REVIEW'].includes(view) ? steps[stageIndex(view) - 1][0] : null
   const exportButton = <Button disabled={stageDisabled} onClick={() => operate(async () => {
     const rows = ['REVIEW', 'CONFIRMED'].includes(view) ? lines : (await payrollApi.lines(runId, 'REVIEW')).content
-    exportReview(run, rows)
+    exportReview(run, rows.filter((line) => line.included))
   }, null, { reload: false })}>엑셀</Button>
   return <>
     <PageHeading path={<>급여 &gt; <Link className="hover:underline" to="/payroll/runs">급여 정산</Link> &gt; {run.name}</>}
@@ -320,6 +326,8 @@ function RunDetail({ runId }) {
         {exportButton}
         <Link className="rounded border border-line bg-white px-3 py-2 text-brand" to={'/payroll/payslips?payMonth=' + run.payMonth}>명세서 화면으로</Link>
       </> : <>
+        {view === 'CONFIRMED' && run.status === 'REVIEW'
+          && <Button disabled={stageDisabled} onClick={() => showStage('REVIEW')}>금액 검토로</Button>}
         {earlierStep && <Button disabled={stageDisabled} onClick={() => requireSaved(() => open('unlock', { step: earlierStep }))}>이전 단계</Button>}
         {editable && view === 'REVIEW' && <Button onClick={() => requireSaved(() => open('calculate'))}>다시 계산</Button>}
         {['REVIEW', 'CONFIRMED'].includes(view) && exportButton}
@@ -332,15 +340,15 @@ function RunDetail({ runId }) {
         {view === 'CONFIRMED' && <Button primary disabled={stageDisabled} onClick={() => confirmRun(false)}>확정</Button>}
       </>} />
     <StepBar actual={run.status} view={view} onSelect={showStage} />
-    <RunSummary summary={run.summary} warnings={view === 'REVIEW' || view === 'CONFIRMED'
+    <RunSummary status={run.status} summary={run.summary} warnings={view === 'REVIEW' || view === 'CONFIRMED'
       ? warnings : (run.summary.warnings?.attendanceMissing ?? 0) + (run.summary.warnings?.largeChange ?? 0)} />
     <ErrorNotice error={error} />
     <ImportErrors error={error} />
     {notice && <p role="status" className="border border-line bg-label px-3 py-2">{notice}</p>}
-    {view === 'CONFIRMED' ? <ConfirmOverview run={run} lines={lines} /> : <>
+    {view === 'CONFIRMED' ? <ConfirmOverview run={run} lines={visibleLines} /> : <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="status" className="text-xs text-tool">
-          {loading ? '조회 중…' : '총 ' + number(lines.length) + '건'}
+          {loading ? '조회 중…' : '총 ' + number(visibleLines.length) + '건'}
           {changedCount > 0 && ' · 변경 ' + changedCount + '건'}
         </div>
         {editable && <div className="no-print flex gap-1.5">

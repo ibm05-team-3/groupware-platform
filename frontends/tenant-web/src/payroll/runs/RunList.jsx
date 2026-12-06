@@ -16,7 +16,7 @@ const columns = [
   { field: 'payDate', headerName: '지급일', width: 112 },
   { field: 'headcount', headerName: '인원', width: 73, type: 'numericColumn' },
   money('totalPayment', '지급 총액'), money('totalDeduction', '공제 총액'), money('totalNet', '실지급 총액'),
-  { field: 'status', headerName: '상태', width: 110, cellRenderer: ({ value }) => <Badge status={value} /> },
+  { field: 'status', headerName: '상태', minWidth: 154, width: 154, cellRenderer: ({ value }) => <Badge status={value} /> },
   { field: 'confirmedAt', headerName: '확정일', width: 110, valueFormatter: ({ value }) => value?.slice(0, 10) ?? '—' },
 ]
 
