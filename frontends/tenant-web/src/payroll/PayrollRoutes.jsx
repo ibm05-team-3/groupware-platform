@@ -1,10 +1,12 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, Route, Routes } from 'react-router'
-import { PageHeading } from './components/Controls'
+import { payrollApi } from './api'
+import { ErrorNotice, PageHeading } from './components/Controls'
 import RunDetail from './runs/RunDetail'
 import RunList from './runs/RunList'
 import AdminPayslips from './payslips/AdminPayslips'
+import MyPayslips from './payslips/MyPayslips'
 
 const main = [
   ['', '급여 대시보드'], ['runs', '급여 정산'], ['extra-runs', '추가 급여'], ['payslips', '급여 명세서'],
@@ -29,7 +31,7 @@ function PayrollLayout() {
     if (dirty && link && !window.confirm('저장하지 않은 변경이 있어요. 이동할까요?')) event.preventDefault()
   }
   return <div onClickCapture={checkNavigation} className="grid min-h-[calc(100vh-4rem)] grid-cols-1 text-ink lg:grid-cols-[196px_minmax(0,1fr)]">
-    <aside className="border-line bg-label p-3 lg:border-r">
+    <aside className="no-print border-line bg-label p-3 lg:border-r">
       <nav aria-label="급여 메뉴" className="grid gap-x-2 sm:grid-cols-3 lg:block">
         <div className="mb-2 px-4 pt-2 text-base font-bold sm:col-span-3">급여</div>
         {main.map((item) => <MenuLink key={item[0]} item={item} />)}
@@ -53,15 +55,35 @@ function PendingPage({ title }) {
   </>
 }
 
+/** [대시보드 자리] 기존 API 권한 확인 결과로 준비 중 또는 접근 안내를 표시한다. */
+function DashboardPending() {
+  const [result, setResult] = useState(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    payrollApi.dashboard(controller.signal).then(() => {
+      if (!controller.signal.aborted) setResult({})
+    }).catch((error) => { if (!controller.signal.aborted) setResult({ error }) })
+    return () => controller.abort()
+  }, [])
+  if (result && !result.error) return <PendingPage title="급여 대시보드" />
+  return <>
+    <PageHeading path="급여 > 급여 대시보드" title="급여 대시보드" />
+    <ErrorNotice error={result?.error} />
+    {!result && <p role="status" className="text-tool">조회 중…</p>}
+  </>
+}
+
 /** [라우트] 회사 화면의 /payroll 하위 경로를 급여 전용 레이아웃으로 연결한다. */
 export default function PayrollRoutes() {
   return <Routes>
     <Route element={<PayrollLayout />}>
-      <Route index element={<PendingPage title={main[0][1]} />} />
+      <Route index element={<DashboardPending />} />
       <Route path="runs" element={<RunList />} />
       <Route path="runs/:runId" element={<RunDetail />} />
       <Route path="payslips" element={<AdminPayslips />} />
-      {[...main.slice(2).filter(([path]) => path !== 'payslips'), ...settings, personal].map(([path, title]) =>
+      <Route path="my-payslips" element={<MyPayslips />} />
+      <Route path="my-payslips/:payslipId" element={<MyPayslips />} />
+      {[...main.slice(2).filter(([path]) => path !== 'payslips'), ...settings].map(([path, title]) =>
         <Route key={path} path={path} element={<PendingPage title={title} />} />)}
       <Route path="*" element={<PendingPage title="급여" />} />
     </Route>
