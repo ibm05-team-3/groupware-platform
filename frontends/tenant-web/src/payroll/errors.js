@@ -16,6 +16,7 @@ const messages = {
   RULE_NOT_FOUND: '지급일에 사용할 세금 또는 보험 기준이 없어요.',
   UNRESOLVED_WARNINGS: '확인 필요 건이 있어요. 계속하려면 사유를 입력해 주세요.',
   VALIDATION_FAILED: '입력값을 확인해 주세요.',
+  RESULT_TOO_LARGE: '기간을 좁혀 다시 조회해 주세요.',
 }
 
 export function errorText(error) {

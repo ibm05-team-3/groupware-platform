@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, Route, Routes } from 'react-router'
 import { PageHeading } from './components/Controls'
 import Dashboard from './dashboard/Dashboard'
+import Reports from './reports/Reports'
 import RunDetail from './runs/RunDetail'
 import RunList from './runs/RunList'
 import AdminPayslips from './payslips/AdminPayslips'
@@ -63,9 +64,10 @@ export default function PayrollRoutes() {
       <Route path="runs" element={<RunList />} />
       <Route path="runs/:runId" element={<RunDetail />} />
       <Route path="payslips" element={<AdminPayslips />} />
+      <Route path="reports" element={<Reports />} />
       <Route path="my-payslips" element={<MyPayslips />} />
       <Route path="my-payslips/:payslipId" element={<MyPayslips />} />
-      {[...main.slice(2).filter(([path]) => path !== 'payslips'), ...settings].map(([path, title]) =>
+      {[...main.slice(2).filter(([path]) => !['payslips', 'reports'].includes(path)), ...settings].map(([path, title]) =>
         <Route key={path} path={path} element={<PendingPage title={title} />} />)}
       <Route path="*" element={<PendingPage title="급여" />} />
     </Route>

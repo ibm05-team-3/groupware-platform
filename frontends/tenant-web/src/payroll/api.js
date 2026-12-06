@@ -33,11 +33,25 @@ async function request(path, { method = 'GET', body, query, signal, file = false
       lineIds: Array.isArray(problem?.lineIds) ? problem.lineIds : [],
     }
   }
-  if (file) return response.blob()
+  if (file) return { blob: await response.blob(), name: downloadName(response.headers.get('Content-Disposition')) }
   return response.status === 204 ? null : response.json()
 }
 
 const runPath = (id) => '/runs/' + encodeURIComponent(id)
+
+/** RFC 5987 파일명을 우선 해석하고 헤더를 읽지 못하면 호출 화면의 이름을 사용한다. */
+function downloadName(disposition) {
+  const encoded = disposition?.match(/(?:^|;)\s*filename\*\s*=\s*UTF-8'[^']*'([^;]+)/i)?.[1].trim()
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded)
+    } catch {
+      return undefined
+    }
+  }
+  const plain = disposition?.match(/(?:^|;)\s*filename\s*=\s*(?:"([^"]+)"|([^;]+))/i)
+  return (plain?.[1] ?? plain?.[2])?.trim()
+}
 
 /** 정산 목록·상세 화면 → 급여 정산 API. 버전과 변경 행은 호출 화면에서 결정한다. */
 export const payrollApi = {
@@ -58,7 +72,11 @@ export const payrollApi = {
   myPayslips: (year, signal) => request('/my-payslips', { query: { year }, signal }),
   myPayslip: (id, signal) => request('/my-payslips/' + encodeURIComponent(id), { signal }),
   dashboard: (month, signal) => request('/dashboard', { query: { month }, signal }),
-  template: (id) => request(runPath(id) + '/attendance/template.xlsx', { file: true }),
+  ledger: (query, signal) => request('/reports/ledger', { query, signal }),
+  compare: (query, signal) => request('/reports/compare', { query, signal }),
+  annual: (query, signal) => request('/reports/annual', { query, signal }),
+  exportLedger: (query) => request('/reports/ledger.xlsx', { query, file: true }),
+  template: async (id) => (await request(runPath(id) + '/attendance/template.xlsx', { file: true })).blob,
   uploadAttendance(id, file) {
     const body = new FormData()
     body.append('file', file)
