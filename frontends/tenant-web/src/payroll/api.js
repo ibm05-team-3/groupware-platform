@@ -29,6 +29,8 @@ async function request(path, { method = 'GET', body, query, signal, file = false
     throw {
       status: response.status, code: problem?.code ?? 'REQUEST_FAILED', detail: problem?.detail,
       errors: Array.isArray(problem?.errors) ? problem.errors : [],
+      fields: Array.isArray(problem?.fields) ? problem.fields : [],
+      lineIds: Array.isArray(problem?.lineIds) ? problem.lineIds : [],
     }
   }
   if (file) return response.blob()
@@ -49,6 +51,7 @@ export const payrollApi = {
   calculate: (id, keepEdited) => request(runPath(id) + '/calculate', { method: 'POST', body: { keepEdited } }),
   changeStep: (id, step, action, body) => request(runPath(id) + '/steps/' + step + '/' + action, { method: 'POST', body }),
   confirm: (id, body) => request(runPath(id) + '/confirm', { method: 'POST', body }),
+  issuePayslips: (id) => request(runPath(id) + '/payslips', { method: 'POST' }),
   template: (id) => request(runPath(id) + '/attendance/template.xlsx', { file: true }),
   uploadAttendance(id, file) {
     const body = new FormData()

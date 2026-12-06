@@ -14,6 +14,10 @@ const stageIndex = (status) => steps.findIndex(([key]) => key === status)
 const requestedLines = (stage) => ['REVIEW', 'CONFIRMED'].includes(stage) ? null : stage
 const excelFields = Object.fromEntries(attendanceFields)
 const noElements = []
+const issueFields = {
+  empNo: '사번', employeeName: '이름', payDate: '지급일', payments: '지급 항목',
+  calcDetail: '계산 근거', totalPayment: '지급 합계', totalDeduction: '공제 합계', netPay: '실지급 합계',
+}
 
 function viewFor(status, requested) {
   if (requested && requested !== 'SENT' && stageIndex(requested) >= 0
@@ -63,6 +67,19 @@ function ImportErrors({ error }) {
     {error.errors.map(({ rowIndex, field, code }, index) =>
       <li key={index}>{rowIndex != null ? rowIndex + '행 · ' : ''}{excelFields[field] ?? field} · {code}</li>)}
   </ul>
+}
+
+/** [발급 오류] 비어 있는 기재사항과 5-4 줄에 있는 해당 직원의 사번을 표시한다. */
+function IssueErrors({ error, lines }) {
+  const codes = new Set(error?.lineIds)
+  const employees = lines.filter(({ lineId }) => codes.has(lineId)).map(({ empNo }) => empNo)
+  return <>
+    <ErrorNotice error={error} />
+    {error?.code === 'PAYSLIP_REQUIRED_FIELD_MISSING' && <dl className="space-y-1 text-tool">
+      <div><dt className="inline font-semibold">누락 항목 </dt><dd className="inline">{error.fields.map((field) => issueFields[field] ?? field).join(', ')}</dd></div>
+      {employees.length > 0 && <div><dt className="inline font-semibold">사번 </dt><dd className="inline">{employees.join(', ')}</dd></div>}
+    </dl>}
+  </>
 }
 
 /** [정산 상세] 다른 정산 ID의 편집 상태를 공유하지 않도록 화면을 분리한다. */
@@ -317,6 +334,7 @@ function RunDetail({ runId }) {
     const rows = ['REVIEW', 'CONFIRMED'].includes(view) ? lines : (await payrollApi.lines(runId, 'REVIEW')).content
     exportReview(run, rows.filter((line) => line.included))
   }, null, { reload: false })}>엑셀</Button>
+  const payslipsPath = '/payroll/payslips?payMonth=' + encodeURIComponent(run.payMonth)
   return <>
     <PageHeading path={<>급여 &gt; <Link className="hover:underline" to="/payroll/runs">급여 정산</Link> &gt; {run.name}</>}
       title={run.name} meta={<>
@@ -324,7 +342,8 @@ function RunDetail({ runId }) {
         <Badge status={run.status} />
       </>} actions={locked ? <>
         {exportButton}
-        <Link className="rounded border border-line bg-white px-3 py-2 text-brand" to={'/payroll/payslips?payMonth=' + run.payMonth}>명세서 화면으로</Link>
+        <Link className="rounded border border-line bg-white px-3 py-2 text-brand" to={payslipsPath}>명세서 화면으로</Link>
+        {run.status === 'CONFIRMED' && <Button primary disabled={stageDisabled} onClick={() => open('issue')}>명세서 발급</Button>}
       </> : <>
         {view === 'CONFIRMED' && run.status === 'REVIEW'
           && <Button disabled={stageDisabled} onClick={() => showStage('REVIEW')}>금액 검토로</Button>}
@@ -339,7 +358,7 @@ function RunDetail({ runId }) {
         {editable && view === 'REVIEW' && <Button primary onClick={() => requireSaved(() => showStage('CONFIRMED'))}>확정</Button>}
         {view === 'CONFIRMED' && <Button primary disabled={stageDisabled} onClick={() => confirmRun(false)}>확정</Button>}
       </>} />
-    <StepBar actual={run.status} view={view} onSelect={showStage} />
+    <StepBar actual={run.status} view={view} onSelect={showStage} payslipsPath={locked ? payslipsPath : undefined} />
     <RunSummary status={run.status} summary={run.summary} warnings={view === 'REVIEW' || view === 'CONFIRMED'
       ? warnings : (run.summary.warnings?.attendanceMissing ?? 0) + (run.summary.warnings?.largeChange ?? 0)} />
     <ErrorNotice error={error} />
@@ -414,5 +433,13 @@ function RunDetail({ runId }) {
       <p>확인 필요 목록을 검토한 뒤에도 확정하려면 사유를 남겨 주세요.</p>
       <ErrorNotice error={modalError} />
     </ReasonDialog>}
+    {modal?.kind === 'issue' && <Dialog title="명세서 발급" submit="발급" busy={busy}
+      onClose={() => setModal(null)} onSubmit={() => operate(
+        () => payrollApi.issuePayslips(runId),
+        ({ issued, skipped }) => '발급 ' + number(issued) + '건 · 이미 발급 ' + number(skipped) + '건',
+        { close: true, reload: false })}>
+      <p>확정된 {number(run.summary.headcount)}명의 명세서를 만들어요. 만든 명세서는 고칠 수 없어요.</p>
+      <IssueErrors error={modalError} lines={lines} />
+    </Dialog>}
   </>
 }

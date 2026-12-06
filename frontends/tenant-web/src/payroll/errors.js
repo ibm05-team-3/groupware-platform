@@ -7,6 +7,8 @@ const messages = {
   STEP_ORDER_INVALID: '정산 단계가 바뀌었어요. 최신 내용을 다시 불러옵니다.',
   STEP_LOCKED: '이 단계는 잠겨 있어요. 최신 내용을 다시 불러옵니다.',
   RUN_ALREADY_CONFIRMED: '이미 확정된 정산이에요. 최신 내용을 다시 불러옵니다.',
+  RUN_NOT_CONFIRMED: '정산을 확정한 뒤 명세서를 발급할 수 있어요. 최신 내용을 다시 불러옵니다.',
+  PAYSLIP_REQUIRED_FIELD_MISSING: '필수 기재사항이 비어 있어요.',
   ASSIGNMENT_REQUIRED: '미배정 직원은 포함할 수 없어요. 직원별 급여에서 먼저 배정해 주세요.',
   INVALID_EXCEL: '엑셀 파일을 확인해 주세요.',
   EDIT_REASON_REQUIRED: '수기 수정 사유를 입력해 주세요.',
@@ -25,4 +27,4 @@ export function errorText(error) {
   return messages[code] ?? '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
 }
 
-export const mustRefresh = (error) => ['VERSION_CONFLICT', 'STEP_ORDER_INVALID', 'STEP_LOCKED', 'RUN_ALREADY_CONFIRMED'].includes(error?.code)
+export const mustRefresh = (error) => ['VERSION_CONFLICT', 'STEP_ORDER_INVALID', 'STEP_LOCKED', 'RUN_ALREADY_CONFIRMED', 'RUN_NOT_CONFIRMED'].includes(error?.code)

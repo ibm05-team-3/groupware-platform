@@ -1,5 +1,6 @@
 
 import { useEffect, useId, useRef } from 'react'
+import { Link } from 'react-router'
 import { appUrl } from '../../tenantHost'
 import { errorText } from '../errors'
 import { labels, steps } from '../format'
@@ -44,20 +45,24 @@ export function Badge({ status, tone, children }) {
 }
 
 /** [단계 막대] 서버의 완료 상태와 현재 보기를 표시하고, 열 수 있는 단계만 화면에 요청한다. */
-export function StepBar({ actual, view, onSelect }) {
+export function StepBar({ actual, view, onSelect, payslipsPath }) {
   const current = steps.findIndex(([key]) => key === actual)
   return <ol className="flex flex-wrap items-center gap-x-4 gap-y-2 border border-line bg-white px-4 py-3">
     {steps.map(([key, label], index) => {
       const selected = view === key
-      const available = key !== 'SENT' && (index <= current || (key === 'CONFIRMED' && actual === 'REVIEW'))
+      const available = index <= current || (key === 'CONFIRMED' && actual === 'REVIEW')
+      const className = 'flex items-center gap-2 ' + (selected ? 'font-bold' : index < current ? '' : 'text-tool')
+      const content = <>
+        <span className={'grid h-7 w-7 place-items-center rounded-full border '
+          + (index <= current || selected ? 'border-brand bg-brand text-white' : 'border-line text-tool')}>{index + 1}</span>
+        {label}
+      </>
       return <li key={key} className="flex items-center gap-3">
         {index > 0 && <span aria-hidden="true" className={'hidden h-0.5 w-7 sm:block ' + (index <= current ? 'bg-brand' : 'bg-line')} />}
-        <button type="button" aria-current={selected ? 'step' : undefined} disabled={!available}
-          onClick={() => onSelect(key)} className={'flex items-center gap-2 ' + (selected ? 'font-bold' : index < current ? '' : 'text-tool')}>
-          <span className={'grid h-7 w-7 place-items-center rounded-full border '
-            + (index <= current || selected ? 'border-brand bg-brand text-white' : 'border-line text-tool')}>{index + 1}</span>
-          {label}
-        </button>
+        {key === 'SENT' && payslipsPath ? <Link to={payslipsPath} className={className + ' hover:underline'}
+          aria-label={actual === 'SENT' ? label + ' 완료' : label}>{content}</Link>
+          : <button type="button" aria-current={selected ? 'step' : undefined} disabled={key === 'SENT' || !available}
+            onClick={() => onSelect(key)} className={className}>{content}</button>}
       </li>
     })}
   </ol>
