@@ -1,0 +1,15 @@
+
+name: payroll.compare_month
+description: 급여 담당자가 회사 또는 부서·직원 ID의 확정 급여를 전월이나 전년 동월과 비교한다
+kind: python
+handler: app.domains.payroll.tools:compare_month
+permission: payroll:getReports
+requires_confirmation: false
+routes: ["/payroll/reports", "/payroll/reports/**"]
+examples: ["개발팀 이번 달 급여가 지난달보다 얼마나 늘었어?", "전년 동월과 급여 총액 비교해줘"]
+input_schema:
+  base_month: "string: 기준 귀속월 YYYY-MM"
+  compare_to: "string?: 전월 PREV_MONTH(기본) 또는 전년 동월 PREV_YEAR"
+  department_id: "integer?: 확인된 부서 ID. 부서명이나 추측한 ID를 쓰지 않는다"
+  employee_id: "integer?: 확인된 직원 ID. 직원 이름을 기준으로 원인을 물으면 payroll.net_change 사용"
+  run_type: "string?: REGULAR 또는 EXTRA. 생략하면 둘 다"
