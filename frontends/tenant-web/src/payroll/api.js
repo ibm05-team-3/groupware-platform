@@ -57,7 +57,7 @@ export const payrollApi = {
   sendPayslips: (payslipIds) => request('/payslips/send', { method: 'POST', body: { payslipIds, channels: ['APP'] } }),
   myPayslips: (year, signal) => request('/my-payslips', { query: { year }, signal }),
   myPayslip: (id, signal) => request('/my-payslips/' + encodeURIComponent(id), { signal }),
-  dashboard: (signal) => request('/dashboard', { signal }),
+  dashboard: (month, signal) => request('/dashboard', { query: { month }, signal }),
   template: (id) => request(runPath(id) + '/attendance/template.xlsx', { file: true }),
   uploadAttendance(id, file) {
     const body = new FormData()
