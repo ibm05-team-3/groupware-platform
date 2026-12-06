@@ -173,20 +173,22 @@ GP-106 화면은 `/payroll/runs`의 [RunList.jsx](../../frontends/tenant-web/src
 
 ### 3-7. 급여 명세서 (관리자) — `/payroll/payslips` · GP-34 · 유형 B
 
-[발송]·[재발송]은 payroll:sendPayslips(승인)만 가능하다.
+구현 경로는 `/payroll/payslips`이며, [AdminPayslips.jsx](../../frontends/tenant-web/src/payroll/payslips/AdminPayslips.jsx)가 목록·발송을 표시한다. [발송]은 `payroll:sendPayslips`가 필요하다.
 
 | 영역 | 내용 |
 |---|---|
-| 조회 조건 | 귀속월, 정산 종류(정기/추가), 부서, 상태(미발송/발송/열람/실패), 이름·사번 |
-| 왼쪽 그리드 | ☐ · 발급번호 · 사번 · 이름 · 부서 · 실지급 · 상태 · 발송일 · 열람일 · 실패 사유 |
-| 오른쪽 | 선택 행 명세서 미리보기(유형 D 축소) |
-| 버튼 | [발송](체크 행, 법정 기재사항 검사 후 확인 팝업) [재발송] [PDF] [엑셀] [조회] |
-| API | `GET /payroll-service/payroll/payslips?…`, `GET /payroll-service/payroll/payslips/{id}`, `POST /payroll-service/payroll/payslips/send`, `GET /payroll-service/payroll/payslips/{id}/pdf` |
+| 조회 조건 | 귀속월(정산에서 전달한 월 또는 이번 달), 정산 종류(전체/정기/추가), 상태(전체/미발송/발송/열람/실패), 이름·사번 |
+| 왼쪽 그리드 | ☐ · 발급번호 · 사번 · 이름 · 부서 · 실지급 · 상태 · 발송일 · 열람일 · 실패 사유. 서버 페이지로 이동 |
+| 오른쪽 | 선택 행의 명세서 문서(유형 D 축소)와 발송 기록 |
+| 버튼 | [조회] [발송](체크한 미발송·실패 행을 확인 후 앱에 공개). ~~[재발송] [PDF] [엑셀]~~ 이번 범위 밖 |
+| API | `GET /payroll-service/payroll/payslips?…`, `GET /payroll-service/payroll/payslips/{id}`, `POST /payroll-service/payroll/payslips/send` |
 
 ### 3-8. 내 급여명세서 — `/payroll/my-payslips` · GP-34 · 유형 D
 
+구현 경로는 `/payroll/my-payslips`와 `/payroll/my-payslips/:payslipId`이며, [MyPayslips.jsx](../../frontends/tenant-web/src/payroll/payslips/MyPayslips.jsx)가 목록·열람을 연결하고 [PayslipDocument.jsx](../../frontends/tenant-web/src/payroll/payslips/PayslipDocument.jsx)를 관리자 화면과 공유한다.
+
 ```text
-┌ 연도 [2026 ▼] ┐  ┌───────────── 2026년 11월 급여명세서 ──────────── [PDF] [인쇄] [AI에게 물어보기] ┐
+┌ 연도 [2026  ] ┐  ┌───────────── 2026년 11월 급여명세서 ──────────────────────────────── [인쇄] ┐
 │ 11월 정기  NEW │  │ 성명 | 홍길동 | 사번 | E0012 | 부서 | 개발팀 | 지급일 | 2026-11-25        │ ← label 칸 표
 │ 11월 상여      │  │ ┌ 지급 ───────────┬────────┐ ┌ 공제 ───────────┬────────┐           │
 │ 10월 정기      │  │ │ 기본급           │3,000,000│ │ 국민연금          │ 142,500 │           │
@@ -195,8 +197,8 @@ GP-106 화면은 `/payroll/runs`의 [RunList.jsx](../../frontends/tenant-web/src
                     │ 계산 방법 표 (항목 · 계산식) · 근로일수·총 근로시간 · 발급번호 · 회사명       │
                     └──────────────────────────────────────────────────────────────────────┘
 ```
-- 인쇄: 왼쪽 목록·버튼에 `.no-print`. 처음 열면 열람 시각 기록.
-- API: `GET /payroll-service/payroll/my-payslips?year=`, `GET /payroll-service/payroll/my-payslips/{payslipId}`(본인 것만), `GET /payroll-service/payroll/my-payslips/{payslipId}/pdf`
+- 인쇄에는 명세서 문서만 표시한다. 왼쪽 목록·버튼·급여 메뉴는 `.no-print`로 숨긴다. 상세를 열어 서버가 열람을 기록하면 목록을 다시 읽어 NEW를 갱신한다.
+- API는 `GET /payroll-service/payroll/my-payslips?year=`, `GET /payroll-service/payroll/my-payslips/{payslipId}`다.
 
 ### 3-9. 급여 조회 — `/payroll/reports` · GP-42 · 유형 A(읽기)
 
