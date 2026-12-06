@@ -6,10 +6,12 @@ import { number, percent, won } from '../format'
 const personColumns = [
   { field: 'empNo', headerName: '사번', width: 105 },
   { field: 'employeeName', headerName: '이름', width: 105 },
-  { field: 'departmentName', headerName: '부서', width: 130, valueFormatter: ({ value }) => value ?? '—' },
+  { field: 'departmentName', headerName: '부서', width: 130,
+    valueFormatter: ({ value, node }) => value ?? (node?.rowPinned ? '' : '—') },
 ]
 const numeric = (field, headerName, width = 116) => ({
-  field, headerName, width, type: 'numericColumn', valueFormatter: ({ value }) => number(value),
+  field, headerName, width, type: 'numericColumn',
+  valueFormatter: ({ value, node }) => value == null && node?.rowPinned ? '' : number(value),
 })
 const totalColumns = [
   numeric('totalPayment', '지급 합계', 130),

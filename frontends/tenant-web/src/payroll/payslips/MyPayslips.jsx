@@ -57,7 +57,8 @@ export default function MyPayslips() {
     const controller = new AbortController()
     payrollApi.myPayslips(year, controller.signal)
       .then(({ content }) => {
-        if (!controller.signal.aborted) setListing({ year, rows: [...content].sort((left, right) => right.payMonth.localeCompare(left.payMonth)) })
+        if (!controller.signal.aborted) setListing({ year, rows: [...content].sort((left, right) =>
+          right.payMonth.localeCompare(left.payMonth) || Number(right.runType === 'REGULAR') - Number(left.runType === 'REGULAR')) })
       })
       .catch((error) => { if (!controller.signal.aborted) setListing({ year, error }) })
     return () => controller.abort()
