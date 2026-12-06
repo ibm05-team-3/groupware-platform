@@ -5,6 +5,7 @@ import com.goodlifecoder.groupware.employee.EmployeeQueryPort.Employee;
 import com.goodlifecoder.groupware.employee.EmployeeQueryPort.Filter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -97,17 +98,46 @@ public class AssignmentService {
 
   /** HR 직원 순서를 유지하고 가입 보험의 취득일 유무로 급여 상태를 계산한다. */
   private List<AssignmentView.Summary> summaries(UUID tenant, List<Employee> employees) {
-    var rows = repository.current(tenant, employees.stream().map(Employee::id).toList()).stream()
-        .collect(Collectors.toMap(AssignmentRepository.Row::employeeId, Function.identity()));
+    var rows = currentRows(tenant, employees.stream().map(Employee::id).toList());
     return employees.stream().map(employee -> {
       var row = rows.get(employee.id());
-      var status = row == null ? AssignmentView.Status.UNASSIGNED
-          : row.acquired() == null && (row.pension() || row.health() || row.employment())
-              ? AssignmentView.Status.MISSING_INFO : AssignmentView.Status.ASSIGNED;
       return new AssignmentView.Summary(employee.id(), employee.empNo(), employee.name(), employee.departmentName(),
           employee.gradeName(), employee.status(), employee.hireDate(), row == null ? null : row.id(),
           row == null ? null : row.structureId(), row == null ? null : row.structureName(),
-          row == null ? null : row.inputMode(), row == null ? null : row.baseAmount(), status);
+          row == null ? null : row.inputMode(), row == null ? null : row.baseAmount(), status(row));
     }).toList();
+  }
+
+  /** 대시보드에 HR이 확인한 재직·휴직 직원의 배정 상태 개수만 전달한다. */
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public StatusCounts countCurrentStatuses(UUID tenant, List<Long> employeeIds) {
+    long unassigned = 0;
+    long missingInfo = 0;
+    for (int start = 0; start < employeeIds.size(); start += HR_PAGE_SIZE) {
+      var page = employeeIds.subList(start, Math.min(start + HR_PAGE_SIZE, employeeIds.size()));
+      var rows = currentRows(tenant, page);
+      for (long id : page) {
+        switch (status(rows.get(id))) {
+          case UNASSIGNED -> unassigned++;
+          case MISSING_INFO -> missingInfo++;
+          case ASSIGNED -> { }
+        }
+      }
+    }
+    return new StatusCounts(unassigned, missingInfo);
+  }
+
+  public record StatusCounts(long unassigned, long missingInfo) {}
+
+  private Map<Long, AssignmentRepository.Row> currentRows(UUID tenant, List<Long> ids) {
+    return repository.current(tenant, ids).stream()
+        .collect(Collectors.toMap(AssignmentRepository.Row::employeeId, Function.identity()));
+  }
+
+  /** 직원별 급여 목록과 대시보드에서 현재 배정·보험 취득일을 같은 기준으로 판정한다. */
+  private AssignmentView.Status status(AssignmentRepository.Row row) {
+    if (row == null) return AssignmentView.Status.UNASSIGNED;
+    return row.acquired() == null && (row.pension() || row.health() || row.employment())
+        ? AssignmentView.Status.MISSING_INFO : AssignmentView.Status.ASSIGNED;
   }
 }

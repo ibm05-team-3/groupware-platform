@@ -4,16 +4,24 @@ package com.goodlifecoder.groupware.report;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.goodlifecoder.groupware.employee.EmployeeQueryPort;
+import com.goodlifecoder.groupware.employee.LocalEmployeeAdapter;
+import com.goodlifecoder.groupware.security.TenantContext;
 import com.goodlifecoder.groupware.support.PayrollPostgresTestSupport;
 import java.io.ByteArrayInputStream;
+import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.AfterAll;
@@ -36,6 +44,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.context.WebApplicationContext;
 
 /** 실제 운영 스키마에서 확정 조건, 집계, 토큰 회사와 엑셀 감사 이력을 확인한다. */
@@ -53,11 +62,13 @@ class ReportIntegrationTest {
   private static final String REPORTS = "/payroll/reports";
   private static final String READ = "payroll:getReports";
   private static final String EXPORT = "payroll:exportReports";
+  private static final String DASHBOARD = "payroll:getDashboard";
   private static final PayrollPostgresTestSupport DB = new PayrollPostgresTestSupport("gp42");
 
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @MockitoSpyBean ReportRepository repository;
+  @MockitoSpyBean LocalEmployeeAdapter hr;
   private MockMvc mvc;
   private long regular;
   private long extra;
@@ -89,7 +100,7 @@ class ReportIntegrationTest {
   void setup() {
     mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     for (String table : List.of("payroll_export_logs", "payroll_payslips", "payroll_run_line_items",
-        "payroll_run_lines", "payroll_runs")) {
+        "payroll_run_lines", "payroll_runs", "payroll_assignments", "payroll_structures")) {
       jdbc.update("DELETE FROM " + table + " WHERE tenant_id IN (?, ?)", TENANT, FOREIGN);
     }
 
@@ -251,6 +262,130 @@ class ReportIntegrationTest {
         .andExpect(header().doesNotExist(HttpHeaders.CONTENT_DISPOSITION))
         .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
     assertThat(exportCount()).isZero();
+  }
+
+  @Test
+  void dashboardSeparatesConfirmedKpisFromCurrentTodoAndUsesDistinctEmployees() throws Exception {
+    prepareAssignments();
+    slip(regular, first, 1001, "SENT");
+    slip(regular, second, 1002, "FAILED");
+    slip(extra, extraLine, 1001, "READ");
+    call(dashboard("2026-12"), DASHBOARD).andExpect(status().isOk())
+        .andExpect(jsonPath("$.currentRun.runId").value(regular))
+        .andExpect(jsonPath("$.currentRun.status").value("CONFIRMED"))
+        .andExpect(jsonPath("$.kpi.totalLaborCost").value(8420))
+        .andExpect(jsonPath("$.kpi.headcount").value(3))
+        .andExpect(jsonPath("$.kpi.averagePay").value(2806))
+        .andExpect(jsonPath("$.kpi.changeRate").value(20.29))
+        .andExpect(jsonPath("$.trend.length()").value(12))
+        .andExpect(jsonPath("$.trend[0].month").value("2026-01"))
+        .andExpect(jsonPath("$.trend[0].totalLaborCost").isEmpty())
+        .andExpect(jsonPath("$.trend[10].totalLaborCost").value(7000))
+        .andExpect(jsonPath("$.trend[11].totalLaborCost").value(8420))
+        .andExpect(jsonPath("$.byDepartment[0].departmentName").value("개발팀"))
+        .andExpect(jsonPath("$.byDepartment[0].totalLaborCost").value(7409))
+        .andExpect(jsonPath("$.byDepartment[0].ratio").value(88.0))
+        .andExpect(jsonPath("$.byDepartment[1].ratio").value(11.9))
+        .andExpect(jsonPath("$.todo.unassigned").value(2))
+        .andExpect(jsonPath("$.todo.missingInfo").value(1))
+        .andExpect(jsonPath("$.todo.warnings").isEmpty())
+        .andExpect(jsonPath("$.todo.openRuns.length()").value(4))
+        .andExpect(jsonPath("$.todo.openRuns[0].runId").value(pending))
+        .andExpect(jsonPath("$.todo.openRuns[0].payslipNotSent").value(1))
+        .andExpect(jsonPath("$.todo.openRuns[0].payslipUnread").value(0))
+        .andExpect(jsonPath("$.todo.openRuns[1].runType").value("EXTRA"))
+        .andExpect(jsonPath("$.todo.openRuns[1].payslipNotSent").value(0))
+        .andExpect(jsonPath("$.todo.openRuns[1].payslipUnread").value(0))
+        .andExpect(jsonPath("$.todo.openRuns[2].payslipNotSent").value(2))
+        .andExpect(jsonPath("$.todo.openRuns[2].payslipUnread").value(1))
+        .andExpect(jsonPath("$.todo.openRuns[3].payMonth").value("2025-12"));
+
+    call(dashboard("2027-01"), DASHBOARD).andExpect(status().isOk())
+        .andExpect(jsonPath("$.currentRun.status").value("REVIEW"))
+        .andExpect(jsonPath("$.kpi.totalLaborCost").isEmpty()).andExpect(jsonPath("$.kpi.headcount").isEmpty())
+        .andExpect(jsonPath("$.kpi.averagePay").isEmpty()).andExpect(jsonPath("$.kpi.changeRate").isEmpty())
+        .andExpect(jsonPath("$.byDepartment").isEmpty()).andExpect(jsonPath("$.todo.openRuns.length()").value(4));
+    call(get("/payroll/dashboard"), DASHBOARD).andExpect(status().isOk())
+        .andExpect(jsonPath("$.month").value(YearMonth.now(ZoneId.of("Asia/Seoul")).toString()));
+    call(dashboard("2026-12"), READ).andExpect(status().isForbidden());
+  }
+
+  @Test
+  void dashboardPaginatesHrWithSameAuthenticationAndKeepsPartialResponseOnFailure() throws Exception {
+    prepareAssignments();
+    var filter = new EmployeeQueryPort.Filter(null, null, null);
+    var fixtures = hr.list(TENANT, filter, 0, 200).content();
+    doAnswer(invocation -> {
+      assertThat(TenantContext.current().tenantId()).isEqualTo(TENANT);
+      assertThat(TenantContext.current().userId()).isEqualTo(ACTOR.toString());
+      return new EmployeeQueryPort.Page(fixtures.subList(0, 2), 0, 200, 5, 2);
+    }).when(hr).list(TENANT, filter, 0, 200);
+    doAnswer(invocation -> new EmployeeQueryPort.Page(fixtures.subList(2, 5), 1, 200, 5, 2))
+        .when(hr).list(TENANT, filter, 1, 200);
+    call(dashboard("2026-12"), DASHBOARD).andExpect(status().isOk())
+        .andExpect(jsonPath("$.todo.unassigned").value(2)).andExpect(jsonPath("$.todo.missingInfo").value(1));
+
+    doThrow(new ResourceAccessException("HR 대역 실패")).when(hr).list(TENANT, filter, 1, 200);
+    expectDashboardWithHrWarning();
+  }
+
+  @Test
+  void dashboardReturnsSqlResultsWhenHrExceedsThreeSeconds() throws Exception {
+    var interrupted = new CountDownLatch(1);
+    var wait = new CountDownLatch(1);
+    doAnswer(invocation -> {
+      try {
+        wait.await(15, TimeUnit.SECONDS);
+      } catch (InterruptedException failure) {
+        interrupted.countDown();
+        throw failure;
+      }
+      return new EmployeeQueryPort.Page(List.of(), 0, 200, 0, 0);
+    }).when(hr).list(TENANT, new EmployeeQueryPort.Filter(null, null, null), 0, 200);
+    try {
+      expectDashboardWithHrWarning();
+      assertThat(interrupted.await(2, TimeUnit.SECONDS)).isTrue();
+    } finally {
+      wait.countDown();
+    }
+  }
+
+  private MockHttpServletRequestBuilder dashboard(String month) {
+    return get("/payroll/dashboard").param("month", month);
+  }
+
+  private void expectDashboardWithHrWarning() throws Exception {
+    call(dashboard("2026-12"), DASHBOARD).andExpect(status().isOk())
+        .andExpect(jsonPath("$.kpi.totalLaborCost").value(8420))
+        .andExpect(jsonPath("$.todo.openRuns.length()").value(4))
+        .andExpect(jsonPath("$.todo.unassigned").isEmpty()).andExpect(jsonPath("$.todo.missingInfo").isEmpty())
+        .andExpect(jsonPath("$.todo.warnings[0]").value("HR_UNAVAILABLE"));
+  }
+
+  private void prepareAssignments() {
+    Long structure = jdbc.queryForObject("""
+        INSERT INTO payroll_structures(tenant_id, name, pay_type, pay_day_rule)
+        VALUES (?, '대시보드 배정 체계', 'MONTHLY', 'THIS_MONTH_25') RETURNING id
+        """, Long.class, TENANT);
+    assignment(structure, 1001, "Y", LocalDate.of(2026, 11, 1));
+    assignment(structure, 1002, "Y", null);
+    assignment(structure, 1005, "N", null);
+    assignment(structure, 1006, "Y", null);
+  }
+
+  private void assignment(long structure, long employee, String pension, LocalDate acquired) {
+    jdbc.update("""
+        INSERT INTO payroll_assignments(tenant_id, employee_id, structure_id, input_mode, base_amount,
+          start_date, pension_yn, health_yn, employment_yn, insurance_acquired_date)
+        VALUES (?, ?, ?, 'MONTHLY', 3000000, DATE '2026-11-01', ?, 'N', 'N', ?)
+        """, TENANT, employee, structure, pension, acquired);
+  }
+
+  private void slip(long run, long line, long employee, String status) {
+    jdbc.update("""
+        INSERT INTO payroll_payslips(tenant_id, run_id, line_id, slip_no, employee_id, snapshot, status)
+        VALUES (?, ?, ?, ?, ?, '{}'::jsonb, ?)
+        """, TENANT, run, line, "test-" + line, employee, status);
   }
 
   private MockHttpServletRequestBuilder ledger(String from, String to) {
