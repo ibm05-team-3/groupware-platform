@@ -1,0 +1,22 @@
+
+name: payroll.net_change
+description: 내 실수령액이 왜 바뀌었는지 두 급여명세서로 설명하거나 급여 담당자가 이름으로 찾은 직원의 전월과 비교한다
+handler: app.domains.payroll.agents.net_change:run
+permission: payroll:getMyPayslips
+requires_confirmation: false
+tools: [payroll.list_my_payslips, payroll.get_my_payslip, payroll.compare_month, payroll.find_employees]
+routes: ["/payroll/my-payslips", "/payroll/my-payslips/**", "/payroll/reports", "/payroll/reports/**"]
+examples: ["이번 달 실수령 왜 줄었어?", "홍길동 이번 달 급여 왜 늘었어?"]
+input_schema:
+  month: "string?: 기준 귀속월 YYYY-MM. 이번 달·지난달·11월처럼 말한 월도 서울 기준 날짜로 변환한다. 월 표현 자체가 없을 때만 생략"
+  employee_name: "string?: 다른 직원의 실수령 원인을 물을 때 명시된 직원 이름이나 사번만 넣는다. 내·본인 명세서를 물으면 생략"
+output_schema:
+  base_month: string
+  compare_month: string
+  net_base: integer
+  net_compare: integer
+  net_diff: integer
+  change_rate: number
+  top_changes: array
+  added_items: array
+  removed_items: array
