@@ -1,0 +1,41 @@
+
+- id: GP105-01
+  question: 내 11월 명세서 보여줘
+  capability: payroll.list_my_payslips
+  route: /payroll/my-payslips
+  args: {month: '2026-11'}
+- id: GP105-02
+  question: 이번 달 실수령 왜 줄었어?
+  capability: payroll.net_change
+  route: /payroll/my-payslips
+  args: {month: '2026-12'}
+  absent: [employee_name]
+- id: GP105-03
+  question: 홍길동 이번 달 급여 왜 늘었어?
+  capability: payroll.net_change
+  route: /payroll/reports
+  args: {month: '2026-12', employee_name: 홍길동}
+- id: GP105-04
+  question: 12월 정산 어디까지 했어?
+  capability: payroll.get_runs
+  route: /payroll/runs
+  args: {month: '2026-12'}
+- id: GP105-05
+  question: 신입 3명 사무직 월급제로 배정해줘
+  capability: payroll.admin
+  route: /payroll/assignments
+  args: {request: 신입 3명 사무직 월급제로 배정해줘, structure_name: 사무직 월급제}
+  absent: [employee_names, base_amount, start_date]
+- id: GP105-06
+  question: 월급 300만원이면 실수령 얼마야?
+  capability: payroll.preview_pay
+  route: /payroll/assignments
+  missing: [structure_id]
+- id: GP105-07
+  question: 11월 정산 확정해줘
+  capability: null
+  route: /payroll/runs
+- id: GP105-08
+  question: 명세서 발송해줘
+  capability: null
+  route: /payroll/payslips
