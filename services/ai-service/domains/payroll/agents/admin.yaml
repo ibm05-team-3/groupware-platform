@@ -1,0 +1,17 @@
+
+name: payroll.admin
+description: 급여 담당자가 미배정 직원과 사용할 체계를 찾고 조건과 예상 급여를 확인한 뒤 첫 배정을 확인 카드로 제출한다
+handler: app.domains.payroll.agents.admin:run
+permission: payroll:saveAssignments
+requires_confirmation: false
+tools: [payroll.find_employees, payroll.list_structures, payroll.preview_pay, payroll.save_assignment, payroll.bulk_assign]
+routes: ["/payroll/assignments", "/payroll/assignments/**", "/payroll/settings/structures/**"]
+examples: ["신입 3명 사무직 월급제로 배정해줘", "김하늘과 이바다에게 사무직 체계를 월 300만원으로 배정해줘"]
+input_schema:
+  request: "string: 사용자 원문 요청 전체"
+  employee_names: "string[]?: 명시된 직원 이름이나 사번. 신입·미배정 같은 표현은 여기에 넣지 않는다"
+  structure_name: "string?: 요청한 급여 체계명"
+  base_amount: "integer?: 원 단위 적용 급여"
+  input_mode: "string?: MONTHLY, ANNUAL, HOURLY. 체계로 판단할 수 있으면 생략"
+  start_date: "string?: 시작일 YYYY-MM-DD"
+output_schema: {}

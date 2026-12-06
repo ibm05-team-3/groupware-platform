@@ -1,0 +1,15 @@
+
+name: payroll.save_assignment
+description: 직원 ID가 검증된 미배정 직원 한 명의 첫 급여 배정 요청을 확인 카드에 올린다
+kind: python
+handler: app.domains.payroll.tools:save_assignment
+permission: payroll:saveAssignments
+requires_confirmation: true
+routes: ["/payroll/assignments", "/payroll/assignments/**"]
+examples: ["확인된 직원 ID 한 명의 첫 급여 배정 저장 요청"]
+input_schema:
+  employee_id: "integer: 현재 미배정으로 확인한 직원 ID"
+  structure_id: "integer: 확인한 급여 체계 ID"
+  input_mode: "string: 급여 입력 방식 MONTHLY, ANNUAL, HOURLY"
+  base_amount: "integer: 입력 금액(원)"
+  start_date: "string: 적용 시작일 YYYY-MM-DD"
