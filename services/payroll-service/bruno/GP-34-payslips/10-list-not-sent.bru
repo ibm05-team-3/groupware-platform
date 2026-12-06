@@ -1,0 +1,35 @@
+meta {
+  name: 관리자 목록 — 미발송
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/payroll/payslips?payMonth={{psMonth}}&status=NOT_SENT&size=100
+  body: none
+  auth: none
+}
+
+params:query {
+  payMonth: {{psMonth}}
+  status: NOT_SENT
+  size: 100
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const rows = res.body.content;
+  test("포함 인원만큼", () => expect(rows.length).to.equal(Number(bru.getVar('psHeadcount'))));
+  test("발급번호 형식 {귀속월}-R-000001부터", () => {
+    const m = bru.getVar('psMonth');
+    rows.forEach(r => expect(r.slipNo).to.match(new RegExp('^' + m + '-R-\\d{6}$')));
+    expect(rows.map(r => r.slipNo)).to.include(m + '-R-000001');
+  });
+  const mine = rows.find(r => r.employeeId === 1001);
+  test("1001 명세서 있음", () => expect(mine).to.exist);
+  bru.setVar('mySlipId', mine.payslipId);
+  bru.setVar('otherSlipIds', JSON.stringify(rows.filter(r => r.employeeId !== 1001).map(r => r.payslipId)));
+}

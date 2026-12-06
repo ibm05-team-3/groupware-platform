@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 직원이 미발송 명세서 열기
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/payroll/my-payslips/{{mySlipId}}
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getMyPayslips"]
+}
+
+assert {
+  res.status: eq 404
+  res.body.code: eq RESOURCE_NOT_FOUND
+}

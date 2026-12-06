@@ -1,0 +1,25 @@
+meta {
+  name: 관리자 상세 — 발송됨, 관리자가 봐도 열람 시각 없음
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/payroll/payslips/{{mySlipId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq SENT
+  res.body.readAt: isNull
+}
+
+tests {
+  test("APP 발송 1번", () => {
+    expect(res.body.deliveries).to.have.length(1);
+    expect(res.body.deliveries[0].channel).to.equal('APP');
+    expect(res.body.deliveries[0].attemptNo).to.equal(1);
+  });
+}

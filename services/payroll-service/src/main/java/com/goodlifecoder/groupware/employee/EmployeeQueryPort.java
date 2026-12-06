@@ -19,6 +19,9 @@ public interface EmployeeQueryPort {
   /** 토큰 회사에 속한 직원만 상세에서 반환한다. */
   Optional<Employee> findById(UUID tenant, long id);
 
+  /** 사용자 토큰에 연결된 같은 회사 직원 정보만 조회한다. 로컬은 토큰 sub로 연결을 재현한다. */
+  Optional<Employee> findMe(UUID tenant, String subject);
+
   /** 일괄 배정 전 존재하는 직원만 한 번에 반환한다. */
   List<Employee> findByIds(UUID tenant, List<Long> ids);
 

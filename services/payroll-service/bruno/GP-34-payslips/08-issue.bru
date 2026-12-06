@@ -1,0 +1,24 @@
+meta {
+  name: 명세서 발급
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{psRunId}}/payslips
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.skipped: eq 0
+}
+
+tests {
+  test("포함 인원만큼 발급", () => expect(res.body.issued).to.equal(Number(bru.getVar('psHeadcount'))));
+}
+
+docs {
+  정산 ⑤ [명세서 발급]. 법정 기재사항을 스냅샷으로 고정, 상태 NOT_SENT (직원에게 아직 안 보임).
+}

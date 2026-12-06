@@ -1,0 +1,27 @@
+meta {
+  name: 직원 — 발송 전에는 안 보임
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/payroll/my-payslips?year={{psYear}}
+  body: none
+  auth: none
+}
+
+params:query {
+  year: {{psYear}}
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getMyPayslips"]
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("미발송 명세서 없음", () => expect(res.body.content.some(r => r.payslipId === Number(bru.getVar('mySlipId')))).to.equal(false));
+}

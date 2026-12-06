@@ -1,0 +1,28 @@
+meta {
+  name: GP-34 급여 명세서
+  seq: 6
+}
+
+docs {
+  # GP-34 급여 명세서 (발급 · 앱 안 공개 · 내 급여명세서)
+
+  **준비**
+  - `PAYROLL_EMPLOYEE_SOURCE=local`, 04·05 SQL 적용
+  - **GP-38 폴더를 한 번 이상 먼저 실행** ('BRU 배정 체계'에 1001~1003이 배정되어 있어야 함)
+  - 실행: `bru run --env local-direct --sandbox=developer`
+
+  | API | 권한 |
+  |---|---|
+  | POST /payroll/runs/{id}/payslips | payroll:issuePayslips |
+  | GET /payroll/payslips, /payslips/{id} | payroll:getPayslips |
+  | POST /payroll/payslips/send | payroll:sendPayslips (승인 담당만) |
+  | GET /payroll/my-payslips, /my-payslips/{id} | payroll:getMyPayslips (직원) |
+
+  **데이터 설계**
+  - 'BRU 배정 체계'로 정산을 만든다 → 1001·1002·1003이 대상. 근태 없이 단계를 넘기고 사유와 함께 확정한다.
+  - 로컬 픽스처에서 1001 = Bruno 토큰 사용자(sub 33333333-…) → 1001 명세서로 '내 급여명세서'를 확인한다.
+  - 직원 요청은 `permissionsOverride: ["payroll:getMyPayslips"]`로 직원 권한만 준다.
+  - 귀속월은 GP-37과 겹치지 않는 먼 미래 달 (실행마다 다름).
+
+  흐름: 정산 확정 → 발급(NOT_SENT) → 직원에게 안 보임 → 1001만 발송 → 직원 목록 isNew → 상세 열람(READ) → 재발송(시도 2) → 나머지 발송 → 정산 SENT
+}
