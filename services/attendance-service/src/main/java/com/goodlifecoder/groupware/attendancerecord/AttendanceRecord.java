@@ -118,6 +118,15 @@ public class AttendanceRecord {
         this.lateMinutes = lateMinutes;
         this.clockInAt = clockInAt;
     }
+    /* 관리자 수정: 출근 쪽만 바꾸고 퇴근·근무분은 clockOut으로 다시 계산 */
+    public void correctIn(OffsetDateTime in, int lateMinutes, UUID by, String reason) {
+        this.clockInAt = in;
+        this.clockInSource = ClockInSource.ADMIN;
+        this.lateMinutes = lateMinutes;
+        this.correctedBy = by;
+        this.correctionReason = reason;
+    }
+
     public void clockOut(OffsetDateTime at, ClockOutSource source, Status status,
                          int regular, int overtime, int restDay, int holiday) {
         this.clockOutAt = at;
