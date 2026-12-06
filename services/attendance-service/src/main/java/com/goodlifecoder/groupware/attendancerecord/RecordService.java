@@ -70,6 +70,24 @@ public class RecordService {
         return r;
     }
 
+    @Transactional
+    public AttendanceRecord correct(UUID tenantId, Long id, CorrectRequest req, UUID by) {
+        AttendanceRecord r = records.findById(id).filter(x -> x.getTenantId().equals(tenantId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "기록이 없습니다"));
+        OffsetDateTime in = req.clockInAt(), out = req.clockOutAt();
+        if (!out.isAfter(in)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "퇴근이 출근보다 늦어야 합니다");
+
+        boolean late = in.isAfter(r.getScheduledInAt().plusMinutes(r.getLateGraceMinutes()));
+        boolean early = out.isBefore(r.getScheduledOutAt());
+        Status status = late ? (early ? Status.LATE_AND_EARLY : Status.LATE) : (early ? Status.EARLY_LEAVE : Status.NORMAL);
+        r.correctIn(in, late ? (int) Duration.between(r.getScheduledInAt(), in).toMinutes() : 0, by, req.reason());
+
+        WorkType wt = workTypes.findById(r.getWorkTypeId()).orElseThrow();
+        int[] m = minutes(r, out, wt, hr.existsByTenantIdAndHolidayDate(tenantId, r.getWorkDate()));
+        r.clockOut(out, ClockOutSource.ADMIN, status, m[0], m[1], m[2], m[3]);
+        return r;
+    }
+
     private static OffsetDateTime max(OffsetDateTime a, OffsetDateTime b) { return a.isAfter(b) ? a : b; }
     private static OffsetDateTime min(OffsetDateTime a, OffsetDateTime b) { return a.isBefore(b) ? a : b; }
 

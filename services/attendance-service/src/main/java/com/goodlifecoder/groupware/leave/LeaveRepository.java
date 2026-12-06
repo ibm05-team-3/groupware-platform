@@ -16,7 +16,10 @@ public interface LeaveRepository extends JpaRepository<LeaveRecord, Long> {
             UUID tenantId, Long empId, LocalDate to, LocalDate from);
 
     List<LeaveRecord>findByTenantIdAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
-            UUID tenantId, LocalDate start, LocalDate end);
+            UUID tenantId, LocalDate to, LocalDate from);
+    List<LeaveRecord> findByTenantIdAndEmpIdAndStartDateBetweenOrderByStartDate(
+            UUID tenantId, Long empId, LocalDate from, LocalDate to);
+
     boolean existsByTenantIdAndApprovalDocumentId(UUID tenantId, Long approvalDocumentId);
 
     @Query("""

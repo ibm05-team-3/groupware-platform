@@ -2,6 +2,7 @@ package com.goodlifecoder.groupware.calendar;
 
 import com.goodlifecoder.groupware.security.entity.TokenUser;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,7 +21,8 @@ public class CalendarController {
         return service.findByMonth(user.requireTenantId(), month);
     }
     @GetMapping("/records")
+    @PreAuthorize("@perm.has(authentication, 'getCalendar')")
     public List<EmpMonth> allMonth (@AuthenticationPrincipal TokenUser user,@RequestParam YearMonth month){
         return  service.findAllByMonth(user.requireTenantId(),month);
     }
-
+}
