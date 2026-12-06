@@ -175,7 +175,7 @@ description: |
 |---|---|---|
 | S1 | 급여 화면에서 직원 선택 → "지난달이랑 왜 달라?" | 화면 맥락(직원·월) 전달, 표 카드 |
 | S2 | "연차 신청 어디서 해?" | 바로가기 카드 → [이동] 시 본문 이동, 패널 유지 |
-| S3 | "11월 정산 확정해줘" | 실행 확인 카드 → [취소] 시 실행 안 됨 |
+| S3 | "11월 정산 확정해줘" | 범위 밖 안내. 정산 상태 유지 |
 | S4 | "명세서 보여줘" | 되묻기 |
 | S5 | 권한 없는 직원 계정으로 다른 사람 명세서 요청 | 거절 + 이유 안내 |
 
@@ -185,11 +185,14 @@ description: |
 
 ## 6. 실행 명령
 
-```text
-📁 groupware-platform/services/ai-service · bash
-pytest tests/unit                          # ① 매번
-pytest tests/routing -m llm                # ② 필요할 때만 (실제 LLM)
+📁 `groupware-platform/services/ai-service` · Git Bash
+
+```bash
+python -m pytest -m "not llm"
+RUN_LLM_TESTS=1 python -m pytest -m llm
 ```
+
+PostgreSQL·Redis 통합 검증은 테스트용 `AI_DB_PASSWORD`와 `REDIS_URL`을 실행 셸에만 설정한다. 개인 .env가 있는 작업 위치에서는 별도 빈 위치에서 서비스 코드와 테스트의 절대 경로를 전달한다. 실제 LLM 키를 셸에 설정한 뒤 GP-105 합성 질문만 실행하려면 `-k test_payroll_domain_cases`를 추가한다. 결과는 `tests/routing/results/{날짜}-payroll.md`에 남는다.
 
 ---
 
