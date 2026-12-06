@@ -1,0 +1,16 @@
+meta {
+  name: 실패 — 13개월
+  type: http
+  seq: 26
+}
+
+get {
+  url: {{baseUrl}}/payroll/reports/ledger?fromMonth=2025-01&toMonth=2026-01
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}

@@ -1,0 +1,24 @@
+meta {
+  name: 다른 회사 — 빈 결과
+  type: http
+  seq: 33
+}
+
+get {
+  url: {{baseUrl}}/payroll/reports/ledger?fromMonth={{rpMonthA}}&toMonth={{rpMonthB}}
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  tenantOverride: random
+}
+
+assert {
+  res.status: eq 200
+  res.body.total.headcount: eq 0
+}
+
+tests {
+  test("줄 없음", () => expect(res.body.rows).to.have.length(0));
+}

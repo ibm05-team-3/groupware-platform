@@ -1,0 +1,19 @@
+meta {
+  name: [B] 1005 포함
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{rpRunB}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "U", "id": {{rpLineB}}, "version": {{rpLineVerB}}, "included": true } ] }
+}
+
+assert {
+  res.status: eq 200
+}

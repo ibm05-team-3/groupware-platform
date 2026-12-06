@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 엑셀 권한 없음
+  type: http
+  seq: 32
+}
+
+get {
+  url: {{baseUrl}}/payroll/reports/ledger.xlsx?fromMonth={{rpMonthA}}&toMonth={{rpMonthB}}
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getReports"]
+}
+
+assert {
+  res.status: eq 403
+  res.body.code: eq ACCESS_DENIED
+}
