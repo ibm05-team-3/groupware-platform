@@ -98,9 +98,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     ResponseEntity<Object> handleUnexpected(Exception exception, WebRequest request) {
         if (request instanceof ServletWebRequest servlet
-                && servlet.getRequest().getRequestURI().matches(".*/payroll/(runs|payslips|my-payslips)(?:/.*)?")) {
-            // JDBC·JSON 예외 상세에는 근태와 명세서 원문이 포함될 수 있어 예외 종류만 기록한다.
-            log.error("급여 정산·명세서 요청 처리 중 오류 ({})", exception.getClass().getSimpleName());
+                && servlet.getRequest().getRequestURI().matches(".*/payroll/(runs|payslips|my-payslips|reports|dashboard)(?:/.*)?")) {
+            // JDBC·JSON 예외 상세에는 급여 원문이 포함될 수 있어 예외 종류만 기록한다.
+            log.error("급여 자료 요청 처리 중 오류 ({})", exception.getClass().getSimpleName());
         } else {
             log.error("급여 요청 처리 중 오류", exception);
         }
