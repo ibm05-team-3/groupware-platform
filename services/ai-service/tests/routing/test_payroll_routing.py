@@ -22,7 +22,7 @@ pytestmark = [pytest.mark.llm, pytest.mark.skipif(os.getenv("RUN_LLM_TESTS") != 
 
 
 async def test_payroll_domain_cases(monkeypatch):
-    """8개 질문의 첫 분류와 배정 결과를 모델·사유와 함께 기존 결과 경로에 저장한다."""
+    """급여 질문의 첫 분류와 배정 결과를 모델·사유와 함께 기존 결과 경로에 저장한다."""
     settings = manual_settings()
     if not settings.google_api_key.get_secret_value():
         pytest.skip("GOOGLE_API_KEY 미설정")
@@ -58,6 +58,8 @@ async def test_payroll_domain_cases(monkeypatch):
             dispatched = supplied is not None and all(supplied.get(k) == v for k, v in case["args"].items()) and (
                 not set(case.get("absent", [])).intersection(supplied)
             )
+            if registry.tools.get(target) and registry.tools[target].kind == "shortcut":
+                dispatched = dispatched and supplied == {} and tasks[0]["requires_confirmation"] is False
         rows.append(
             f"| {case['id']} | {expected} / {target or '-'} | {intent.kind} / {first or '-'} | "
             f"{'정답' if classified else '오답'} · {classification_reason} | "

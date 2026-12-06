@@ -23,6 +23,7 @@ from test_chat import chat_client
 TOOLS = {
     "list_my_payslips", "get_my_payslip", "get_runs", "get_run", "compare_month",
     "find_employees", "list_structures", "preview_pay", "save_assignment", "bulk_assign",
+    "go_run_confirm", "go_payslip_send", "go_pay_policy",
 }
 AUTH = "Bearer test-original"
 ASSIGN = {"structure_id": 33, "input_mode": "MONTHLY", "base_amount": 3_000_000, "start_date": "2026-12-01"}
@@ -73,6 +74,48 @@ def test_invalid_real_domain_registry_is_rejected(tmp_path, field, value, messag
     path.write_text(yaml.safe_dump(definition, allow_unicode=True), encoding="utf-8")
     with pytest.raises(RegistryError, match=message):
         load_registry(service_root=tmp_path)
+
+
+@pytest.mark.parametrize("changes", [
+    {"shortcut": {"title": "설정", "route": "settings"}},
+    {"shortcut": {"title": "설정", "route": "%2Fsettings"}},
+    {"shortcut": {"title": "설정", "route": "https://external.invalid"}},
+    {"shortcut": {"title": "설정", "route": "//external.invalid"}},
+    {"shortcut": {"title": "설정", "route": "/settings/{id}"}},
+    {"shortcut": {"title": "설정", "route": "/%2fexternal.invalid"}},
+    {"shortcut": {"title": "설정", "route": "/settings/..//external.invalid"}},
+    {"shortcut": {"title": "설정", "route": "/settings/%7Bid%7D"}},
+    {"input_schema": {}},
+    {"requires_confirmation": True},
+])
+def test_bad_shortcut_registration_stops_loader(tmp_path, changes):
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    definition = {
+        "name": "go_settings", "description": "설정 화면", "permission": "sample:view",
+        "kind": "shortcut", "shortcut": {"title": "설정", "route": "/settings"},
+    }
+    (tools / "shortcut.yaml").write_text(yaml.safe_dump({**definition, **changes}), encoding="utf-8")
+    with pytest.raises(RegistryError, match="등록 검증 실패"):
+        load_registry(service_root=tmp_path)
+
+
+async def test_shortcut_respects_permission_without_http(registry):
+    def respond(request):
+        pytest.fail("바로가기가 HTTP를 호출했습니다.")
+
+    tool = registry.tools["payroll.go_run_confirm"]
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        runner = ToolRunner(client, settings())
+        denied_ctx = context(registry, runner, ("payroll:getMyPayslips",))
+        assert tool.name not in {row["name"] for row in build_candidates(denied_ctx).items}
+        assert (await runner.execute(tool, {}, denied_ctx)).reason == "PERMISSION_DENIED"
+        allowed_ctx = context(registry, runner, ("payroll:getRuns",))
+        assert tool.name in {row["name"] for row in build_candidates(allowed_ctx).items}
+        result = await runner.execute(tool, {}, allowed_ctx)
+    assert result.status == "OK" and not tool.requires_confirmation and tool.input_schema == {}
+    assert result.output == {"title": "급여 정산 화면", "route": "/payroll/runs"}
+    assert result.cards == [{"type": "shortcut", "title": "급여 정산 화면", "path": "/payroll/runs"}]
 
 
 @pytest.mark.parametrize(("name", "args", "expected"), [
@@ -261,7 +304,7 @@ async def test_admin_requests_all_missing_values_or_disambiguates(registry, args
         assert result.cards == [{"type": "shortcut", "path": "/payroll/assignments", "title": "직원별 급여"}]
 
 
-@pytest.mark.parametrize("decision_case", ["ok", "revoked", "now_assigned"])
+@pytest.mark.parametrize("decision_case", ["ok", "revoked", "now_assigned", "version_conflict"])
 def test_confirmation_api_uses_current_token_and_rechecks_bulk(chat_client, database, tenant_ids, token, registry, decision_case):
     tenant, user, run_id = tenant_ids[0], uuid4(), uuid4()
     database.execute("""
@@ -277,6 +320,8 @@ def test_confirmation_api_uses_current_token_and_rechecks_bulk(chat_client, data
         if request.method == "GET":
             return page([person(4, "가"), person(5, "나")] if decision_case != "now_assigned" else [person(4, "가")])
         written.append(request_details(request))
+        if decision_case == "version_conflict":
+            return httpx.Response(409, json={"code": "VERSION_CONFLICT"})
         return httpx.Response(200, json={"assigned": 2})
 
     state = chat_client.app.state
@@ -297,6 +342,9 @@ def test_confirmation_api_uses_current_token_and_rechecks_bulk(chat_client, data
     if decision_case == "ok":
         assert output["status"] == "EXECUTED" and output["result"] == {"assigned": 2}
         assert written == [("POST", "/payroll/assignments/bulk", {}, {**ASSIGN_BODY, "employeeIds": [4, 5]})]
+    elif decision_case == "version_conflict":
+        assert output["status"] == "FAILED" and output["reason"] == "CONFLICT:VERSION_CONFLICT"
+        assert len(written) == 1
     else:
         assert output["status"] == "FAILED" and not written
         assert output["reason"] == ("PERMISSION_DENIED" if decision_case == "revoked" else "ASSIGNMENT_CHANGED")

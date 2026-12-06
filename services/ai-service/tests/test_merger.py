@@ -13,6 +13,7 @@ from app.engine import merger, merging
 from app.engine.execution_answer import execution_answer
 from app.engine.merge_validation import validate_answer, visible_values
 from app.registry.loader import Registry
+from app.registry.schemas import ToolDefinition
 from test_runner import tool
 
 
@@ -37,6 +38,38 @@ def result(status='OK', **changes):
 
 def payload(*results, kind='USE_CAPABILITY'):
     return {'question': '2026년 조회', 'memory': {}, 'intent': {'kind': kind}, 'results': list(results)}
+
+
+@pytest.mark.parametrize("mixed", [False, True])
+async def test_shortcut_only_uses_fixed_text_without_model(monkeypatch, mixed):
+    ctx = context()
+    shortcut = ToolDefinition(name="open_settings", description="설정 변경", permission="sample:view",
+                              kind="shortcut", shortcut={"title": "설정", "route": "/settings"})
+    ctx.registry = Registry({}, {**ctx.registry.tools, shortcut.name: shortcut}, {}, {})
+    card = {"type": "shortcut", "path": "/settings", "title": "설정"}
+    nav = result(target=shortcut.name, output={"title": "설정", "route": "/settings"}, cards=[card])
+    generate = AsyncMock(return_value=("조회 결과를 확인해 주세요.", None))
+    monkeypatch.setattr(merger, "get_settings", lambda: settings())
+    monkeypatch.setattr(merging, "generate", generate)
+    data = await merger.run(payload(nav, result()) if mixed else payload(nav), ctx)
+    assert data["merged_status"] == "SUCCESS" and data["merged_cards"] == [card]
+    if mixed:
+        generate.assert_awaited_once()
+    else:
+        generate.assert_not_awaited()
+        assert data["merged_answer"] == "설정 변경은(는) 화면에서 할 수 있어요. 아래 버튼으로 이동하세요."
+
+
+async def test_supplied_table_prevents_only_its_own_automatic_table(monkeypatch):
+    monkeypatch.setattr(merger, "get_settings", lambda: settings())
+    monkeypatch.setattr(merging, "generate", AsyncMock(return_value=(None, "NO_LLM")))
+    explicit = {"type": "table", "columns": ["항목"], "rows": [{"항목": "변동"}]}
+    structured = result(output={"changes": [{"other": 123}]}, cards=[explicit])
+    other = result(output={"rows": [{"value": 456}]})
+    data = await merger.run(payload(structured, other), context())
+    expected = [explicit, {"type": "table", "columns": ["value"], "rows": [{"value": 456}]}]
+    assert data["merged_cards"] == expected
+    assert execution_answer([structured, other])[2] == expected
 
 
 class Model:

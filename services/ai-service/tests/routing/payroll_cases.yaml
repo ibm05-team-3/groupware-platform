@@ -33,9 +33,16 @@
   missing: [structure_id]
 - id: GP105-07
   question: 11월 정산 확정해줘
-  capability: null
+  capability: payroll.go_run_confirm
   route: /payroll/runs
+  args: {}
 - id: GP105-08
   question: 명세서 발송해줘
-  capability: null
+  capability: payroll.go_payslip_send
   route: /payroll/payslips
+  args: {}
+- id: GP105-09
+  question: 식대 항목 새로 만들어줘
+  capability: payroll.go_pay_policy
+  route: /payroll/structures
+  args: {}
