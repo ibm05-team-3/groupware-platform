@@ -1,0 +1,68 @@
+
+/** 급여 화면의 Gateway 요청, ProblemDetail, 파일 전송을 한곳에서 처리한다. */
+const base = (import.meta.env.VITE_BACKEND_API_BASE_URL || '').replace(/\/+$/, '') + '/payroll-service/payroll'
+
+/** @typedef {{ status: number, code: string, detail?: string, errors: Array<{rowIndex?: number, field?: string, code?: string}> }} PayrollError */
+
+/**
+ * 화면 → Gateway 급여 API. 쿠키로 인증하고 서버 오류는 화면의 문구 매핑으로 전달한다.
+ * @param {string} path
+ * @param {{method?: string, body?: object|FormData, query?: object, signal?: AbortSignal, file?: boolean}} options
+ */
+async function request(path, { method = 'GET', body, query, signal, file = false } = {}) {
+  const params = new URLSearchParams(Object.entries(query ?? {}).filter(([, value]) => value != null && value !== ''))
+  const headers = { Accept: file ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/json' }
+  const multipart = body instanceof FormData
+  if (body && !multipart) headers['Content-Type'] = 'application/json'
+  let response
+  try {
+    response = await fetch(base + path + (params.size ? '?' + params : ''), {
+      method, credentials: 'include', headers, signal,
+      body: body && (multipart ? body : JSON.stringify(body)),
+    })
+  } catch (failure) {
+    if (failure.name === 'AbortError') throw failure
+    throw { status: 0, code: 'NETWORK_ERROR', errors: [] }
+  }
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null)
+    throw {
+      status: response.status, code: problem?.code ?? 'REQUEST_FAILED', detail: problem?.detail,
+      errors: Array.isArray(problem?.errors) ? problem.errors : [],
+    }
+  }
+  if (file) return response.blob()
+  return response.status === 204 ? null : response.json()
+}
+
+const runPath = (id) => '/runs/' + encodeURIComponent(id)
+
+/** 정산 목록·상세 화면 → 급여 정산 API. 버전과 변경 행은 호출 화면에서 결정한다. */
+export const payrollApi = {
+  runs: (query, signal) => request('/runs', { query, signal }),
+  structures: (signal) => request('/structures', { query: { use: true }, signal }),
+  createRun: (body) => request('/runs', { method: 'POST', body }),
+  run: (id, signal) => request(runPath(id), { signal }),
+  lines: (id, step, signal) => request(runPath(id) + '/lines', { query: { step }, signal }),
+  saveLines: (id, rows) => request(runPath(id) + '/lines/batch', { method: 'POST', body: { rows } }),
+  reloadTargets: (id) => request(runPath(id) + '/targets/reload', { method: 'POST' }),
+  calculate: (id, keepEdited) => request(runPath(id) + '/calculate', { method: 'POST', body: { keepEdited } }),
+  changeStep: (id, step, action, body) => request(runPath(id) + '/steps/' + step + '/' + action, { method: 'POST', body }),
+  confirm: (id, body) => request(runPath(id) + '/confirm', { method: 'POST', body }),
+  template: (id) => request(runPath(id) + '/attendance/template.xlsx', { file: true }),
+  uploadAttendance(id, file) {
+    const body = new FormData()
+    body.append('file', file)
+    return request(runPath(id) + '/attendance/upload', { method: 'POST', body })
+  },
+}
+
+/** 파일 응답을 브라우저 다운로드로 넘긴 뒤 임시 주소를 해제한다. */
+export function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

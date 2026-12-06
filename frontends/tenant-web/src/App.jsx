@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router'
+import { lazy, Suspense } from 'react'
 
 import UserLayout from './components/UserLayout'
 import SubdomainHeader from './components/SubdomainHeader'
@@ -30,6 +31,8 @@ import ApprovalFormManagePage from './pages/approval/ApprovalFormManagePage'
 import PrivacyPolicyPage from './pages/user/PrivacyPolicyPage'
 import AccountSettingsPage from './pages/user/AccountSettingsPage'
 
+const PayrollRoutes = lazy(() => import('./payroll/PayrollRoutes'))
+
 /** 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
 function SubdomainApp() {
   return (
@@ -39,7 +42,7 @@ function SubdomainApp() {
       <main className="flex min-h-full flex-col">
         <Routes>
           <Route path="/members" element={<HelloPage title="조직원 관리" />} />
-          <Route path="/payroll" element={<HelloPage title="급여 관리" />} />
+          <Route path="/payroll/*" element={<Suspense fallback={<p role="status" className="p-4">급여 화면을 불러오는 중…</p>}><PayrollRoutes /></Suspense>} />
           <Route path="/attendance" element={<HelloPage title="근태 관리" />} />
           <Route path="/approvals" element={<ApprovalLayout />}>
             <Route index element={<Navigate to="/approvals/inbox" replace />} />

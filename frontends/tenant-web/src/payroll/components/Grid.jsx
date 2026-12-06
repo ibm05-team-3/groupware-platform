@@ -1,0 +1,42 @@
+
+import {
+  CellStyleModule, CheckboxEditorModule, ClientSideRowModelModule, CsvExportModule,
+  ModuleRegistry, NumberEditorModule, PinnedRowModule, RowStyleModule, TextEditorModule,
+} from 'ag-grid-community'
+import { AgGridReact } from 'ag-grid-react'
+import 'ag-grid-community/styles/ag-grid.css'
+import 'ag-grid-community/styles/ag-theme-quartz.css'
+import '../payroll.css'
+
+ModuleRegistry.registerModules([
+  ClientSideRowModelModule, TextEditorModule, NumberEditorModule, CheckboxEditorModule,
+  CellStyleModule, RowStyleModule, PinnedRowModule, CsvExportModule,
+])
+
+const defaultColumn = { resizable: true, sortable: false, cellClass: 'cell-readonly' }
+const rowKey = ({ data }) => String(data.lineId ?? data.runId ?? data.elementId ?? 'total')
+
+/**
+ * [그리드] 급여 행·열과 합계 → AG Grid. 화면의 편집 이벤트·선택을 전달하고, 빈 결과를 표시한다.
+ * @param {object} props AG Grid 옵션 및 label·rows·columns·totals
+ */
+export function Grid({ label, rows, columns, totals, ...props }) {
+  return (
+    <section aria-label={label} className="ag-theme-quartz ag-theme-hr payroll-grid min-w-0">
+      <AgGridReact
+        theme="legacy"
+        domLayout="autoHeight"
+        headerHeight={38}
+        groupHeaderHeight={31}
+        rowHeight={36}
+        rowData={rows}
+        columnDefs={columns}
+        defaultColDef={defaultColumn}
+        pinnedBottomRowData={rows.length && totals ? [totals] : undefined}
+        getRowId={rowKey}
+        localeText={{ noRowsToShow: '조회된 자료가 없습니다' }}
+        {...props}
+      />
+    </section>
+  )
+}
