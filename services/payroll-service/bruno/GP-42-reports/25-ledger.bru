@@ -1,0 +1,30 @@
+meta {
+  name: 7-1 급여대장 (두 달, 1005)
+  type: http
+  seq: 25
+}
+
+get {
+  url: {{baseUrl}}/payroll/reports/ledger?fromMonth={{rpMonthA}}&toMonth={{rpMonthB}}&employeeId=1005
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.total.totalPayment: eq 6100000
+  res.body.total.headcount: eq 2
+}
+
+tests {
+  const base = String(bru.getVar('rpBasePayId'));
+  test("두 줄, 귀속월 순", () => { expect(res.body.rows.map(r => r.payMonth)).to.deep.equal([bru.getVar('rpMonthA'), bru.getVar('rpMonthB')]); });
+  test("기본급 3,000,000 → 3,100,000 (수기 수정 반영)", () => { expect(res.body.rows[0].amounts[base]).to.equal(3000000); expect(res.body.rows[1].amounts[base]).to.equal(3100000); });
+  test("항목 열: 지급 먼저", () => expect(res.body.elements[0].kind).to.equal('PAYMENT'));
+  test("합계 = 줄 합", () => {
+    const sum = (k) => res.body.rows.reduce((s, r) => s + r[k], 0);
+    expect(res.body.total.totalDeduction).to.equal(sum('totalDeduction'));
+    expect(res.body.total.totalNet).to.equal(sum('totalNet'));
+  });
+  test("부서 소계 1개, 2줄", () => { expect(res.body.departmentSubtotals).to.have.length(1); expect(res.body.departmentSubtotals[0].headcount).to.equal(2); });
+}

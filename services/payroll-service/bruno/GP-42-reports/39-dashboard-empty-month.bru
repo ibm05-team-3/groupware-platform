@@ -1,0 +1,21 @@
+meta {
+  name: 8-1 확정 정산 없는 달 — KPI null
+  type: http
+  seq: 39
+}
+
+get {
+  url: {{baseUrl}}/payroll/dashboard?month=2001-01
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.currentRun: isNull
+  res.body.kpi.totalLaborCost: isNull
+}
+
+tests {
+  test("추이 12칸 모두 null", () => res.body.trend.forEach(t => expect(t.totalLaborCost).to.equal(null)));
+}

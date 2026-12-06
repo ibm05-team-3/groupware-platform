@@ -1,0 +1,24 @@
+meta {
+  name: [A] ② 잠금 → ③ 계산
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{rpRunA}}/steps/ATTENDANCE/lock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{rpVerA}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.summary.totalPayment: eq 3000000
+}
+
+tests {
+  bru.setVar('rpVerA', res.body.version);
+}

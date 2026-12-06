@@ -1,0 +1,20 @@
+meta {
+  name: A월 명세서 발송 → A 정산 SENT
+  type: http
+  seq: 37
+}
+
+post {
+  url: {{baseUrl}}/payroll/payslips/send
+  body: json
+  auth: none
+}
+
+body:json {
+  { "payslipIds": [{{rpSlipA}}], "channels": ["APP"] }
+}
+
+assert {
+  res.status: eq 200
+  res.body.sent: eq 1
+}
