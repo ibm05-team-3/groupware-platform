@@ -147,6 +147,8 @@
 
 ### 3-5. 급여 정산 — `/payroll/runs`, `/payroll/runs/:runId` · GP-37 · 유형 C
 
+GP-106 화면은 `/payroll/runs`의 [RunList.jsx](../../frontends/tenant-web/src/payroll/runs/RunList.jsx)와 `/payroll/runs/:runId`의 [RunDetail.jsx](../../frontends/tenant-web/src/payroll/runs/RunDetail.jsx)에서 구현한다.
+
 [확정]·[단계 확정]·[이전 단계]는 payroll:confirmRun(승인)만 가능하다.
 
 목록: 조회 조건(귀속 연도, 상태) / 그리드: 귀속월 · 정산명 · 지급일 · 인원 · 지급 총액 · 공제 총액 · 실지급 총액 · 상태 · 확정일 / [정산 만들기] 팝업(귀속월·지급일·정산 기간 — 체계 규칙으로 자동 채움).
