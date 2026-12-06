@@ -1,6 +1,6 @@
 
 import {
-  CellStyleModule, CheckboxEditorModule, ClientSideRowModelModule, CsvExportModule,
+  CellStyleModule, CheckboxEditorModule, ClientSideRowModelModule, LocaleModule,
   ModuleRegistry, NumberEditorModule, PinnedRowModule, RowStyleModule, TextEditorModule,
 } from 'ag-grid-community'
 import { AgGridReact } from 'ag-grid-react'
@@ -10,7 +10,7 @@ import '../payroll.css'
 
 ModuleRegistry.registerModules([
   ClientSideRowModelModule, TextEditorModule, NumberEditorModule, CheckboxEditorModule,
-  CellStyleModule, RowStyleModule, PinnedRowModule, CsvExportModule,
+  CellStyleModule, RowStyleModule, PinnedRowModule, LocaleModule,
 ])
 
 const defaultColumn = { resizable: true, sortable: false, cellClass: 'cell-readonly' }
@@ -21,11 +21,12 @@ const rowKey = ({ data }) => String(data.lineId ?? data.runId ?? data.elementId 
  * @param {object} props AG Grid 옵션 및 label·rows·columns·totals
  */
 export function Grid({ label, rows, columns, totals, ...props }) {
+  const scroll = rows.length > 12
   return (
-    <section aria-label={label} className="ag-theme-quartz ag-theme-hr payroll-grid min-w-0">
+    <section aria-label={label} className={'ag-theme-quartz ag-theme-hr payroll-grid min-w-0' + (scroll ? ' h-[34rem]' : '')}>
       <AgGridReact
         theme="legacy"
-        domLayout="autoHeight"
+        domLayout={scroll ? 'normal' : 'autoHeight'}
         headerHeight={38}
         groupHeaderHeight={31}
         rowHeight={36}

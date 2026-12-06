@@ -2,6 +2,8 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, Route, Routes } from 'react-router'
 import { PageHeading } from './components/Controls'
+import RunDetail from './runs/RunDetail'
+import RunList from './runs/RunList'
 
 const main = [
   ['', '급여 대시보드'], ['runs', '급여 정산'], ['extra-runs', '추가 급여'], ['payslips', '급여 명세서'],
@@ -55,7 +57,9 @@ export default function PayrollRoutes() {
   return <Routes>
     <Route element={<PayrollLayout />}>
       <Route index element={<PendingPage title={main[0][1]} />} />
-      {[...main.slice(1), ...settings, personal].map(([path, title]) =>
+      <Route path="runs" element={<RunList />} />
+      <Route path="runs/:runId" element={<RunDetail />} />
+      {[...main.slice(2), ...settings, personal].map(([path, title]) =>
         <Route key={path} path={path} element={<PendingPage title={title} />} />)}
       <Route path="*" element={<PendingPage title="급여" />} />
     </Route>
