@@ -17,7 +17,8 @@ function MySlipList({ year, selected, response, refreshYear }) {
       직원 정보와 연결되지 않은 계정이에요. 인사 담당자에게 문의해 주세요.
     </p> : <>
       <form onSubmit={refreshYear} className="flex gap-1.5">
-        <Field label="연도"><input key={year} type="number" name="year" min={1} max={9999} defaultValue={year} className={inputClass} required /></Field>
+        <Field label="연도"><input key={year} type="number" name="year" min={1} max={9999} defaultValue={year}
+          className={inputClass + ' min-w-[5.5rem]'} required /></Field>
         <Button type="submit">조회</Button>
       </form>
       <ErrorNotice error={response?.error} />

@@ -33,7 +33,7 @@ export default function PayslipDocument({ document: slip, compact = false, print
     ['지급일', slip.payDate], ['정산 기간', [slip.periodFrom, slip.periodTo].filter(Boolean).join(' ~ ')],
   ]
   return <article aria-label="급여명세서 문서"
-    className={'space-y-3 border border-line bg-white ' + (compact ? 'p-4' : 'mx-auto w-full max-w-4xl p-5') + (printable ? ' payslip-print' : '')}>
+    className={'space-y-3 border border-line bg-white ' + (compact ? 'p-4' : 'w-full max-w-[60rem] p-5') + (printable ? ' payslip-print' : '')}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className={(compact ? 'text-base' : 'text-xl') + ' font-bold'}>
         {year}년 {Number(month)}월 {slip.runType === 'EXTRA' ? runKind(slip) + ' ' : ''}급여명세서

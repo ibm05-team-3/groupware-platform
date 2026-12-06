@@ -10,6 +10,7 @@ import { isSendable, localTime, slipStatuses } from './payslipFormat'
 
 const empty = []
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
+const previewRowClass = { 'row-current': ({ data }) => data?.previewing === true }
 const dateColumn = (field, headerName) => ({
   field, headerName, width: 102, valueFormatter: ({ value }) => value ? localTime(value).slice(0, 10) : '—',
 })
@@ -89,8 +90,10 @@ function AdminPayslipList({ initialMonth }) {
   const result = loading ? null : response.value
   const rows = result?.content ?? empty
   const activeId = rows.find((row) => row.payslipId === current)?.payslipId ?? rows[0]?.payslipId
+  const gridRows = useMemo(() => rows.map((row) => ({ ...row, previewing: row.payslipId === activeId })), [rows, activeId])
   const receipt = detail?.id === activeId && detail?.query === query ? detail : null
   const eligible = rows.filter((row) => checked.has(row.payslipId) && isSendable(row))
+  const excluded = rows.filter((row) => checked.has(row.payslipId) && !isSendable(row)).length
 
   useEffect(() => {
     const controller = new AbortController()
@@ -171,15 +174,16 @@ function AdminPayslipList({ initialMonth }) {
             return next
           })
         }} /> },
-    { field: 'slipNo', headerName: '발급번호', width: 154, cellRenderer: ({ data, value }) =>
+    { field: 'slipNo', headerName: '발급번호', width: 144, cellRenderer: ({ data, value }) =>
       <button type="button" className="font-medium hover:underline" onClick={() => setCurrent(data.payslipId)}>{value}</button> },
-    { field: 'empNo', headerName: '사번', width: 92 },
+    { field: 'empNo', headerName: '사번', width: 78 },
     { field: 'employeeName', headerName: '이름', width: 90 },
-    { field: 'departmentName', headerName: '부서', width: 92 },
+    { field: 'departmentName', headerName: '부서', width: 83 },
     { field: 'totalNet', headerName: '실지급', width: 108, type: 'numericColumn', valueFormatter: ({ value }) => number(value) },
     { field: 'status', headerName: '상태', width: 98, minWidth: 98, cellRenderer: ({ value }) => <StatusBadge status={value} /> },
     dateColumn('sentAt', '발송일'), dateColumn('readAt', '열람일'),
-    { field: 'lastError', headerName: '실패 사유', width: 150, valueFormatter: ({ value }) => value || '—' },
+    { field: 'lastError', headerName: '실패 사유', width: 164, cellRenderer: ({ value }) =>
+      <span className="block truncate" title={value || undefined}>{value || '—'}</span> },
   ], [rows, checked, sending, setChecked, setCurrent])
 
   return <>
@@ -207,14 +211,14 @@ function AdminPayslipList({ initialMonth }) {
         return count > 0 && <Badge key={status} tone={tone}>{label} {number(count)}</Badge>
       })}
     </div>
-    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,57fr)_minmax(0,43fr)]">
-      <section className="min-w-0 space-y-2">
+    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <section className="payslip-admin-list min-w-0 space-y-2">
         {emptyRun?.query === query && emptyRun.run && <p className="flex flex-wrap gap-2 border border-line bg-label p-3">
           아직 발급된 명세서가 없어요.
           <Link to={'/payroll/runs/' + emptyRun.run.runId} className="font-semibold text-brand underline">정산 화면으로</Link>
         </p>}
-        <Grid label="급여 명세서 목록" rows={rows} columns={columns} loading={loading}
-          rowClassRules={{ 'row-current': ({ data }) => data?.payslipId === activeId }}
+        <Grid label="급여 명세서 목록" rows={gridRows} columns={columns} loading={loading}
+          rowClassRules={previewRowClass}
           onRowClicked={({ data, event }) => { if (data && !event.target.closest('input, button')) setCurrent(data.payslipId) }} />
         {result?.totalPages > 1 && <div className="flex items-center justify-end gap-2">
           <Button onClick={() => selectPage(query.page - 1)} disabled={sending || query.page === 0}>이전</Button>
@@ -234,6 +238,7 @@ function AdminPayslipList({ initialMonth }) {
     {confirming && <Dialog title="명세서 발송" submit="공개" busy={sending}
       onClose={() => setConfirming(null)} onSubmit={send}>
       <p>{number(new Set(confirming.map((row) => row.employeeId ?? row.empNo)).size)}명에게 명세서를 공개해요. 공개 후에는 직원이 바로 볼 수 있어요.</p>
+      {excluded > 0 && <p className="text-tool">발송·열람된 {number(excluded)}건은 제외돼요.</p>}
       {sendError?.status === 403 ? <p role="alert" className="border border-check bg-check/10 p-3">발송 권한이 없어요.</p> : <ErrorNotice error={sendError} />}
     </Dialog>}
   </>
