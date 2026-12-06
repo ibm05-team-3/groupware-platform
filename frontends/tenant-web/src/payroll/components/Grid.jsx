@@ -14,7 +14,7 @@ ModuleRegistry.registerModules([
 ])
 
 const defaultColumn = { resizable: true, sortable: false, cellClass: 'cell-readonly' }
-const rowKey = ({ data }) => String(data.lineId ?? data.runId ?? data.elementId ?? 'total')
+const rowKey = ({ data }) => String(data.payslipId ?? data.lineId ?? data.runId ?? data.elementId ?? 'total')
 
 /**
  * [그리드] 급여 행·열과 합계 → AG Grid. 화면의 편집 이벤트·선택을 전달하고, 빈 결과를 표시한다.

@@ -52,6 +52,9 @@ export const payrollApi = {
   changeStep: (id, step, action, body) => request(runPath(id) + '/steps/' + step + '/' + action, { method: 'POST', body }),
   confirm: (id, body) => request(runPath(id) + '/confirm', { method: 'POST', body }),
   issuePayslips: (id) => request(runPath(id) + '/payslips', { method: 'POST' }),
+  payslips: (query, signal) => request('/payslips', { query, signal }),
+  payslip: (id, signal) => request('/payslips/' + encodeURIComponent(id), { signal }),
+  sendPayslips: (payslipIds) => request('/payslips/send', { method: 'POST', body: { payslipIds, channels: ['APP'] } }),
   template: (id) => request(runPath(id) + '/attendance/template.xlsx', { file: true }),
   uploadAttendance(id, file) {
     const body = new FormData()

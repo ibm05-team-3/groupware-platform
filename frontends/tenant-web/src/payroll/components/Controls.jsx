@@ -38,7 +38,7 @@ export function Field({ label, children }) {
 
 /** [배지] 상태 이름과 의미에 해당하는 팀 색을 표시한다. */
 export function Badge({ status, tone, children }) {
-  const classes = { progress: 'bg-brand text-white', neutral: 'bg-label text-tool',
+  const classes = { progress: 'bg-brand text-white', complete: 'bg-brand/15 text-brand-dark', neutral: 'bg-label text-tool',
     warning: 'bg-check/20 text-ink', error: 'border border-check text-ink' }
   return <span className={'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap '
     + classes[tone ?? (['CONFIRMED', 'SENT'].includes(status) ? 'neutral' : 'progress')]}>{children ?? labels[status] ?? status}</span>
