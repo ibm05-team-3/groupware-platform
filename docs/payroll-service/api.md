@@ -162,11 +162,11 @@
 | 6-6 | GET | `/payroll-service/payroll/my-payslips` | getMyPayslips | 내 급여명세서 | 개발 완료 |
 | 6-7 | GET | `/payroll-service/payroll/my-payslips/{payslipId}` | getMyPayslips | 내 급여명세서 | 개발 완료 |
 | 6-8 | GET | `/payroll-service/payroll/my-payslips/{payslipId}/pdf` | getMyPayslips | 내 급여명세서 | 보류 |
-| 7-1 | GET | `/payroll-service/payroll/reports/ledger` | getReports | 급여 조회 | 작성 |
-| 7-2 | GET | `/payroll-service/payroll/reports/compare` | getReports | 급여 조회 | 작성 |
-| 7-3 | GET | `/payroll-service/payroll/reports/annual` | getReports | 급여 조회 | 작성 |
-| 7-4 | GET | `/payroll-service/payroll/reports/ledger.xlsx` | exportReports | 급여 조회 | 작성 |
-| 8-1 | GET | `/payroll-service/payroll/dashboard` | getDashboard | 급여 대시보드 | 작성 |
+| 7-1 | GET | `/payroll-service/payroll/reports/ledger` | getReports | 급여 조회 | 구현 |
+| 7-2 | GET | `/payroll-service/payroll/reports/compare` | getReports | 급여 조회 | 구현 |
+| 7-3 | GET | `/payroll-service/payroll/reports/annual` | getReports | 급여 조회 | 구현 |
+| 7-4 | GET | `/payroll-service/payroll/reports/ledger.xlsx` | exportReports | 급여 조회 | 구현 |
+| 8-1 | GET | `/payroll-service/payroll/dashboard` | getDashboard | 급여 대시보드 | 구현 |
 
 ---
 
@@ -799,39 +799,75 @@ Request `{ "force": false, "reason": null, "version": 6 }`
 
 ---
 
-## 7. 급여 조회 (GP-42) — 확정 정산만 집계
+## 7. 급여 조회 (GP-42)
+
+| 7·8장 공통 규칙 | 동작 |
+|---|---|
+| 집계 범위 | 토큰 회사의 `CONFIRMED`·`SENT` 정산과 `included_yn='Y'`인 줄. 대시보드 할 일은 현재 상태를 읽는다. |
+| 금액·인적 사항 | 항목의 최종 `amount`와 줄의 지급·공제·실지급 합계를 사용한다. 사번·이름·부서·직급과 부서 ID는 정산 스냅샷이 원본이다. |
+| 필터 | 급여 조회의 `runType`은 `REGULAR`·`EXTRA` 중 하나, 생략하면 둘 다. `departmentId`·`employeeId`는 선택이다. |
+| 변동률 | `(기준 − 비교) ÷ 비교 × 100`, 소수 둘째 자리 HALF_UP. 비교 값이 0이거나 없으면 null. |
+| 대장·엑셀 한도 | 시작월에서 종료월까지 양끝을 포함해 최대 12개월. 필터 결과가 10,000줄을 넘으면 400 `RESULT_TOO_LARGE` ("기간이나 부서를 좁혀 주세요."). |
 
 ### 7-1. 급여대장
 
-`GET /payroll-service/payroll/reports/ledger?fromMonth=2026-01&toMonth=2026-11&runType=&departmentId=&employeeId=` · `payroll:getReports`
+`GET /payroll-service/payroll/reports/ledger?fromMonth=2026-11&toMonth=2026-11` · `payroll:getReports`. 시작·종료 월은 필수(`YYYY-MM`)이며 잘못된 월·기간은 400 `VALIDATION_FAILED`다.
 ```json
-{ "elements": [ { "elementId": 1, "name": "기본급", "kind": "PAYMENT" } ],
-  "rows": [ { "payMonth": "2026-11", "employeeId": 1024, "empNo": "E2024-017", "employeeName": "홍길동", "departmentName": "개발팀",
-              "amounts": { "1": 3000000 }, "totalPayment": 3380000, "totalDeduction": 412000, "totalNet": 2968000 } ],
-  "departmentSubtotals": [ { "departmentName": "개발팀", "totalPayment": 40500000, "totalDeduction": 4900000, "totalNet": 35600000 } ] }
+{
+  "elements": [{ "elementId": 1, "name": "기본급", "kind": "PAYMENT" }],
+  "rows": [{
+    "payMonth": "2026-11", "runId": 12, "runType": "REGULAR", "runName": "11월 정기 급여",
+    "employeeId": 1024, "empNo": "E2024-017", "employeeName": "홍길동", "departmentName": "개발팀",
+    "amounts": { "1": 3000000 }, "totalPayment": 3000000, "totalDeduction": 0, "totalNet": 3000000
+  }],
+  "departmentSubtotals": [{
+    "departmentName": "개발팀", "headcount": 1, "totalPayment": 3000000, "totalDeduction": 0, "totalNet": 3000000
+  }],
+  "total": { "headcount": 1, "totalPayment": 3000000, "totalDeduction": 0, "totalNet": 3000000 }
+}
 ```
-- 부서·이름은 확정 당시 스냅샷 값.
+- 지급 → 공제 → 항목의 정렬 순서대로 열을 나열한다. 항목명은 조회 결과에서 가장 최근 스냅샷 값이다.
+- 한 줄에 한 행을 넣고 귀속월 → 정산 ID → 사번 순서로 반환한다. 부서 소계는 부서 ID로 묶어 이름순으로 표시하며 `(부서 없음)`을 마지막에 둔다. 소계와 전체의 `headcount`는 포함 줄 수다.
 
 ### 7-2. 월별 비교
 
-`GET /payroll-service/payroll/reports/compare?baseMonth=2026-11&compareTo=PREV_MONTH&departmentId=` (`compareTo`: `PREV_MONTH` / `PREV_YEAR`) · `payroll:getReports`
+`GET /payroll-service/payroll/reports/compare?baseMonth=2026-12&compareTo=PREV_MONTH&employeeId=1024` · `payroll:getReports`. `baseMonth`는 필수(`YYYY-MM`)이며 `compareTo` 기본값은 `PREV_MONTH`다. `PREV_YEAR`로 전년 동월을 비교한다. 공통 `runType`·`departmentId`·`employeeId` 필터를 모두 지원한다.
 ```json
-{ "baseMonth": "2026-11", "compareMonth": "2026-10",
-  "rows": [ { "elementId": 1, "name": "기본급", "base": 145000000, "compare": 143000000, "diff": 2000000, "changeRate": 1.4 } ] }
+{
+  "baseMonth": "2026-12", "compareMonth": "2026-11",
+  "rows": [{
+    "elementId": 1, "name": "기본급", "kind": "PAYMENT",
+    "base": 3100000, "compare": 3000000, "diff": 100000, "changeRate": 3.33
+  }],
+  "summary": {
+    "base": { "headcount": 1, "totalPayment": 3100000, "totalDeduction": 0, "totalNet": 3100000 },
+    "compare": { "headcount": 1, "totalPayment": 3000000, "totalDeduction": 0, "totalNet": 3000000 },
+    "diff": 100000, "changeRate": 3.33
+  }
+}
 ```
+- 항목은 두 달의 합집합을 지급 → 공제 → 항목 순서로 반환한다. 없는 쪽 금액은 0이다. `summary.diff`와 `summary.changeRate`는 실지급을 비교하며 인원은 포함 줄 수다.
+- `employeeId`를 주면 해당 직원만 비교한다. 기준월에 그 직원이 없으면 비교월 항목만 반환하고 `summary.base`의 네 숫자는 모두 0이다. 이 응답을 이후 AI 실수령액 변동 설명 도구의 입력으로 사용한다.
 
 ### 7-3. 연간 누계
 
-`GET /payroll-service/payroll/reports/annual?year=2026&departmentId=&employeeId=` · `payroll:getReports`
+`GET /payroll-service/payroll/reports/annual?year=2026` · `payroll:getReports`. 연도는 필수이고 공통 필터를 지원한다. 직원당 한 행을 사번순으로 반환하며 인적 사항은 조회 조건에 맞는 그해의 마지막 스냅샷을 사용한다. `monthlyNet`에는 포함 줄이 있는 달만 둔다.
 ```json
-{ "rows": [ { "employeeId": 1024, "empNo": "E2024-017", "employeeName": "홍길동",
-              "monthlyNet": { "2026-01": 2900000, "2026-11": 2968000 },
-              "totalPayment": 37000000, "totalDeduction": 4500000, "totalNet": 32500000 } ] }
+{
+  "rows": [{
+    "employeeId": 1024, "empNo": "E2024-017", "employeeName": "홍길동", "departmentName": "개발팀",
+    "monthlyNet": { "2026-11": 3000000, "2026-12": 3100000 },
+    "totalPayment": 6100000, "totalDeduction": 0, "totalNet": 6100000
+  }],
+  "total": { "headcount": 2, "totalPayment": 6100000, "totalDeduction": 0, "totalNet": 6100000 }
+}
 ```
 
 ### 7-4. 급여대장 엑셀
 
-`GET /payroll-service/payroll/reports/ledger.xlsx?…(7-1과 같은 조건)` · `payroll:exportReports` → `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`. 조건과 다운로드한 사람을 `payroll_export_logs`에 기록.
+`GET /payroll-service/payroll/reports/ledger.xlsx?fromMonth=2026-11&toMonth=2026-12` · `payroll:exportReports`. 7-1과 필터·한도·집계가 같다. 미디어 유형은 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`이고 파일명은 RFC 5987 형식의 `payroll-ledger-{fromMonth}-{toMonth}.xlsx`다.
+
+`급여대장` 시트에는 항목별 숫자와 마지막 합계 행, `부서별 소계`에는 부서·인원·지급·공제·실지급이 있다. 감사 기록에 요청 조건 JSON과 토큰 회원 ID를 `PAYROLL_LEDGER`로 남긴다. 기록 실패 시 500 `INTERNAL_ERROR`를 반환한다.
 
 ---
 
@@ -839,18 +875,35 @@ Request `{ "force": false, "reason": null, "version": 6 }`
 
 ### 8-1. 대시보드
 
-`GET /payroll-service/payroll/dashboard?month=2026-12` · `payroll:getDashboard`
+`GET /payroll-service/payroll/dashboard?month=2026-12` · `payroll:getDashboard`. 월을 생략하면 서울 시간의 현재 월이다.
 ```json
 {
   "month": "2026-12",
-  "currentRun": { "runId": 13, "status": "REVIEW" },
-  "kpi": { "totalLaborCost": 152000000, "headcount": 48, "averagePay": 3166000, "changeRate": 1.2 },
-  "trend": [ { "month": "2026-01", "totalLaborCost": 148000000 } ],
-  "byDepartment": [ { "departmentName": "개발팀", "totalLaborCost": 40500000, "ratio": 26.6 } ],
-  "todo": { "unassigned": 1, "missingInfo": 2, "payslipNotSent": 0, "payslipUnread": 5 }
+  "currentRun": { "runId": 13, "status": "CONFIRMED" },
+  "kpi": { "totalLaborCost": 3100000, "headcount": 1, "averagePay": 3100000, "changeRate": 3.33 },
+  "trend": [
+    { "month": "2026-01", "totalLaborCost": null }, { "month": "2026-02", "totalLaborCost": null },
+    { "month": "2026-03", "totalLaborCost": null }, { "month": "2026-04", "totalLaborCost": null },
+    { "month": "2026-05", "totalLaborCost": null }, { "month": "2026-06", "totalLaborCost": null },
+    { "month": "2026-07", "totalLaborCost": null }, { "month": "2026-08", "totalLaborCost": null },
+    { "month": "2026-09", "totalLaborCost": null }, { "month": "2026-10", "totalLaborCost": null },
+    { "month": "2026-11", "totalLaborCost": 3000000 }, { "month": "2026-12", "totalLaborCost": 3100000 }
+  ],
+  "byDepartment": [{ "departmentName": "개발팀", "totalLaborCost": 3100000, "ratio": 100.0 }],
+  "todo": {
+    "unassigned": 4, "missingInfo": 0,
+    "openRuns": [{
+      "runId": 13, "payMonth": "2026-12", "runType": "REGULAR", "name": "12월 정기 급여",
+      "status": "CONFIRMED", "payslipNotSent": 1, "payslipUnread": 0
+    }],
+    "warnings": []
+  }
 }
 ```
-- `kpi`·`trend`·`byDepartment`는 **확정 정산** 기준, `todo`는 현재 상태.
+- `currentRun`은 조회월의 정기 정산 현재 상태이며 없으면 null이다. KPI는 조회월 확정 정산의 지급 총액, 중복 제거한 포함 인원, 1인 평균(원 미만 버림), 전월 인건비 대비 변동률이다. 확정 정산이 없으면 KPI 값 모두 null이고, 포함 직원이 없는 확정 정산의 평균도 null이다.
+- `trend`는 조회월까지 12개월을 오래된 순서로 반환한다. 확정 정산이 없는 월도 배열에 포함하며 값은 null이다. 부서는 인건비 내림차순이고 비중은 소수 첫째 자리(HALF_UP), 총 인건비가 0이면 null이다.
+- `todo`는 조회월과 관계없이 현재 기준이다. `unassigned`와 `missingInfo`는 HR 재직·휴직 직원에 대해 GP-38과 같은 배정 상태 판정을 사용한다. HR 목록 수집에 실패하거나 3초를 넘으면 두 값은 null이고 `warnings`에 `HR_UNAVAILABLE`을 넣는다.
+- `openRuns`는 아직 `SENT`가 아닌 모든 정산을 최신 귀속월순으로 반환한다. 각 정산의 `payslipNotSent`는 미발급·`NOT_SENT`·`FAILED` 포함 줄 수(확정 전에는 포함 줄 전체), `payslipUnread`는 명세서 상태가 `SENT`인 포함 줄 수다.
 
 ---
 
@@ -906,3 +959,4 @@ Request `{ "force": false, "reason": null, "version": 6 }`
 | 2026-12-04 | v0.2.4 | GP-36 3-5·4-1~4-7 개발 완료. 세액·보험 계산과 근거, 지급 예상, 본사 기준표 등록 반영 |
 | 2026-12-04 | v0.2.5 | GP-37 정기 급여 5-1~5-10 개발 완료. 대상·근태 엑셀·금액 검토·확정 및 단계별 경고 반영 |
 | 2026-12-04 | v0.2.6 | GP-34 확정 정산 명세서 발급·앱 공개 및 본인 열람 이력. PDF·이메일 보류 |
+| 2026-12-06 | v0.2.7 | GP-42 확정 급여대장·월별 비교·연간 누계·엑셀과 GP-41 급여 대시보드 구현 |
