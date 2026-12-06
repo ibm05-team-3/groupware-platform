@@ -103,6 +103,9 @@ def validate_domain(definition: AgentDefinition | ToolDefinition, domain: str | 
         if (isinstance(definition, ToolDefinition) and definition.kind == "http"
                 and definition.request["service"] != domain):
             raise RegistryError("도메인 서비스 불일치")
+        if (isinstance(definition, ToolDefinition) and definition.kind == 'mcp'
+                and definition.request['server'] != domain):
+            raise RegistryError('도메인 MCP 서버 불일치')
     elif "." in definition.name and definition.name.split(".", 1)[0] in domains:
         raise RegistryError("공통 루트의 도메인 이름 사칭")
 

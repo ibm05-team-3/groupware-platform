@@ -4,9 +4,9 @@
 """
 
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import AnyHttpUrl, Field, SecretStr
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 
@@ -20,9 +20,24 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     llm_model_classify: str = ""
     llm_model_dispatch: str = ""
+    llm_model_plan: str = ""
+    llm_model_merge: str = ""
+    merge_timeout_seconds: float = Field(default=8.0, gt=0, allow_inf_nan=False)
+    merge_max_input_chars: int = Field(default=12000, gt=0)
+    plan_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
+    plan_execution_timeout_seconds: float = Field(default=30.0, gt=0, allow_inf_nan=False)
     dispatch_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
+    tool_timeout_seconds: float = Field(default=3.0, gt=0, allow_inf_nan=False)
+    mcp_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
+    mcp_servers: dict[Annotated[str, Field(pattern=r"^[a-z][a-z0-9]*$")], AnyHttpUrl] = Field(default_factory=dict)
+    agent_timeout_seconds: float = Field(default=20.0, gt=0, allow_inf_nan=False)
+    tool_max_response_bytes: int = Field(default=1048576, gt=0)
+    confirmation_ttl_seconds: int = Field(default=600, gt=0)
     classify_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     port: int = 8100
+    eureka_server_url: str = ''
+    eureka_instance_host: str = ''
+    eureka_instance_port: int | None = Field(default=None, ge=1, le=65535)
     database_url: SecretStr = SecretStr(
         "postgresql+psycopg://ai_service@localhost:5432/ai_service"
     )
@@ -45,6 +60,20 @@ class Settings(BaseSettings):
     )
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @field_validator('eureka_instance_port', mode='before')
+    @classmethod
+    def empty_eureka_port(cls, value: Any) -> Any:
+        """빈 환경 값 → 실제 실행 포트 대체. 포트 범위는 필드 검증으로 제한한다."""
+        return None if value == '' else value
+
+    @field_validator('mcp_servers')
+    @classmethod
+    def valid_mcp_urls(cls, values: dict) -> dict:
+        """고정 MCP 주소 → 헤더 인증만 허용한다. URL 사용자/비밀번호·fragment는 설정에서 거절한다."""
+        if any(url.username or url.password or url.fragment for url in values.values()):
+            raise ValueError('MCP 주소에 인증 정보/fragment를 넣지 마세요.')
+        return values
 
     def db_url(self) -> URL:
         """DB 생성자 → 비밀번호를 별도로 결합한 URL. 다른 서비스 DB와 동기 드라이버는 거절한다."""

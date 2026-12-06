@@ -1,0 +1,39 @@
+meta {
+  name: 실패 — 다른 회사 항목을 체계에 넣기
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/payroll/structures
+  body: json
+  auth: none
+}
+
+vars:pre-request {
+  tenantOverride: random
+}
+
+body:json {
+  {
+    "name": "BRU 남의 항목",
+    "payType": "MONTHLY",
+    "payDayRule": "THIS_MONTH_25",
+    "items": [ { "elementId": {{basePayId}}, "required": true, "sortOrder": 10 } ]
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}
+
+tests {
+  test("items[0].elementId → ELEMENT_NOT_USABLE", function() {
+    expect((res.body.errors || []).some(e => String(e.field).includes('items[0]') && e.code === 'ELEMENT_NOT_USABLE')).to.equal(true);
+  });
+}
+
+docs {
+  새 회사 토큰으로 테스트 회사의 항목 id를 연결 → 400 ELEMENT_NOT_USABLE. 체계는 만들어지지 않는다.
+}

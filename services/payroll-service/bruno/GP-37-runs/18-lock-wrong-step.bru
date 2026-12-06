@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 순서 건너뛰기 (① 중에 ② 잠금)
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/steps/ATTENDANCE/lock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{runVersion}} }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq STEP_ORDER_INVALID
+}

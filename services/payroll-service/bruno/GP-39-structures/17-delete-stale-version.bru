@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 삭제 version 충돌
+  type: http
+  seq: 17
+}
+
+delete {
+  url: {{baseUrl}}/payroll/structures/{{structureId}}?version={{oldStructureVersion}}
+  body: none
+  auth: none
+}
+
+params:query {
+  version: {{oldStructureVersion}}
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq VERSION_CONFLICT
+}

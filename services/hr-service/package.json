@@ -1,0 +1,9 @@
+{
+  "name": "hr-service",
+  "private": true,
+  "description": "hr-service 폴더에서 npm start 는 프론트만 띄운다 (백엔드는 VS Code F5 → 디버그 콘솔). 둘 다 터미널에서 띄우려면 npm run start:all",
+  "scripts": {
+    "start": "npm --prefix frontend start",
+    "start:all": "npm --prefix frontend run start:all"
+  }
+}

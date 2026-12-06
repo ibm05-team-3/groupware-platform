@@ -1,6 +1,6 @@
 """[GP-63 LangGraph] chat → CLASSIFY→PLAN→DISPATCH→EXECUTE→MEMORY→MERGE→MONITOR → SSE step.
 
-구조.md 계약의 RunContext를 모든 단계에 전달한다. 등록된 도메인 handler는 아직 선택/호출하지 않는다.
+구조.md 계약의 RunContext를 모든 단계에 전달한다. 작업별 trace와 별개로 공개 step은 7개다.
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable

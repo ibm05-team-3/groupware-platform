@@ -1,0 +1,25 @@
+meta {
+  name: 업로드 결과 확인 (실패 업로드는 반영 안 됨)
+  type: http
+  seq: 26
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/lines?step=ATTENDANCE
+  body: none
+  auth: none
+}
+
+params:query {
+  step: ATTENDANCE
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const l5 = res.body.content.find(l => l.employeeId === 1005);
+  test("1005 연장 12 (정상 업로드 값, 오류 파일의 3은 안 들어감)", () => expect(Number(l5.overtimeHours)).to.equal(12));
+  bru.setVar('line5Version', l5.version);
+}

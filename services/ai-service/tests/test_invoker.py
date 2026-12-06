@@ -29,7 +29,8 @@ def ctx(registry):
     """검증된 호출자 역할의 ctx → 비동기 trace 대역. Authorization은 repr·로그에서 숨겨야 한다."""
     return RunContext(uuid4(), uuid4(), {"payroll:read"}, "Bearer NEVER_LOG",
                       session_id=uuid4(), run_id=uuid4(), entry_route="/example",
-                      trace=AsyncMock(), registry=registry)
+                      trace=AsyncMock(), registry=registry,
+                      runner=AsyncMock(execute=AsyncMock(return_value=ToolResult(status="FAILED", reason="TEST_FAILURE"))))
 
 
 @pytest.mark.parametrize("allowed,name,depth,permissions,reason", [
@@ -38,10 +39,10 @@ def ctx(registry):
     ({"inner"}, "inner", 2, set(), "호출 깊이 제한"),
     ({"lookup"}, "lookup", 1, set(), "권한이 없습니다."),
     ({"lookup"}, "lookup", 1, {"hr:*"}, "권한이 없습니다."),
-    ({"lookup"}, "lookup", 1, {"payroll:*"}, "도구 실행은 준비 중"),
-    ({"lookup"}, "lookup", 1, {"payroll:read"}, "도구 실행은 준비 중"),
-    ({"public"}, "public", 2, set(), "도구 실행은 준비 중"),
-    ({"inner"}, "inner", 1, set(), "도구 실행은 준비 중"),
+    ({"lookup"}, "lookup", 1, {"payroll:*"}, "TEST_FAILURE"),
+    ({"lookup"}, "lookup", 1, {"payroll:read"}, "TEST_FAILURE"),
+    ({"public"}, "public", 2, set(), "TEST_FAILURE"),
+    ({"inner"}, "inner", 1, set(), "TEST_FAILURE"),
 ])
 async def test_guards_order_result_and_trace(registry, ctx, allowed, name, depth, permissions, reason, caplog):
     ctx.permissions = permissions
@@ -50,7 +51,9 @@ async def test_guards_order_result_and_trace(registry, ctx, allowed, name, depth
     result = await invoker.call(name, args)
     assert result.status == "FAILED" and result.reason == reason
     assert result.output == {} and result.cards == [] and result.confirmation_id is None
-    ctx.trace.step.assert_awaited_once_with("EXECUTE", name, args, None, "FAILED", reason)
+    ctx.trace.step.assert_awaited_once_with("EXECUTE", name, {"arg_keys": list(args)},
+        {"status": "FAILED", "reason": reason, "output_keys": [], "bytes": 2}, "FAILED", reason)
+    assert "민감한 입력" not in str(ctx.trace.step.await_args)
     assert "민감한 입력" not in caplog.text and "NEVER_LOG" not in caplog.text
 
 
@@ -63,7 +66,7 @@ async def test_depth_guard_precedes_agent_permission(registry, ctx):
     assert result.reason == "권한이 없습니다."
 
 
-async def test_no_handler_execution_and_allowed_set_is_copied(registry, ctx, monkeypatch):
+async def test_runner_execution_and_allowed_set_is_copied(registry, ctx, monkeypatch):
     import test_registry
 
     handler = AsyncMock(side_effect=AssertionError("handler를 실행하면 안 됩니다."))
@@ -72,7 +75,8 @@ async def test_no_handler_execution_and_allowed_set_is_copied(registry, ctx, mon
     allowed = {"python_lookup"}
     invoker = ScopedInvoker(registry, allowed, 1, ctx)
     allowed.add("lookup")
-    assert (await invoker.call("python_lookup", {})).reason == "도구 실행은 준비 중"
+    assert (await invoker.call("python_lookup", {})).reason == "TEST_FAILURE"
+    ctx.runner.execute.assert_awaited_once_with(registry.tools["python_lookup"], {}, ctx)
     assert (await invoker.call("lookup", {})).reason == "이 에이전트가 쓸 수 없는 도구입니다."
     handler.assert_not_called()
 
@@ -128,7 +132,7 @@ async def test_tenant_context_and_token_permissions_are_not_taken_from_args(regi
     first = ctx.for_agent(registry.agents["outer"])
     second = other.for_agent(registry.agents["outer"])
     args = {"tenant_id": str(ctx.tenant_id), "permissions": ["payroll:*"], "item": "1"}
-    assert (await first.tools.call("lookup", args)).reason == "도구 실행은 준비 중"
+    assert (await first.tools.call("lookup", args)).reason == "TEST_FAILURE"
     assert (await second.tools.call("lookup", args)).reason == "권한이 없습니다."
     assert first.tools.ctx.tenant_id == ctx.tenant_id
     assert second.tools.ctx.tenant_id == other.tenant_id != ctx.tenant_id
@@ -140,8 +144,7 @@ def test_tool_result_waiting_confirmation_and_card_contract():
     result = ToolResult(status="WAITING_CONFIRM", confirmation_id=confirmation_id,
                         cards=[{"type": "confirm"}])
     assert result.confirmation_id == confirmation_id
-    with pytest.raises(ValidationError):
-        ToolResult(status="NEED_INFO")
+    assert ToolResult(status="NEED_INFO", need_info=True).need_info
     with pytest.raises(ValidationError):
         ToolResult(status="OK", cards=[{"type": "unsupported"}])
     result.cards.append({"type": "shortcut"})

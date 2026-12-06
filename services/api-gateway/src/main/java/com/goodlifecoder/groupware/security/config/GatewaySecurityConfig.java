@@ -66,14 +66,26 @@ public class GatewaySecurityConfig {
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
                 .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
                 .authorizeExchange(auth -> auth
+                        // 1. 내부 전용 경로는 무조건 차단
+                        .pathMatchers("*/internal/**").denyAll()
+                        // 2. CORS preflight
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        // 3. 본사(platform) 관련 공개 경로
                         .pathMatchers(HttpMethod.POST, "/*/platform/login").permitAll()
                         .pathMatchers("/*/platform/oauth2/authorization/**").permitAll()
+                        // 4. 본사(platform) 경로는 SCOPE_PLATFORM 권한 필요
                         .pathMatchers("/*/platform/**").hasAuthority("SCOPE_PLATFORM")
+                        // 5. 외부 공개 서비스 경로 (로그인/회원가입 등)
                         .pathMatchers("/user-service/user/**").permitAll()
-                        // 각 서비스는 JWT 의 permissions 로 권한을 판단한다.
+                        // 6. 테넌트 서비스 경로 (인증된 사용자만)
+                        // ai-service의 MCP/내부 경로는 사용자 토큰이 있어도 외부에서 실행하지 못하게 한다.
+                        // 기존 1번 패턴의 선행 슬래시 해석과 별개로 ai-service 범위만 명시적으로 차단한다.
+                        .pathMatchers("/ai-service/mcp", "/ai-service/mcp/**", "/ai-service/internal/**").denyAll()
+                        .pathMatchers("/ai-service/**").authenticated()
+                        .pathMatchers("/payroll-service/**").authenticated()
 
-                        .anyExchange().authenticated()
+                        // 7. 정의되지 않은 모든 경로는 차단
+                        .anyExchange().denyAll()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))

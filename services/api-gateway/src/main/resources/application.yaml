@@ -15,12 +15,29 @@ spring:
       server:
         webflux:
           routes:
+            # ai-service 채팅 SSE: 이 라우트에만 연결/응답 제한을 적용한다.
+            - id: ai-service
+              predicates:
+                - Path=/ai-service/**
+              filters:
+                - StripPrefix=1
+              uri: lb://ai-service
+              metadata:
+                response-timeout: 60000
+                connect-timeout: 3000
+
             - id: user-service
               predicates:
                 - Path=/user-service/user/**, /user-service/platform/**
               filters:
                 - StripPrefix=1
               uri: lb://user-service
+            - id: payroll-service
+              predicates:
+                - Path=/payroll-service/**
+              filters:
+                - StripPrefix=1
+              uri: lb://payroll-service
 
             - id: approval-service
               predicates:
@@ -56,9 +73,12 @@ management:
 app:
   cors:
     allowed-origins:
-      - http://localhost:5173
       - http://localhost:3000
-      - http://*.localhost:5173
+      - http://lvh.me:5173
+      - http://*.lvh.me:5173
+      - https://user.darkhanmarie.site
+      - https://*.user.darkhanmarie.site
+      - https://admin.darkhanmarie.site
 
 auth:
   access-token-issuer: user-service

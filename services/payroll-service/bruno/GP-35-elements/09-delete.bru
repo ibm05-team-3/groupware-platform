@@ -1,0 +1,29 @@
+meta {
+  name: 급여 항목 삭제
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/payroll/elements/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "rows": [
+      { "rowStatus": "D", "id": {{elementId}}, "version": {{elementVersionAfterUpdate}} }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.deleted: eq 1
+}
+
+docs {
+  체크 후 [삭제] → [저장]. D 행은 id·version만 보낸다.
+  체계·정산에 쓰인 항목이면 409 ELEMENT_IN_USE ("사용 안 함으로 바꾸세요") — GP-39 이후 확인.
+}

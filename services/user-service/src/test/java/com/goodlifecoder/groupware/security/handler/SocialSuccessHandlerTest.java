@@ -30,7 +30,7 @@ class SocialSuccessHandlerTest {
     private final SessionCookieFactory cookies = mock(SessionCookieFactory.class);
     private final SocialSuccessHandler handler = new SocialSuccessHandler(
             authService,
-            new AppProperties(new AppProperties.Frontend("https://app.example"), null),
+            new AppProperties(new AppProperties.TenantWeb("https://app.example"), null),
             cookies
     );
 

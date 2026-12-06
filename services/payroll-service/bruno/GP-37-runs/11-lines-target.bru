@@ -1,0 +1,31 @@
+meta {
+  name: ① 대상 줄
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/lines?step=TARGET
+  body: none
+  auth: none
+}
+
+params:query {
+  step: TARGET
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const l5 = res.body.content.find(l => l.employeeId === 1005);
+  const l4 = res.body.content.find(l => l.employeeId === 1004);
+  test("1005 휴직 → 제외로 시작", () => { expect(l5.included).to.equal(false); expect(l5.excludeReason).to.equal('휴직'); });
+  test("1004 미배정 → 제외", () => { expect(l4.included).to.equal(false); expect(l4.excludeReason).to.equal('미배정'); });
+  test("다른 체계 직원(1001~1003)·퇴사자(1006) 없음", () =>
+    expect(res.body.content.some(l => [1001, 1002, 1003, 1006].includes(l.employeeId))).to.equal(false));
+  test("① 단계는 items 없음", () => expect(l5.items == null || l5.items.length === 0).to.equal(true));
+  bru.setVar('line5Id', l5.lineId); bru.setVar('line5Version', l5.version); bru.setVar('emp5No', l5.empNo);
+  bru.setVar('line4Id', l4.lineId); bru.setVar('line4Version', l4.version); bru.setVar('emp4No', l4.empNo);
+}

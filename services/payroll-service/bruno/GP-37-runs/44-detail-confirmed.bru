@@ -1,0 +1,23 @@
+meta {
+  name: 확정 상세 — 단계 기록
+  type: http
+  seq: 44
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{runId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq CONFIRMED
+}
+
+tests {
+  const logs = res.body.stepLogs.map(l => l.step + ':' + l.action);
+  ['TARGET:LOCK', 'ATTENDANCE:LOCK', 'ATTENDANCE:UNLOCK', 'CONFIRMED:LOCK'].forEach(k =>
+    test(k + ' 기록', () => expect(logs).to.include(k)));
+  test("해제 사유 남음", () => expect(res.body.stepLogs.some(l => l.action === 'UNLOCK' && l.reason === '근태 재확인')).to.equal(true));
+}

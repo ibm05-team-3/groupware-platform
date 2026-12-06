@@ -44,8 +44,8 @@ def test_new_chat_routes_require_original_auth(client: TestClient, method: str, 
     assert response.json()["code"] == "AUTHENTICATION_REQUIRED"
 
 
-def test_task_routes_to_menu(client: TestClient) -> None:
-    response = client.post("/tasks", json={"message": "연차 메뉴가 어디 있나요"})
+def test_task_routes_to_menu(client: TestClient, token) -> None:
+    response = client.post("/tasks", json={"message": "연차 메뉴가 어디 있나요"}, headers={'Authorization': token()})
     assert response.status_code == 200
     body = response.json()
     assert body["specialist"] == "menu"
@@ -53,8 +53,8 @@ def test_task_routes_to_menu(client: TestClient) -> None:
     assert "메뉴" in body["output"]
 
 
-def test_compliance_report(client: TestClient) -> None:
-    response = client.post("/compliance/reports")
+def test_compliance_report(client: TestClient, token) -> None:
+    response = client.post("/compliance/reports", headers={'Authorization': token()})
     assert response.status_code == 200
     items = response.json()["items"]
     assert [item["code"] for item in items] == [

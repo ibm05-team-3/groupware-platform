@@ -10,6 +10,9 @@ from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID
 
 if TYPE_CHECKING:
+    from app.engine.runner import ToolRunner
+    from app.engine.confirmation_store import ConfirmationStore
+    from app.privacy.base import PiiMasker
     from app.registry.invoker import ToolInvoker
     from app.registry.loader import Registry
     from app.registry.schemas import AgentDefinition
@@ -47,6 +50,10 @@ class RunContext:
     tools: ToolInvoker | None = field(default=None, repr=False)
     depth: int = 0
     registry: Registry | None = field(default=None, repr=False)
+    runner: ToolRunner | None = field(default=None, repr=False)
+    confirmations: ConfirmationStore | None = field(default=None, repr=False)
+    masker: PiiMasker | None = field(default=None, repr=False)
+    pii_tokens: dict[str, str] = field(default_factory=dict, repr=False)
 
     def for_agent(self, agent_def: AgentDefinition) -> RunContext:
         """호출자 ctx·등록 정의 → depth+1인 새 ctx와 해당 tools 목록으로 묶은 ScopedInvoker.

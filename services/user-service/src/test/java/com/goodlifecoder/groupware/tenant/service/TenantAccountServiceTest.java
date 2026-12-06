@@ -7,6 +7,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.goodlifecoder.groupware.iam.entity.RoleScope;
+import com.goodlifecoder.groupware.iam.entity.UserTenantRoleEntity;
+import com.goodlifecoder.groupware.iam.entity.UserTenantRoleId;
+import com.goodlifecoder.groupware.iam.repository.UserTenantRoleRepository;
 import com.goodlifecoder.groupware.tenant.dto.TenantResponse;
 import com.goodlifecoder.groupware.tenant.entity.MembershipStatus;
 import com.goodlifecoder.groupware.tenant.entity.TenantEntity;
@@ -33,7 +37,8 @@ class TenantAccountServiceTest {
     private final TenantRepository tenants = org.mockito.Mockito.mock(TenantRepository.class);
     private final UserTenantMembershipRepository memberships =
             org.mockito.Mockito.mock(UserTenantMembershipRepository.class);
-    private final TenantAccountService service = new TenantAccountService(users, tenants, memberships);
+    private final UserTenantRoleRepository tenantRoles = org.mockito.Mockito.mock(UserTenantRoleRepository.class);
+    private final TenantAccountService service = new TenantAccountService(users, tenants, memberships, tenantRoles);
 
     @Test
     void listReadsActiveMemberships() {
@@ -50,6 +55,7 @@ class TenantAccountServiceTest {
                 .isInstanceOf(InvalidTenantException.class);
 
         verify(tenants, never()).saveAndFlush(any());
+        verify(tenantRoles, never()).saveAndFlush(any());
     }
 
     @Test
@@ -75,6 +81,10 @@ class TenantAccountServiceTest {
         assertThat(membership.isRoot()).isTrue();
         assertThat(membership.getStatus()).isEqualTo(MembershipStatus.ACTIVE);
         assertThat(membership.getId()).isEqualTo(new UserTenantMembershipId(USER_ID, TENANT_ID));
+        ArgumentCaptor<UserTenantRoleEntity> roleCaptor = ArgumentCaptor.forClass(UserTenantRoleEntity.class);
+        verify(tenantRoles).saveAndFlush(roleCaptor.capture());
+        assertThat(roleCaptor.getValue().getId()).isEqualTo(new UserTenantRoleId(USER_ID, TENANT_ID, "tenant_admin"));
+        assertThat(roleCaptor.getValue().getScope()).isEqualTo(RoleScope.TENANT);
     }
 
     @Test
@@ -86,6 +96,7 @@ class TenantAccountServiceTest {
                 .isInstanceOf(SlugTakenException.class);
 
         verify(tenants, never()).saveAndFlush(any());
+        verify(tenantRoles, never()).saveAndFlush(any());
     }
 
     private static UserTenantMembershipEntity membership(String name, String slug) {

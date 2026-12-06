@@ -1,0 +1,16 @@
+// Gateway 소스/테스트 파일을 추가 수정하지 않고 실제 Spring matcher를 실행하는 외부 점검 스크립트.
+allprojects { p ->
+    p.afterEvaluate {
+        p.tasks.register('gp103CompileProbe', JavaCompile) {
+            source = p.files('../ai-service/tests/resources/GatewayPathProbe.java')
+            classpath = p.sourceSets.test.compileClasspath
+            destinationDirectory = p.layout.buildDirectory.dir('gp103-probe')
+            options.encoding = 'UTF-8'
+        }
+        p.tasks.register('gp103PathProbe', JavaExec) {
+            dependsOn 'gp103CompileProbe'
+            classpath = p.sourceSets.test.runtimeClasspath + p.files(p.layout.buildDirectory.dir('gp103-probe'))
+            mainClass = 'GatewayPathProbe'
+        }
+    }
+}

@@ -47,6 +47,6 @@ class FeedbackRequest(StrictRequest):
 
 
 class ConfirmationRequest(StrictRequest):
-    """실행 전 확인 결정. GP-73 전에는 결정 실행 없이 404만 반환한다."""
+    """실행 전 확인 결정. 본인 PENDING 요청을 한 번만 실행하거나 취소한다."""
 
     decision: Literal["CONFIRM", "CANCEL"]

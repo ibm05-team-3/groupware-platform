@@ -23,13 +23,13 @@ public class SocialFailureHandler implements AuthenticationFailureHandler {
 
     private final AppProperties appProperties;
 
-    /** app.frontend.url 로 리다이렉트한다. */
+    /** app.tenant-web.base-url 로 리다이렉트한다. */
     @Override
     public void onAuthenticationFailure(
             HttpServletRequest request,
             HttpServletResponse response,
             AuthenticationException exception
     ) throws IOException, ServletException {
-        response.sendRedirect(appProperties.frontend().url());
+        response.sendRedirect(appProperties.tenantWeb().baseUrl());
     }
 }
