@@ -178,13 +178,13 @@ class RunRepository {
   }
 
   /** 최종 금액과 직전 월 변동률을 해당 버전의 줄에 기록한다. */
-  void updateAmounts(UUID tenant, long run, Line line, long payment, long deduction, BigDecimal change) {
+  void updateAmounts(UUID tenant, Run run, Line line, long payment, long deduction, BigDecimal change) {
     updateLine("""
         total_payment = :pay, total_deduction = :deduction, total_net = :net, change_rate = :change,
         attendance_missing_yn = :missing
-        """, lineParams(tenant, run, line).addValue("pay", payment).addValue("deduction", deduction)
+        """, lineParams(tenant, run.id(), line).addValue("pay", payment).addValue("deduction", deduction)
         .addValue("net", payment - deduction).addValue("change", change)
-        .addValue("missing", yn(line.included() && line.attendance().missing())));
+        .addValue("missing", yn(!run.policy().extra() && line.included() && line.attendance().missing())));
   }
 
   /** 부모를 잠근 상태에서 대상이 아니게 된 줄을 버전에 맞춰 지운다. */
@@ -302,6 +302,25 @@ class RunRepository {
         """, previousParams(tenant, month), rs -> {
           var result = new HashMap<Long, Long>();
           while (rs.next()) result.put(rs.getLong(1), rs.getLong(2));
+          return result;
+        });
+  }
+
+  /** 같은 귀속월에 확정된 정기 포함 줄의 최종 지급액에서 과세 기준을 구한다. */
+  Map<Long, Long> regularTaxable(UUID tenant, YearMonth month) {
+    return jdbc.query("""
+        SELECT l.employee_id, coalesce(sum(CASE WHEN i.taxable_yn = 'Y' THEN i.amount
+          ELSE greatest(0, i.amount - coalesce(e.nontax_limit, 0)) END), 0) AS taxable
+        FROM payroll_runs r
+        JOIN payroll_run_lines l ON l.tenant_id = r.tenant_id AND l.run_id = r.id
+        LEFT JOIN payroll_run_line_items i ON i.tenant_id = l.tenant_id AND i.line_id = l.id AND i.kind = 'PAYMENT'
+        LEFT JOIN payroll_elements e ON e.tenant_id = i.tenant_id AND e.id = i.element_id
+        WHERE r.tenant_id = :tenant AND r.pay_month = :month AND r.run_type = 'REGULAR'
+          AND r.status IN ('CONFIRMED', 'SENT') AND l.included_yn = 'Y'
+        GROUP BY l.employee_id
+        """, Map.of("tenant", tenant, "month", month.toString()), rs -> {
+          var result = new HashMap<Long, Long>();
+          while (rs.next()) result.put(rs.getLong("employee_id"), rs.getBigDecimal("taxable").longValueExact());
           return result;
         });
   }

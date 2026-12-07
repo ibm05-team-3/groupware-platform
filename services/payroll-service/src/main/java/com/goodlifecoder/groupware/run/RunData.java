@@ -61,6 +61,10 @@ final class RunData {
 
   record Item(long id, long lineId, Element element, long calculated, long amount, String detail,
       boolean edited, String reason, UUID editedBy, int version) {
+    Item input(long amount) {
+      return new Item(id, lineId, element, calculated, amount, detail, false, null, null, version);
+    }
+
     Item edit(long amount, String reason, UUID actor) {
       return new Item(id, lineId, element, calculated, amount, detail, true, reason, actor, version);
     }

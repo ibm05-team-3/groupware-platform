@@ -94,6 +94,10 @@ class RunEdits {
       if (item == null || !seen.add(element)) throw RunValidation.row(index, "items.elementId", "INVALID_VALUE");
       long amount = RunValidation.requiredLong(cell, "amount", index);
       if (amount < 0 || amount > 999_999_999_999_999L) throw RunValidation.row(index, "items.amount", "INVALID_VALUE");
+      if (run.policy().extra() && item.element().payment()) {
+        items.put(element, item.input(amount));
+        continue;
+      }
       var reasonValue = cell.get("editReason");
       String reason = reasonValue != null && reasonValue.isString() ? reasonValue.asString() : null;
       if (reason == null || reason.isBlank()) throw RunProblem.bad("EDIT_REASON_REQUIRED", "금액 수정 사유를 입력하세요.");
@@ -158,7 +162,7 @@ class RunEdits {
     Step step = RunValidation.parseStep(requested);
     Step next = run.policy().move(run.status(), step, locking);
     String reason = RunValidation.reason(request.reason(), !locking);
-    if (locking && step == Step.ATTENDANCE) calculation.calculate(tenant, run, true);
+    if (locking && next == Step.REVIEW) calculation.calculate(tenant, run, true);
     repository.log(tenant, id, step, locking ? "LOCK" : "UNLOCK", reason, actor);
     return finish(tenant, run, next, null);
   }
