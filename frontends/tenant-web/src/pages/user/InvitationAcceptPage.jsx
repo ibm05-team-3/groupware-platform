@@ -8,10 +8,11 @@ import { Link } from 'react-router'
 import '../../assets/auth/google-sign-in.css'
 import { logout, refreshSession } from '../../session'
 import { GoogleLogo, NaverLogo } from './SocialLogos'
+import { socialErrorText } from './socialError'
 
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
-/** 소셜 로그인 뒤 이 초대 수락 주소로 돌아온다. 초대 메일과 같은 소셜 이메일만 통과한다. */
+/** 소셜 로그인 뒤 이 초대 수락 주소로 돌아온다. */
 function socialLoginUrl(registrationId, token) {
   const params = new URLSearchParams({
     invitation_token: token,
@@ -59,7 +60,8 @@ function InvitationAcceptPage() {
   const [mode, setMode] = useState('signup')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
-  const [result, setResult] = useState('')
+  const socialFailure = socialErrorText(window.location.search)
+  const [result, setResult] = useState(socialFailure)
   const [tenantName, setTenantName] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -130,7 +132,7 @@ function InvitationAcceptPage() {
                 return
               }
               if (controller.signal.aborted) return
-              setResult('')
+              setResult(socialFailure || accepted)
               setPhase('form')
               return
             }
@@ -314,7 +316,9 @@ function InvitationAcceptPage() {
               <span className="text-sm font-medium text-white">{mode === 'signup' ? '네이버로 가입' : '네이버 로그인'}</span>
             </a>
             {result !== '' && (
-              <p className="min-w-0 rounded-lg border border-line bg-white p-3 text-sm">{result}</p>
+              <div className="min-w-0 rounded-lg border border-line bg-white p-3 text-sm">
+                <p>{result}</p>
+              </div>
             )}
           </form>
         )}

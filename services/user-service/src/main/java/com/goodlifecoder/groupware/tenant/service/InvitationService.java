@@ -112,7 +112,7 @@ public class InvitationService {
 
     /**
      * 로그인된 계정으로 초대를 수락한다.
-     * 테넌트는 초대 행에 있다. 계정 이메일이 초대 메일과 같아야 한다.
+     * 테넌트는 초대 행에 있다.
      * 멤버십만 만들고 역할과 employees.user_id 는 만들지 않는다. 세션 토큰도 바꾸지 않는다.
      */
     @Transactional
@@ -127,10 +127,6 @@ public class InvitationService {
             throw new InactiveTenantException();
         }
         UserEntity user = users.findById(userId).orElseThrow(MissingAccountException::new);
-        String accountEmail = SignupService.normalizeEmail(user.getEmail());
-        if (!accountEmail.equals(SignupService.normalizeEmail(invitation.getEmail()))) {
-            throw new EmailMismatchException();
-        }
         if (memberships.findByIdUserIdAndIdTenantId(user.getId(), tenant.getId()).isPresent()) {
             throw new AlreadyMemberException();
         }

@@ -24,7 +24,6 @@ import com.goodlifecoder.groupware.tenant.entity.UserTenantMembershipId;
 import com.goodlifecoder.groupware.tenant.repository.InvitationRepository;
 import com.goodlifecoder.groupware.tenant.repository.UserTenantMembershipRepository;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.AlreadyMemberException;
-import com.goodlifecoder.groupware.tenant.service.InvitationService.EmailMismatchException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InactiveTenantException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvalidInvitationTokenException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationMailException;
@@ -274,29 +273,31 @@ class InvitationServiceTest {
     }
 
     @Test
-    void acceptLeavesTheInviteWhenTheAccountEmailDiffers() {
-        when(tokens.findUsable(RAW_TOKEN))
-                .thenReturn(Optional.of(pendingInvite("person@example.com", 15L)));
+    void acceptAttachesWhenTheAccountEmailDiffers() {
+        InvitationEntity invitation = pendingInvite("person@example.com", 15L);
+        when(tokens.findUsable(RAW_TOKEN)).thenReturn(Optional.of(invitation));
         when(users.findById(ACCEPTOR_ID)).thenReturn(Optional.of(account(" Other@Example.com ")));
+        when(memberships.findByIdUserIdAndIdTenantId(ACCEPTOR_ID, TENANT_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service(true).accept(ACCEPTOR_ID, RAW_TOKEN))
-                .isInstanceOf(EmailMismatchException.class);
+        TenantResponse joined = service(true).accept(ACCEPTOR_ID, RAW_TOKEN);
 
-        verify(memberships, never()).saveAndFlush(any());
-        verify(invitations, never()).delete(any());
+        assertThat(joined).isEqualTo(new TenantResponse("아크미", "acme"));
+        verify(memberships).saveAndFlush(any());
+        verify(invitations).delete(invitation);
     }
 
     @Test
-    void acceptLeavesTheInviteWhenTheAccountHasNoEmail() {
-        when(tokens.findUsable(RAW_TOKEN))
-                .thenReturn(Optional.of(pendingInvite("person@example.com", null)));
+    void acceptAttachesWhenTheAccountHasNoEmail() {
+        InvitationEntity invitation = pendingInvite("person@example.com", null);
+        when(tokens.findUsable(RAW_TOKEN)).thenReturn(Optional.of(invitation));
         when(users.findById(ACCEPTOR_ID)).thenReturn(Optional.of(account(null)));
+        when(memberships.findByIdUserIdAndIdTenantId(ACCEPTOR_ID, TENANT_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service(true).accept(ACCEPTOR_ID, RAW_TOKEN))
-                .isInstanceOf(EmailMismatchException.class);
+        TenantResponse joined = service(true).accept(ACCEPTOR_ID, RAW_TOKEN);
 
-        verify(memberships, never()).findByIdUserIdAndIdTenantId(any(), any());
-        verify(invitations, never()).delete(any());
+        assertThat(joined).isEqualTo(new TenantResponse("아크미", "acme"));
+        verify(memberships).saveAndFlush(any());
+        verify(invitations).delete(invitation);
     }
 
     @Test
