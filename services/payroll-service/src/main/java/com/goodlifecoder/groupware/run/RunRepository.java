@@ -55,13 +55,36 @@ class RunRepository {
   }
 
   /** 생성 요청과 회사 체계의 지급 규칙으로 초기 TARGET 정산을 만든다. */
-  long insert(UUID tenant, String name, YearMonth month, Dates dates, Long structure, UUID actor) {
+  long insert(UUID tenant, String name, YearMonth month, Dates dates, Long structure, UUID actor,
+      RunTypePolicy policy, String extraKind) {
     return jdbc.queryForObject("""
-        INSERT INTO payroll_runs(tenant_id, name, pay_month, pay_date, period_from, period_to, structure_id, created_by)
-        VALUES (:tenant, :name, :month, :date, :from, :to, :structure, :actor) RETURNING id
+        INSERT INTO payroll_runs(tenant_id, name, pay_month, pay_date, period_from, period_to, structure_id, created_by,
+          run_type, extra_kind)
+        VALUES (:tenant, :name, :month, :date, :from, :to, :structure, :actor, :type, :kind) RETURNING id
         """, new MapSqlParameterSource("tenant", tenant).addValue("name", name).addValue("month", month.toString())
         .addValue("date", dates.payDate()).addValue("from", dates.from()).addValue("to", dates.to())
-        .addValue("structure", structure).addValue("actor", actor), Long.class);
+        .addValue("structure", structure).addValue("actor", actor).addValue("type", policy.name())
+        .addValue("kind", extraKind), Long.class);
+  }
+
+  /** 월별 이름 할당을 같은 회사의 동시 EXTRA 생성끼리 직렬화한다. */
+  List<String> lockExtraNames(UUID tenant, YearMonth month) {
+    jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))",
+        Map.of("key", "payroll-extra-name:" + tenant + ":" + month), rs -> {});
+    return jdbc.queryForList("SELECT name FROM payroll_runs WHERE tenant_id = :tenant AND pay_month = :month",
+        Map.of("tenant", tenant, "month", month.toString()), String.class);
+  }
+
+  /** 선택 지급 항목 및 시스템 공제의 테넌트·활성 상태를 확인하고 초기 저장이 끝날 때까지 보호한다. */
+  List<Element> extraElements(UUID tenant, List<Long> ids, List<String> codes) {
+    return jdbc.query("""
+        SELECT * FROM payroll_elements WHERE tenant_id = :tenant AND use_yn = 'Y'
+          AND (id IN (:ids) OR (system_yn = 'Y' AND kind = 'DEDUCTION' AND code IN (:codes)))
+        ORDER BY sort_order, id FOR SHARE
+        """, Map.of("tenant", tenant, "ids", ids, "codes", codes), (rs, n) -> new Element(
+        rs.getLong("id"), rs.getString("code"), rs.getString("name"), rs.getString("kind"),
+        yes(rs, "taxable_yn"), yes(rs, "system_yn"), won(rs, "nontax_limit"), null, null, null, null,
+        rs.getInt("sort_order")));
   }
 
   /** 활성 체계의 지급일과 정산 시작일을 읽고 생성 중 정책이 바뀌지 않도록 필요 시 잠근다. */
@@ -115,32 +138,33 @@ class RunRepository {
   }
 
   /** 대상 직원의 배정과 HR 정보에서 초기 줄을 만든다. */
-  void insertLine(UUID tenant, long run, long employee, Long assignment, Person person, boolean included, String reason) {
+  void insertLine(UUID tenant, Run run, long employee, Long assignment, Person person, boolean included, String reason) {
     jdbc.update("""
         INSERT INTO payroll_run_lines(tenant_id, run_id, employee_id, assignment_id, emp_no, employee_name,
           department_id, department_name, grade_name, position_name, included_yn, exclude_reason, attendance_missing_yn)
         VALUES (:tenant, :run, :employee, :assignment, :empNo, :name,
-          :depId, :depName, :grade, :position, :included, :reason, :included)
-        """, personParams(params(tenant, run), person).addValue("employee", employee).addValue("assignment", assignment)
-        .addValue("included", yn(included)).addValue("reason", reason));
+          :depId, :depName, :grade, :position, :included, :reason, :missing)
+        """, personParams(params(tenant, run.id()), person).addValue("employee", employee).addValue("assignment", assignment)
+        .addValue("included", yn(included)).addValue("reason", reason)
+        .addValue("missing", yn(!run.policy().extra() && included)));
   }
 
   /** 재조회·확정의 HR 스냅샷과 배정을 갱신한다. 기존 포함 값은 호출자가 결정한다. */
-  void updatePerson(UUID tenant, long run, Line line, Long assignment, Person person, boolean included, String reason) {
+  void updatePerson(UUID tenant, Run run, Line line, Long assignment, Person person, boolean included, String reason) {
     updateLine("""
         assignment_id = :assignment, emp_no = :empNo, employee_name = :name, department_id = :depId,
         department_name = :depName, grade_name = :grade, position_name = :position, included_yn = :included,
         exclude_reason = :reason, attendance_missing_yn = :missing
-        """, personParams(lineParams(tenant, run, line), person).addValue("assignment", assignment)
+        """, personParams(lineParams(tenant, run.id(), line), person).addValue("assignment", assignment)
         .addValue("included", yn(included)).addValue("reason", reason)
-        .addValue("missing", yn(included && line.attendance().missing())));
+        .addValue("missing", yn(!run.policy().extra() && included && line.attendance().missing())));
   }
 
   /** 대상 확인 단계의 포함과 제외 사유를 저장한다. */
-  void updateTarget(UUID tenant, long run, Line line, boolean included, String reason) {
+  void updateTarget(UUID tenant, Run run, Line line, boolean included, String reason) {
     updateLine("included_yn = :included, exclude_reason = :reason, attendance_missing_yn = :missing",
-        lineParams(tenant, run, line).addValue("included", yn(included)).addValue("reason", reason)
-        .addValue("missing", yn(included && line.attendance().missing())));
+        lineParams(tenant, run.id(), line).addValue("included", yn(included)).addValue("reason", reason)
+        .addValue("missing", yn(!run.policy().extra() && included && line.attendance().missing())));
   }
 
   /** 그리드와 엑셀은 같은 근태 저장 SQL을 사용한다. */

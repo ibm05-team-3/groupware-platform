@@ -42,17 +42,19 @@ class RunService {
         .sorted(Comparator.comparing((Element e) -> !e.payment()).thenComparingInt(Element::sortOrder).thenComparingLong(Element::id))
         .forEach(e -> columns.putIfAbsent(e.id(), new Column(e.id(), e.name(), e.kind(), e.sortOrder())));
     var summary = new Summary(run.headcount(), run.payment(), run.deduction(), run.net(),
-        repository.previousTotal(tenant, run.month()), warnings(repository.lines(tenant, run.id())));
+        run.policy().extra() ? null : repository.previousTotal(tenant, run.month()), warnings(run, repository.lines(tenant, run.id())));
     return new Detail(run.id(), run.runType(), run.extraKind(), run.name(), run.month(), run.payDate(), run.from(),
         run.to(), run.structureId(), run.status(), summary, List.copyOf(columns.values()),
         repository.logs(tenant, run.id()), run.version());
   }
 
   /** 5-3 상세와 확정의 경고 객체를 같은 기준으로 구한다. */
-  static Warnings warnings(List<Line> lines) {
-    return new Warnings(lines.stream().filter(line -> line.assignmentId() == null).count(),
+  static Warnings warnings(Run run, List<Line> lines) {
+    boolean extra = run.policy().extra();
+    return new Warnings(lines.stream().filter(line -> line.assignmentId() == null && (!extra || line.included())).count(),
         lines.stream().filter(line -> line.included() && line.attendanceMissing()).count(),
-        lines.stream().filter(Line::largeChange).count());
+        lines.stream().filter(Line::largeChange).count(),
+        extra ? lines.stream().filter(line -> line.included() && line.payment() == 0).count() : 0);
   }
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -66,7 +68,7 @@ class RunService {
         .filter(line -> dept == null || dept.equals(line.person().departmentId()))
         .filter(line -> line.person().empNo().toLowerCase(Locale.ROOT).contains(needle)
             || line.person().name().toLowerCase(Locale.ROOT).contains(needle))
-        .filter(line -> !onlyWarnings || line.warning())
+        .filter(line -> !onlyWarnings || line.warning() || run.policy().extra() && line.included() && line.payment() == 0)
         .map(line -> {
           var p = line.person();
           var a = line.attendance();

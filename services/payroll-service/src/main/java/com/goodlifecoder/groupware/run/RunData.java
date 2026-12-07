@@ -17,7 +17,9 @@ final class RunData {
 
   record Run(long id, String runType, String extraKind, String name, YearMonth month, LocalDate payDate,
       LocalDate from, LocalDate to, Long structureId, Step status, int headcount,
-      long payment, long deduction, long net, OffsetDateTime confirmedAt, int version) {}
+      long payment, long deduction, long net, OffsetDateTime confirmedAt, int version) {
+    RunTypePolicy policy() { return RunTypePolicy.valueOf(runType); }
+  }
 
   record Structure(long id, String payDayRule, int startDay) {}
   record Dates(LocalDate payDate, LocalDate from, LocalDate to) {}
@@ -67,17 +69,24 @@ final class RunData {
   record PayForm(String mode, long base, boolean pension, boolean health, boolean employment,
       LocalDate acquired, LocalDate lost, int family, int children, int ratio) {}
 
-  record Page(List<ListEntry> content, int page, int size, long totalElements, long totalPages) {}
+  // MVC DEBUG 로그가 정산 응답의 이름·금액과 그리드 셀을 출력하지 않도록 요약 문자열만 제공한다.
+  record Page(List<ListEntry> content, int page, int size, long totalElements, long totalPages) {
+    @Override public String toString() { return "Page[page=" + page + ", size=" + size + "]"; }
+  }
   record ListEntry(long runId, String runType, String extraKind, String name, YearMonth payMonth, LocalDate payDate,
       int headcount, long totalPayment, long totalDeduction, long totalNet, Step status, OffsetDateTime confirmedAt) {}
   record Detail(long runId, String runType, String extraKind, String name, YearMonth payMonth, LocalDate payDate,
       LocalDate periodFrom, LocalDate periodTo, Long structureId, Step status, Summary summary,
-      List<Column> elements, List<StepLog> stepLogs, int version) {}
+      List<Column> elements, List<StepLog> stepLogs, int version) {
+    @Override public String toString() { return "Detail[runId=" + runId + ", status=" + status + "]"; }
+  }
   record Summary(int headcount, long totalPayment, long totalDeduction, long totalNet, Long prevTotalNet, Warnings warnings) {}
-  record Warnings(long unassigned, long attendanceMissing, long largeChange) {}
+  record Warnings(long unassigned, long attendanceMissing, long largeChange, long amountMissing) {}
   record Column(long elementId, String name, String kind, int sortOrder) {}
   record StepLog(Step step, String action, String reason, UUID actedBy, OffsetDateTime actedAt) {}
-  record Lines(List<LineView> content) {}
+  record Lines(List<LineView> content) {
+    @Override public String toString() { return "Lines[count=" + content.size() + "]"; }
+  }
   record LineView(long lineId, long employeeId, Long assignmentId, String empNo, String employeeName,
       Long departmentId, String departmentName, String gradeName, String positionName, boolean included,
       String excludeReason, BigDecimal workDays, BigDecimal workHours, BigDecimal overtimeHours,

@@ -77,7 +77,7 @@ class RunEdits {
     String reason = reasonValue == null ? line.excludeReason() : reasonValue.asString(null);
     if (!included && (reason == null || reason.isBlank())) throw RunValidation.row(index, "excludeReason", "REQUIRED");
     if (RunValidation.invalidText(reason, 500)) throw RunValidation.row(index, "excludeReason", "INVALID_VALUE");
-    repository.updateTarget(tenant, run.id(), line, included, included ? null : reason);
+    repository.updateTarget(tenant, run, line, included, included ? null : reason);
   }
 
   private void review(UUID tenant, Run run, Line line, ObjectNode row, int index, UUID actor,
@@ -156,19 +156,7 @@ class RunEdits {
     var run = lock(tenant, id);
     RunValidation.runVersion(run, request.version());
     Step step = RunValidation.parseStep(requested);
-    Step next;
-    if (locking) {
-      if (step != run.status()) throw RunValidation.order();
-      next = switch (step) {
-        case TARGET -> Step.ATTENDANCE;
-        case ATTENDANCE -> Step.REVIEW;
-        default -> throw RunValidation.order();
-      };
-    } else {
-      if (!(step == Step.TARGET && run.status() == Step.ATTENDANCE
-          || step == Step.ATTENDANCE && run.status() == Step.REVIEW)) throw RunValidation.order();
-      next = step;
-    }
+    Step next = run.policy().move(run.status(), step, locking);
     String reason = RunValidation.reason(request.reason(), !locking);
     if (locking && step == Step.ATTENDANCE) calculation.calculate(tenant, run, true);
     repository.log(tenant, id, step, locking ? "LOCK" : "UNLOCK", reason, actor);
@@ -182,9 +170,10 @@ class RunEdits {
     RunValidation.runVersion(run, request.version());
     if (run.status() != Step.REVIEW) throw RunValidation.order();
     var lines = repository.lines(tenant, id);
-    var warnings = RunService.warnings(lines);
+    var warnings = RunService.warnings(run, lines);
     boolean force = Boolean.TRUE.equals(request.force());
-    if (!force && (warnings.attendanceMissing() > 0 || warnings.largeChange() > 0)) {
+    if (!force && (warnings.attendanceMissing() > 0 || warnings.largeChange() > 0
+        || warnings.amountMissing() > 0 || run.policy().extra() && warnings.unassigned() > 0)) {
       var problem = RunProblem.conflict("UNRESOLVED_WARNINGS", "확인 필요 건을 먼저 검토하세요.");
       problem.getBody().setProperty("warnings", warnings);
       throw problem;
@@ -204,7 +193,7 @@ class RunEdits {
     for (var line : lines) {
       var data = fresh.get(line.employeeId());
       if (line.included() && data != null) {
-        repository.updatePerson(tenant, id, line, line.assignmentId(), line.person().refresh(data), true, line.excludeReason());
+        repository.updatePerson(tenant, run, line, line.assignmentId(), line.person().refresh(data), true, line.excludeReason());
       }
     }
     repository.log(tenant, id, Step.CONFIRMED, "LOCK", reason, actor);
@@ -222,7 +211,9 @@ class RunEdits {
     return reads.detailFor(tenant, repository.find(tenant, run.id(), false));
   }
 
-  record Batch(List<ObjectNode> rows) {}
+  record Batch(List<ObjectNode> rows) {
+    @Override public String toString() { return "Batch[count=" + (rows == null ? 0 : rows.size()) + "]"; }
+  }
   record Updated(int created, int updated, int deleted) {}
   record Uploaded(int updated, int skipped, List<String> notFound) {}
   record Template(String filename, byte[] content) {}
