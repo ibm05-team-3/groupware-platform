@@ -6,7 +6,7 @@ import { deleteTenant, listTenants, MembershipApiError } from './membershipApi'
  * 멤버쉽의 테넌트 설정.
  * 기본 정보는 현재 주소의 테넌트를 GET /user/tenants 에서 고른다.
  *
- * @author 김정호
+ * @author 조휘재
  * 작성일: 2026-12-07
  */
 

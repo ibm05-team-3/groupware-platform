@@ -154,7 +154,7 @@ function App() {
          */}
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
         {/**
-         * @author 김정호
+         * @author 조휘재
          * 작성일: 2026-12-07
          */}
         <Route path="/terms" element={<TermsPage />} />
