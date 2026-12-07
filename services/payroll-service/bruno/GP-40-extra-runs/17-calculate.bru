@@ -1,0 +1,24 @@
+meta {
+  name: 다시 계산 — 입력 금액 유지
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/calculate
+  body: json
+  auth: none
+}
+
+body:json {
+  { "keepEdited": true }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq REVIEW
+}
+
+tests {
+  bru.setVar('xVer', res.body.version);
+}

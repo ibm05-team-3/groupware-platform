@@ -1,0 +1,15 @@
+meta {
+  name: 삭제 후 없음
+  type: http
+  seq: 38
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{xRun2Id}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+}

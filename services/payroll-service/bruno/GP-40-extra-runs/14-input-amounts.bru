@@ -1,0 +1,26 @@
+meta {
+  name: 금액 입력 — 사유 없이 (1001 직책 1,000,000 + 식대 100,000 / 1002 직책 500,000 / 1003 비움)
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [
+    { "rowStatus": "U", "id": {{xLine1001}}, "version": {{xLineVer1001}}, "items": [ { "elementId": {{xPosId}}, "amount": 1000000 }, { "elementId": {{xMealId}}, "amount": 100000 } ] },
+    { "rowStatus": "U", "id": {{xLine1002}}, "version": {{xLineVer1002}}, "items": [ { "elementId": {{xPosId}}, "amount": 500000 } ] }
+  ] }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  추가 급여 지급액은 정정이 아니라 입력이라 editReason이 필요 없다.
+}

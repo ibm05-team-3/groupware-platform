@@ -1,0 +1,24 @@
+meta {
+  name: 실패 — 0원 직원이 있으면 확정 막힘
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/confirm
+  body: json
+  auth: none
+}
+
+body:json {
+  { "force": false, "reason": null, "version": {{xVer}} }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq UNRESOLVED_WARNINGS
+}
+
+tests {
+  test("warnings.amountMissing = 1", () => expect(res.body.warnings.amountMissing).to.equal(1));
+}

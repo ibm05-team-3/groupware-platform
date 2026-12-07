@@ -1,0 +1,20 @@
+meta {
+  name: 1001 명세서 공개
+  type: http
+  seq: 28
+}
+
+post {
+  url: {{baseUrl}}/payroll/payslips/send
+  body: json
+  auth: none
+}
+
+body:json {
+  { "payslipIds": [{{xSlip1001}}], "channels": ["APP"] }
+}
+
+assert {
+  res.status: eq 200
+  res.body.sent: eq 1
+}

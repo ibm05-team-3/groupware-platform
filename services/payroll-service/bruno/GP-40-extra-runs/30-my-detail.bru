@@ -1,0 +1,26 @@
+meta {
+  name: 직원 — 상여 명세서 열기
+  type: http
+  seq: 30
+}
+
+get {
+  url: {{baseUrl}}/payroll/my-payslips/{{xSlip1001}}
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getMyPayslips"]
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("-E- 발급번호", () => expect(res.body.slipNo).to.match(/-E-\d{6}$/));
+  test("지급 합계 1,100,000", () => expect(res.body.totalPayment).to.equal(1100000));
+  test("실지급 = 지급 − 공제", () => expect(res.body.netPay).to.equal(res.body.totalPayment - res.body.totalDeduction));
+  test("국민연금·건강보험 줄 없음", () => { const n = res.body.deductions.map(d => d.name).join(','); expect(n).to.not.include('국민연금'); expect(n).to.not.include('건강보험'); });
+}

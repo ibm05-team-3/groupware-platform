@@ -1,0 +1,23 @@
+meta {
+  name: 되돌렸다 와도 입력 금액 그대로
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/lines?step=REVIEW
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const l = res.body.content.find(x => x.employeeId === 1001);
+  test("1001 직책수당 1,000,000 유지", () => expect(l.items.find(i => i.elementId === Number(bru.getVar('xPosId'))).amount).to.equal(1000000));
+  test("소득세도 같음", () => expect(l.items.find(i => i.elementId === Number(bru.getVar('xIncomeTaxId'))).amount).to.equal(Number(bru.getVar('xIncomeTax1001'))));
+  const l3 = res.body.content.find(x => x.employeeId === 1003);
+  bru.setVar('xLineVer1003', l3.version);
+}
