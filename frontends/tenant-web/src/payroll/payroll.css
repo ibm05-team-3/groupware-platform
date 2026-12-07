@@ -1,0 +1,48 @@
+
+.payroll-grid {
+  --ag-foreground-color: var(--color-ink);
+  --ag-background-color: var(--color-white);
+  --ag-border-color: var(--color-line);
+  --ag-header-background-color: var(--color-label);
+  --ag-font-family: var(--font-sans);
+  --ag-font-size: 13px;
+  --ag-row-border: 1px solid var(--color-line);
+  --ag-auto-height-max-body-height: 480px;
+  --ag-auto-height-min-body-height: 0px;
+  --ag-wrapper-border-radius: 0;
+  --ag-spacing: 6px;
+  --ag-input-focus-border-color: var(--color-brand);
+  --ag-selected-row-background-color: color-mix(in srgb, var(--color-brand) 9%, var(--color-white));
+}
+.payroll-grid-empty { --ag-auto-height-min-body-height: 80px; }
+.payroll-grid-scroll {
+  height: min(var(--payroll-grid-content), max(16rem, calc(100dvh - var(--payroll-grid-top, 0px) - 3.5rem)));
+}
+.payroll-grid .ag-cell-value,
+.payroll-grid .ag-cell-wrapper {
+  vertical-align: middle;
+}
+.payroll-grid .payroll-cell-center > .ag-cell-wrapper {
+  justify-content: center;
+  align-items: center;
+}
+.payroll-grid .payroll-cell-center input[type="checkbox"] { vertical-align: middle; }
+.payroll-grid .ag-cell, .payroll-grid .ag-header-cell, .payroll-grid .ag-header-group-cell {
+  border-right: 1px solid var(--color-line);
+}
+.payroll-grid .ag-header { font-weight: 600; }
+.payroll-grid .ag-row-pinned .ag-cell { background: var(--color-label); font-weight: 700; }
+.payroll-grid .row-warning .ag-cell { background: color-mix(in srgb, var(--color-check) 11%, var(--color-white)); }
+.payroll-grid .ag-cell.cell-invalid { box-shadow: inset 0 0 0 2px var(--color-check); }
+.payroll-grid .ag-cell.cell-edited { font-weight: 700; }
+.payroll-grid .ag-cell.cell-edited::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-brand);
+}
+.payroll-grid .row-excluded { color: var(--color-tool); }

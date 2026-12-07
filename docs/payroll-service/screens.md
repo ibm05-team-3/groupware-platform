@@ -89,6 +89,8 @@
 
 ### 3-1. 급여 항목 — `/payroll/elements` · GP-35 · 유형 A
 
+[Elements.jsx](../../frontends/tenant-web/src/payroll/settings/Elements.jsx)의 편집 그리드는 저장 전 C/U/D와 서버 오류 칸을 표시한다. 엑셀 버튼은 현재 표를 CSV로 내려받는다.
+
 | 영역 | 내용 |
 |---|---|
 | 조회 조건 | 구분(전체/지급/공제), 분류, 사용여부(전체/사용/미사용), 항목명·코드 |
@@ -99,6 +101,8 @@
 | API | `GET /payroll-service/payroll/elements?kind=&category=&use=&q=` / `POST /payroll-service/payroll/elements/batch` |
 
 ### 3-2. 급여 체계 — `/payroll/structures` · GP-39 · 유형 B
+
+[Structures.jsx](../../frontends/tenant-web/src/payroll/settings/Structures.jsx)가 목록과 기본 설정·지급·공제 탭을 연결한다. 지급일은 상세 응답에만 있어 기본 설정 탭에서 확인한다. 체계명·급여 형태는 화면에서 필터링하고 사용 여부는 API에 보낸다.
 
 [저장]은 payroll:saveStructures(승인)만 가능하다.
 
@@ -122,6 +126,8 @@
 
 ### 3-3. 직원별 급여 — `/payroll/assignments` · GP-38(+GP-36 세금 정보) · 유형 B
 
+[Assignments.jsx](../../frontends/tenant-web/src/payroll/settings/Assignments.jsx)가 현재 배정·개인 항목·배정 이력과 지급 예상액을 표시한다. 일괄 배정은 체크한 직원의 공통 체계·입력 방식·금액·적용일을 저장한다. 부서·고용 형태 선택지는 HR 조회 권한이 있는 경우 제공되며, 엑셀 버튼은 현재 페이지를 CSV로 저장한다.
+
 | 영역 | 내용 |
 |---|---|
 | 조회 조건 | 부서, 고용형태, 배정 상태(전체/배정/미배정/정보 누락), 이름·사번 |
@@ -136,6 +142,8 @@
 
 ### 3-4. 원천징수·4대보험 — `/payroll/settings/withholding` · GP-36 · 유형 A(읽기 위주)
 
+급여 메뉴 경로 `/payroll/withholding`과 `/payroll/settings/withholding`은 모두 [Withholding.jsx](../../frontends/tenant-web/src/payroll/settings/Withholding.jsx)를 연다. 시행일 목록의 최신 값을 기본으로 조회하며, 지급일을 입력한 계산 미리보기는 결과를 저장하지 않는다.
+
 | 탭 | 내용 |
 |---|---|
 | 간이세액표 | 조회 조건: 시행일(콤보, 기본 2026-03-01), 월급여(천원) 범위 / 그리드: 이상 · 미만 · **공제대상가족 수 1~11명**(그룹 헤더) — 읽기 전용, 컬럼 고정(이상·미만) |
@@ -146,6 +154,8 @@
 - API: `GET /payroll-service/payroll/tax-tables?effectiveDate=`, `GET /payroll-service/payroll/insurance-rates`, `POST /payroll-service/payroll/calculations/withholding-preview`
 
 ### 3-5. 급여 정산 — `/payroll/runs`, `/payroll/runs/:runId` · GP-37 · 유형 C
+
+GP-106 화면은 `/payroll/runs`의 [RunList.jsx](../../frontends/tenant-web/src/payroll/runs/RunList.jsx)와 `/payroll/runs/:runId`의 [RunDetail.jsx](../../frontends/tenant-web/src/payroll/runs/RunDetail.jsx)에서 구현한다.
 
 [확정]·[단계 확정]·[이전 단계]는 payroll:confirmRun(승인)만 가능하다.
 
@@ -167,24 +177,31 @@
 - API: `GET/POST /payroll-service/payroll/runs`, `GET /payroll-service/payroll/runs/{id}`, `POST …/{id}/steps/{step}/lock|unlock`, `GET …/{id}/lines?step=`, `POST …/{id}/lines/batch`(근태·금액 수정), `POST …/{id}/calculate`, `POST …/{id}/confirm`, `POST …/{id}/payslips`
 
 ### 3-6. 추가 급여 — `/payroll/extra-runs` · GP-40 · 유형 C (단계 축소)
-① 대상·항목 선택(정산 종류: 상여/성과급/소급, 지급 항목 선택) → ② 금액 입력(그리드 편집·엑셀 업로드) → ③ 검토 → ④ 확정 → ⑤ 발송. 화면 컴포넌트는 3-5를 재사용, API는 같은 `/payroll-service/payroll/runs`에 `runType=EXTRA`.
+
+[RunList.jsx](../../frontends/tenant-web/src/payroll/runs/RunList.jsx)가 `/payroll/extra-runs` 목록을, [RunDetail.jsx](../../frontends/tenant-web/src/payroll/runs/RunDetail.jsx)가 `/payroll/extra-runs/:runId` 상세를 표시한다. 목록은 귀속 연도·종류·상태로 조회한다. 만들기 팝업에서 상여·성과급·소급, 귀속월, 지급일, 사용 중인 지급 항목을 고른다.
+
+- 단계 막대는 대상 확인 → 금액 입력 → 확정 → 명세서 발송의 네 단계다. 대상 확인에서 단계 확정하면 서버가 REVIEW로 이동한다.
+- 금액 입력에서 지급 셀은 사유 없이 저장한다. 고용보험·소득세·지방소득세는 서버에서 간이 계산하며 공제를 직접 고치면 사유를 남긴다. 확정 전 확인 목록에는 지급 합계 0원인 포함 직원이 표시된다.
+- 대상 확인·금액 입력 단계에서 삭제할 수 있다. 확정 후에는 명세서를 발급하거나 같은 달의 추가 급여 명세서 목록으로 이동한다.
 
 ### 3-7. 급여 명세서 (관리자) — `/payroll/payslips` · GP-34 · 유형 B
 
-[발송]·[재발송]은 payroll:sendPayslips(승인)만 가능하다.
+구현 경로는 `/payroll/payslips`이며, [AdminPayslips.jsx](../../frontends/tenant-web/src/payroll/payslips/AdminPayslips.jsx)가 목록·발송을 표시한다. [발송]은 `payroll:sendPayslips`가 필요하다.
 
 | 영역 | 내용 |
 |---|---|
-| 조회 조건 | 귀속월, 정산 종류(정기/추가), 부서, 상태(미발송/발송/열람/실패), 이름·사번 |
-| 왼쪽 그리드 | ☐ · 발급번호 · 사번 · 이름 · 부서 · 실지급 · 상태 · 발송일 · 열람일 · 실패 사유 |
-| 오른쪽 | 선택 행 명세서 미리보기(유형 D 축소) |
-| 버튼 | [발송](체크 행, 법정 기재사항 검사 후 확인 팝업) [재발송] [PDF] [엑셀] [조회] |
-| API | `GET /payroll-service/payroll/payslips?…`, `GET /payroll-service/payroll/payslips/{id}`, `POST /payroll-service/payroll/payslips/send`, `GET /payroll-service/payroll/payslips/{id}/pdf` |
+| 조회 조건 | 귀속월(정산에서 전달한 월 또는 이번 달), 정산 종류(전체/정기/추가), 상태(전체/미발송/발송/열람/실패), 이름·사번 |
+| 왼쪽 그리드 | ☐ · 발급번호 · 사번 · 이름 · 부서 · 실지급 · 상태 · 발송일 · 열람일 · 실패 사유. 서버 페이지로 이동 |
+| 오른쪽 | 선택 행의 명세서 문서(유형 D 축소)와 발송 기록 |
+| 버튼 | [조회] [발송](체크한 미발송·실패 행을 확인 후 앱에 공개). ~~[재발송] [PDF] [엑셀]~~ 이번 범위 밖 |
+| API | `GET /payroll-service/payroll/payslips?…`, `GET /payroll-service/payroll/payslips/{id}`, `POST /payroll-service/payroll/payslips/send` |
 
 ### 3-8. 내 급여명세서 — `/payroll/my-payslips` · GP-34 · 유형 D
 
+구현 경로는 `/payroll/my-payslips`와 `/payroll/my-payslips/:payslipId`이며, [MyPayslips.jsx](../../frontends/tenant-web/src/payroll/payslips/MyPayslips.jsx)가 목록·열람을 연결하고 [PayslipDocument.jsx](../../frontends/tenant-web/src/payroll/payslips/PayslipDocument.jsx)를 관리자 화면과 공유한다.
+
 ```text
-┌ 연도 [2026 ▼] ┐  ┌───────────── 2026년 11월 급여명세서 ──────────── [PDF] [인쇄] [AI에게 물어보기] ┐
+┌ 연도 [2026  ] ┐  ┌───────────── 2026년 11월 급여명세서 ──────────────────────────────── [인쇄] ┐
 │ 11월 정기  NEW │  │ 성명 | 홍길동 | 사번 | E0012 | 부서 | 개발팀 | 지급일 | 2026-11-25        │ ← label 칸 표
 │ 11월 상여      │  │ ┌ 지급 ───────────┬────────┐ ┌ 공제 ───────────┬────────┐           │
 │ 10월 정기      │  │ │ 기본급           │3,000,000│ │ 국민연금          │ 142,500 │           │
@@ -193,24 +210,31 @@
                     │ 계산 방법 표 (항목 · 계산식) · 근로일수·총 근로시간 · 발급번호 · 회사명       │
                     └──────────────────────────────────────────────────────────────────────┘
 ```
-- 인쇄: 왼쪽 목록·버튼에 `.no-print`. 처음 열면 열람 시각 기록.
-- API: `GET /payroll-service/payroll/my-payslips?year=`, `GET /payroll-service/payroll/my-payslips/{payslipId}`(본인 것만), `GET /payroll-service/payroll/my-payslips/{payslipId}/pdf`
+- 인쇄에는 명세서 문서만 표시한다. 왼쪽 목록·버튼·급여 메뉴는 `.no-print`로 숨긴다. 상세를 열어 서버가 열람을 기록하면 목록을 다시 읽어 NEW를 갱신한다.
+- API는 `GET /payroll-service/payroll/my-payslips?year=`, `GET /payroll-service/payroll/my-payslips/{payslipId}`다.
 
 ### 3-9. 급여 조회 — `/payroll/reports` · GP-42 · 유형 A(읽기)
 
+구현 경로는 `/payroll/reports`이며, [Reports.jsx](../../frontends/tenant-web/src/payroll/reports/Reports.jsx)가 탭과 조회를 연결하고 [ReportTables.jsx](../../frontends/tenant-web/src/payroll/reports/ReportTables.jsx)가 각 결과를 표시한다.
+
 | 탭 | 조회 조건 | 그리드 |
 |---|---|---|
-| 급여대장 | 귀속월(부터~까지), 정산 종류, 부서, 직원 | 사번 · 이름 · 부서 · 항목별 금액(동적 컬럼) · 합계, 부서 소계 행 |
-| 월별 비교 | 기준월, 비교(전월/전년 동월), 부서 | 항목 · 기준월 · 비교월 · 차이 · 증감률 |
-| 연간 누계 | 연도, 부서, 직원 | 사번 · 이름 · 1~12월 실지급 · 연간 지급·공제·실지급 합계 |
-- [엑셀](급여대장 형식, 다운로드 기록 저장) [조회]. **확정된 정산만** 집계.
+| 급여대장 | 귀속월(시작월~종료월), 정산 종류 | 귀속월 · 사번 · 이름 · 부서 · 지급·공제별 동적 항목 · 지급·공제·실지급 합계. 합계 고정 행과 부서 소계 표 |
+| 월별 비교 | 기준월, 비교(전월/전년 동월) | 실지급 합계 비교 상자와 항목 · 기준월 · 비교월 · 차이 · 증감률. ±5% 이상 강조, 비교값이 없으면 `—` |
+| 연간 누계 | 연도 | 사번 · 이름 · 부서 · 1~12월 실지급(없는 달은 `—`) · 연간 지급·공제·실지급 합계. 합계 고정 행 |
+
+- [조회]는 확정된 정산을 집계한다. 탭을 오가도 각 탭의 입력과 마지막 조회 결과가 유지된다.
+- 급여대장 [엑셀]은 조회 결과의 조건으로 다운로드하며 서버에서 다운로드 이력을 저장한다.
 - API: `GET /payroll-service/payroll/reports/ledger`, `/payroll-service/payroll/reports/compare`, `/payroll-service/payroll/reports/annual`, `GET /payroll-service/payroll/reports/ledger.xlsx`
 
 ### 3-10. 급여 대시보드 — `/payroll` · GP-41 · 유형 E
-- 위: 이번 달 정산 단계 막대(3-5와 같은 컴포넌트, 누르면 정산 상세로) + 숫자 상자 4개(총 인건비, 인원, 1인 평균, 전월 대비).
-- 가운데: 최근 12개월 인건비 막대 차트(brand) / 부서별 비중 가로 막대.
-- 오른쪽: 할 일 목록(미배정 N명, 정보 누락 N명, 명세서 미발송 N건, 미열람 N건 → 각 화면 링크, 숫자 check 주황).
-- API: `GET /payroll-service/payroll/dashboard?month=` (확정 정산 기준 + 할 일 수)
+
+구현 경로는 `/payroll`이며, [Dashboard.jsx](../../frontends/tenant-web/src/payroll/dashboard/Dashboard.jsx)가 귀속월 조회와 차트를 연결한다.
+
+- 위는 기간에 해당하는 정산 단계(누르면 상세로 이동)와 총 인건비·인원·1인 평균·전월 대비다. 값이 없는 지표는 '확정 전'으로 표시한다.
+- 가운데는 최근 12개월 인건비 막대와 부서별 비중 가로 막대다. CSS 막대의 라벨과 툴팁에서 금액을 읽을 수 있다.
+- 오른쪽은 미배정·정보 누락과 진행 중인 정산별 미발송·미열람이다. HR 조회에 실패하면 직원 정보 경고를 표시하고 정산 할 일은 계속 보여 준다.
+- API는 `GET /payroll-service/payroll/dashboard?month=`다.
 
 ### 3-11. AI 응답 현황 — `/ai/insights` · GP-45 · 유형 E + B (ai-service)
 - 조회 조건: 기간, 결과(성공/추가 정보/실패/거절), 도구·에이전트.
@@ -248,4 +272,5 @@
 - [ ] 공통 그리드 컴포넌트·AG Grid 버전·행 높이, 그리드 저장 공통 형식(행 상태·batch 경로)
 - [ ] 공통 버튼·조회 조건·팝업 컴포넌트가 있는지
 - [ ] 직원·부서·직급 데이터를 인사(조직도) 담당 팀원 서비스에서 받는지 (`db.md` 3장)
-- [ ] 차트 라이브러리 (대시보드·AI 응답 현황)
+- [x] 급여 대시보드 차트는 라이브러리 없이 구현(GP-106)
+- [ ] AI 응답 현황 차트 라이브러리
