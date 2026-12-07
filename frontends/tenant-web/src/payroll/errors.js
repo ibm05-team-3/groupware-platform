@@ -20,6 +20,9 @@ const messages = {
   RESULT_TOO_LARGE: '기간을 좁혀 다시 조회해 주세요.',
   STRUCTURE_IN_USE: '사용 중인 체계예요. 사용 안 함으로 바꾸세요.',
   DUPLICATE_NAME: '이미 같은 이름의 체계가 있어요.',
+  DUPLICATE_CODE: '이미 같은 코드의 급여 항목이 있어요.',
+  ELEMENT_IN_USE: '사용 중인 항목이에요. 사용 안 함으로 바꾸세요.',
+  SYSTEM_ELEMENT_LOCKED: '기본 항목의 고정된 설정은 변경할 수 없어요.',
 }
 
 export function errorText(error) {

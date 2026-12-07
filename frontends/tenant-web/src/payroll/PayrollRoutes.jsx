@@ -8,6 +8,7 @@ import RunDetail from './runs/RunDetail'
 import RunList from './runs/RunList'
 import Structures from './settings/Structures'
 import Assignments from './settings/Assignments'
+import Elements from './settings/Elements'
 import AdminPayslips from './payslips/AdminPayslips'
 import MyPayslips from './payslips/MyPayslips'
 
@@ -71,9 +72,10 @@ export default function PayrollRoutes() {
       <Route path="reports" element={<Reports />} />
       <Route path="structures" element={<Structures />} />
       <Route path="assignments" element={<Assignments />} />
+      <Route path="elements" element={<Elements />} />
       <Route path="my-payslips" element={<MyPayslips />} />
       <Route path="my-payslips/:payslipId" element={<MyPayslips />} />
-      {[...main.slice(2).filter(([path]) => !['extra-runs', 'payslips', 'reports', 'assignments'].includes(path)), ...settings.filter(([path]) => path !== 'structures')].map(([path, title]) =>
+      {settings.filter(([path]) => !['structures', 'elements'].includes(path)).map(([path, title]) =>
         <Route key={path} path={path} element={<PendingPage title={title} />} />)}
       <Route path="*" element={<PendingPage title="급여" />} />
     </Route>

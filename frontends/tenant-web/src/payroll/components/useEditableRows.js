@@ -1,14 +1,14 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 /** 서버 원본과 입력을 비교해 C/U/D를 유지한다. 전송 순서로 필드 오류와 그리드 행을 연결한다. */
 export default function useEditableRows() {
   const [rows, setRows] = useState([])
   const [errors, setErrors] = useState({})
   const nextKey = useRef(0)
-  function reset(values = []) {
+  const reset = useCallback((values = []) => {
     setRows(values.map((value) => ({ ...value, key: String(value.id ?? value.elementId), original: value, rowStatus: '' })))
     setErrors({})
-  }
+  }, [])
   function add(values) {
     const created = values.map((value) => ({ ...value, key: 'new-' + ++nextKey.current, rowStatus: 'C' }))
     setRows((current) => [...created, ...current])

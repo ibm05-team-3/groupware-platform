@@ -65,6 +65,7 @@ export const payrollApi = {
   copyStructure: (id, name) => request('/structures/' + id + '/copy', { method: 'POST', body: { name } }),
   deleteStructure: (id, version) => request('/structures/' + id, { method: 'DELETE', query: { version } }),
   elements: (query, signal) => request('/elements', { query, signal }),
+  saveElements: (rows) => request('/elements/batch', { method: 'POST', body: { rows } }),
   departments: (signal) => request('/departments', { serviceBase: gateway + '/hr-service/hr', signal }),
   employmentTypes: (signal) => request('/common-codes', {
     serviceBase: gateway + '/hr-service/hr', query: { groupCodes: 'EMPLOYMENT_TYPE' }, signal,
