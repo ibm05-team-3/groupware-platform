@@ -162,8 +162,8 @@ function MembersPage({ title, sections = [] }) {
           <table className="w-full min-w-[40rem] text-left text-[13px]">
             <thead className="border-b border-line bg-label text-tool">
               <tr>
-                <th className="px-4 py-2 font-medium">회원id</th>
                 <th className="px-4 py-2 font-medium">로그인 이메일</th>
+                <th className="px-4 py-2 font-medium">회원id</th>
                 <th className="px-4 py-2 font-medium">상태</th>
                 <th className="px-4 py-2 font-medium">가입</th>
               </tr>
@@ -171,8 +171,8 @@ function MembersPage({ title, sections = [] }) {
             <tbody>
               {members.map((member) => (
                 <tr key={member.id} className="border-b border-line last:border-b-0">
-                  <td className="px-4 py-3 break-all">{member.id}</td>
                   <td className="px-4 py-3 break-all">{member.email || '소셜 로그인'}</td>
+                  <td className="px-4 py-3 break-all">{member.id}</td>
                   <td className="px-4 py-3">{member.enabled ? '활성' : '비활성'}</td>
                   <td className="px-4 py-3 whitespace-nowrap">{formatCreatedAt(member.createdAt)}</td>
                 </tr>

@@ -50,6 +50,7 @@ function App() {
           본사 세션이 없으면 로그인으로 보낸다.
       ========================================== */}
       <Route element={<RequirePlatform />}>
+        <Route path="/" element={<Navigate to="/monitoring" replace />} />
         {screens.map((screen) => {
           const Page = screen.page
 

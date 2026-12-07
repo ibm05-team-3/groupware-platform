@@ -141,10 +141,19 @@ body {
 .side-menu {
   width: 192px;
   flex-shrink: 0;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
   border-right: 1px solid #d7dce5;   /* --color-line */
   background: #f7f9fc;
   padding: 12px 0;
+}
+
+.side-menu nav {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
 }
 
 /* 메뉴 묶음 (기초자료, 조직관리 …) */
@@ -178,4 +187,20 @@ body {
   background: rgb(45 91 215 / 0.1);  /* --color-brand 10% */
   font-weight: 700;
   color: #2d5bd7;                     /* --color-brand */
+}
+
+.side-menu .menu-logout {
+  width: 100%;
+  margin-top: auto;
+  border: 0;
+  border-top: 1px solid #d7dce5;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.side-menu .menu-logout:disabled {
+  cursor: default;
+  opacity: 0.6;
 }

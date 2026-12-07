@@ -27,7 +27,7 @@ function TextField({ id, label, type, value, onChange, autoComplete }) {
   )
 }
 
-/** 이메일로 로그인한다. 성공하면 홈으로 가고, 관리자 권한이 없으면 안내만 보여 준다. */
+/** 이메일로 로그인한다. 성공하면 시스템 모니터링으로 가고, 관리자 권한이 없으면 안내만 보여 준다. */
 function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -54,7 +54,7 @@ function LoginPage() {
       })
       const body = await response.text()
       if (response.ok) {
-        navigate('/', { replace: true })
+        navigate('/monitoring', { replace: true })
         return
       }
       // 본사 역할이 없으면 세션을 열지 않고 빈 401 을 돌려준다.
