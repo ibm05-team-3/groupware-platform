@@ -89,6 +89,8 @@
 
 ### 3-1. 급여 항목 — `/payroll/elements` · GP-35 · 유형 A
 
+[Elements.jsx](../../frontends/tenant-web/src/payroll/settings/Elements.jsx)의 편집 그리드는 저장 전 C/U/D와 서버 오류 칸을 표시한다. 엑셀 버튼은 현재 표를 CSV로 내려받는다.
+
 | 영역 | 내용 |
 |---|---|
 | 조회 조건 | 구분(전체/지급/공제), 분류, 사용여부(전체/사용/미사용), 항목명·코드 |
@@ -99,6 +101,8 @@
 | API | `GET /payroll-service/payroll/elements?kind=&category=&use=&q=` / `POST /payroll-service/payroll/elements/batch` |
 
 ### 3-2. 급여 체계 — `/payroll/structures` · GP-39 · 유형 B
+
+[Structures.jsx](../../frontends/tenant-web/src/payroll/settings/Structures.jsx)가 목록과 기본 설정·지급·공제 탭을 연결한다. 지급일은 상세 응답에만 있어 기본 설정 탭에서 확인한다. 체계명·급여 형태는 화면에서 필터링하고 사용 여부는 API에 보낸다.
 
 [저장]은 payroll:saveStructures(승인)만 가능하다.
 
@@ -122,6 +126,8 @@
 
 ### 3-3. 직원별 급여 — `/payroll/assignments` · GP-38(+GP-36 세금 정보) · 유형 B
 
+[Assignments.jsx](../../frontends/tenant-web/src/payroll/settings/Assignments.jsx)가 현재 배정·개인 항목·배정 이력과 지급 예상액을 표시한다. 일괄 배정은 체크한 직원의 공통 체계·입력 방식·금액·적용일을 저장한다. 부서·고용 형태 선택지는 HR 조회 권한이 있는 경우 제공되며, 엑셀 버튼은 현재 페이지를 CSV로 저장한다.
+
 | 영역 | 내용 |
 |---|---|
 | 조회 조건 | 부서, 고용형태, 배정 상태(전체/배정/미배정/정보 누락), 이름·사번 |
@@ -135,6 +141,8 @@
 | API | `GET /payroll-service/payroll/assignments?…`, `GET /payroll-service/payroll/assignments/employees/{id}`, `PUT …`, `POST /payroll-service/payroll/assignments/bulk`, `POST /payroll-service/payroll/calculations/preview`(저장 없음) |
 
 ### 3-4. 원천징수·4대보험 — `/payroll/settings/withholding` · GP-36 · 유형 A(읽기 위주)
+
+급여 메뉴 경로 `/payroll/withholding`과 `/payroll/settings/withholding`은 모두 [Withholding.jsx](../../frontends/tenant-web/src/payroll/settings/Withholding.jsx)를 연다. 시행일 목록의 최신 값을 기본으로 조회하며, 지급일을 입력한 계산 미리보기는 결과를 저장하지 않는다.
 
 | 탭 | 내용 |
 |---|---|
