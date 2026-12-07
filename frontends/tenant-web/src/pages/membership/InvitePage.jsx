@@ -264,7 +264,7 @@ function AssignPanel({ employees, members, employeeId, userId, busy, onClose, on
       {error ? <p className="text-xs text-[#e5484d]">{error}</p> : null}
       <div className="flex justify-end gap-1">
         <button type="button" onClick={onClose} className={lineButton}>취소</button>
-        <button type="submit" disabled={busy} className={solidButton}>전송</button>
+        <button type="submit" disabled={busy} className={solidButton}>배정</button>
       </div>
     </form>
   )
