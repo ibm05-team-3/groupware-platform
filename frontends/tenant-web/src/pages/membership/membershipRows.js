@@ -9,6 +9,13 @@ function byText(left, right) {
   return left.localeCompare(right, 'ko')
 }
 
+/** 가입자 목록에 보이는 값. 이메일, 없으면 users.id. */
+function accountLabel(member) {
+  const email = typeof member?.email === 'string' ? member.email.trim() : ''
+  if (email) return email
+  return member?.userId ? String(member.userId) : ''
+}
+
 /** @returns {{ employeeRows: object[], memberRows: object[] }} */
 export function buildRows(employees, invitations, members) {
   const memberByUserId = new Map(members.map((member) => [member.userId, member]))
@@ -22,11 +29,15 @@ export function buildRows(employees, invitations, members) {
   }
 
   const employeeRows = employees.map((employee) => {
-    const member = employee.userId ? memberByUserId.get(employee.userId) : null
-    const invitation = employee.userId ? null : inviteByEmployeeId.get(String(employee.id))
-    if (member) {
-      return { ...employee, status: 'assigned', email: member.email }
+    if (employee.userId) {
+      const member = memberByUserId.get(employee.userId) ?? null
+      return {
+        ...employee,
+        status: 'assigned',
+        email: member ? accountLabel(member) : String(employee.userId),
+      }
     }
+    const invitation = inviteByEmployeeId.get(String(employee.id))
     if (invitation) {
       return { ...employee, status: 'invite', email: invitation.email }
     }
@@ -52,7 +63,7 @@ export function buildRows(employees, invitations, members) {
       const employee = employeeByUserId.get(member.userId) ?? null
       return {
         key: `member:${member.userId}`,
-        email: member.email,
+        email: accountLabel(member),
         employeeName: employee?.name ?? '',
         employeeId: employee?.id ?? null,
         userId: member.userId,

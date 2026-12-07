@@ -65,6 +65,32 @@ public class PasswordResetService {
         }
     }
 
+    /**
+     * 로그인 회원의 이메일로 재설정 메일을 예약한다.
+     * 이메일이 없거나 한도를 넘기면 보내지 않는다. 발송 예약이 실패하면 토큰을 지운다.
+     */
+    public void requestForAccount(UserEntity user, String clientIp) {
+        if (!mailProperties.enabled()) {
+            throw new MailDisabledException();
+        }
+        String normalized = SignupService.normalizeEmail(user.getEmail());
+        if (!isEmail(normalized)) {
+            throw new InvalidPasswordResetException();
+        }
+        if (!passwordResetRateLimiter.allow(normalized, clientIp)) {
+            throw new TooManyRequestsException();
+        }
+        UUID userId = user.getId();
+        String token = passwordResetTokenDAO.issue(userId);
+        try {
+            passwordResetMailDispatcher.send(userId, normalized, appProperties.tenantWeb().passwordResetUrl(token));
+        } catch (RuntimeException ex) {
+            passwordResetTokenDAO.revoke(userId);
+            log.warn("비밀번호 재설정 메일 발송을 예약하지 못했습니다. to={}", normalized, ex);
+            throw new MailSendException();
+        }
+    }
+
     /** 토큰을 소비하고 비밀번호를 바꾼 뒤 그 회원의 세션을 모두 끊는다. */
     @Transactional
     public void confirm(String token, String password) {
@@ -111,5 +137,23 @@ public class PasswordResetService {
      * 작성일: 2026-11-23
      */
     public static class InvalidPasswordResetTokenException extends RuntimeException {
+    }
+
+    /**
+     * 로그인 회원의 재설정 메일이 한도를 넘었을 때.
+     *
+     * @author 조휘재
+     * 작성일: 2026-12-07
+     */
+    public static class TooManyRequestsException extends RuntimeException {
+    }
+
+    /**
+     * 재설정 메일 예약을 시작하지 못했을 때.
+     *
+     * @author 조휘재
+     * 작성일: 2026-12-07
+     */
+    public static class MailSendException extends RuntimeException {
     }
 }

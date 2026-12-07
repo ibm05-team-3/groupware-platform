@@ -77,7 +77,7 @@ class RunEdits {
     String reason = reasonValue == null ? line.excludeReason() : reasonValue.asString(null);
     if (!included && (reason == null || reason.isBlank())) throw RunValidation.row(index, "excludeReason", "REQUIRED");
     if (RunValidation.invalidText(reason, 500)) throw RunValidation.row(index, "excludeReason", "INVALID_VALUE");
-    repository.updateTarget(tenant, run.id(), line, included, included ? null : reason);
+    repository.updateTarget(tenant, run, line, included, included ? null : reason);
   }
 
   private void review(UUID tenant, Run run, Line line, ObjectNode row, int index, UUID actor,
@@ -94,6 +94,10 @@ class RunEdits {
       if (item == null || !seen.add(element)) throw RunValidation.row(index, "items.elementId", "INVALID_VALUE");
       long amount = RunValidation.requiredLong(cell, "amount", index);
       if (amount < 0 || amount > 999_999_999_999_999L) throw RunValidation.row(index, "items.amount", "INVALID_VALUE");
+      if (run.policy().extra() && item.element().payment()) {
+        items.put(element, item.input(amount));
+        continue;
+      }
       var reasonValue = cell.get("editReason");
       String reason = reasonValue != null && reasonValue.isString() ? reasonValue.asString() : null;
       if (reason == null || reason.isBlank()) throw RunProblem.bad("EDIT_REASON_REQUIRED", "금액 수정 사유를 입력하세요.");
@@ -156,21 +160,9 @@ class RunEdits {
     var run = lock(tenant, id);
     RunValidation.runVersion(run, request.version());
     Step step = RunValidation.parseStep(requested);
-    Step next;
-    if (locking) {
-      if (step != run.status()) throw RunValidation.order();
-      next = switch (step) {
-        case TARGET -> Step.ATTENDANCE;
-        case ATTENDANCE -> Step.REVIEW;
-        default -> throw RunValidation.order();
-      };
-    } else {
-      if (!(step == Step.TARGET && run.status() == Step.ATTENDANCE
-          || step == Step.ATTENDANCE && run.status() == Step.REVIEW)) throw RunValidation.order();
-      next = step;
-    }
+    Step next = run.policy().move(run.status(), step, locking);
     String reason = RunValidation.reason(request.reason(), !locking);
-    if (locking && step == Step.ATTENDANCE) calculation.calculate(tenant, run, true);
+    if (locking && next == Step.REVIEW) calculation.calculate(tenant, run, true);
     repository.log(tenant, id, step, locking ? "LOCK" : "UNLOCK", reason, actor);
     return finish(tenant, run, next, null);
   }
@@ -182,9 +174,10 @@ class RunEdits {
     RunValidation.runVersion(run, request.version());
     if (run.status() != Step.REVIEW) throw RunValidation.order();
     var lines = repository.lines(tenant, id);
-    var warnings = RunService.warnings(lines);
+    var warnings = RunService.warnings(run, lines);
     boolean force = Boolean.TRUE.equals(request.force());
-    if (!force && (warnings.attendanceMissing() > 0 || warnings.largeChange() > 0)) {
+    if (!force && (warnings.attendanceMissing() > 0 || warnings.largeChange() > 0
+        || warnings.amountMissing() > 0 || run.policy().extra() && warnings.unassigned() > 0)) {
       var problem = RunProblem.conflict("UNRESOLVED_WARNINGS", "확인 필요 건을 먼저 검토하세요.");
       problem.getBody().setProperty("warnings", warnings);
       throw problem;
@@ -204,7 +197,7 @@ class RunEdits {
     for (var line : lines) {
       var data = fresh.get(line.employeeId());
       if (line.included() && data != null) {
-        repository.updatePerson(tenant, id, line, line.assignmentId(), line.person().refresh(data), true, line.excludeReason());
+        repository.updatePerson(tenant, run, line, line.assignmentId(), line.person().refresh(data), true, line.excludeReason());
       }
     }
     repository.log(tenant, id, Step.CONFIRMED, "LOCK", reason, actor);
@@ -217,12 +210,30 @@ class RunEdits {
     return run;
   }
 
+  /** 확정 전 추가 정산을 없던 것으로 되돌린다. 마스터 잠금과 버전 확인 뒤 자식부터 제거한다. */
+  @Transactional
+  public void delete(UUID tenant, long id, Integer version) {
+    var run = repository.find(tenant, id, true);
+    if (!run.policy().extra() || run.status() != Step.TARGET && run.status() != Step.REVIEW) {
+      throw RunProblem.conflict("RUN_NOT_DELETABLE", "대상 확인 또는 금액 검토 단계의 추가 급여만 삭제할 수 있습니다.");
+    }
+    RunValidation.runVersion(run, version);
+    var items = repository.items(tenant, id);
+    for (var line : repository.lines(tenant, id)) {
+      items.getOrDefault(line.id(), List.of()).forEach(item -> repository.deleteItem(tenant, item));
+      repository.deleteLine(tenant, id, line);
+    }
+    repository.deleteExtra(tenant, run);
+  }
+
   private Detail finish(UUID tenant, Run run, Step next, UUID actor) {
     repository.finish(tenant, run, next, actor, true);
     return reads.detailFor(tenant, repository.find(tenant, run.id(), false));
   }
 
-  record Batch(List<ObjectNode> rows) {}
+  record Batch(List<ObjectNode> rows) {
+    @Override public String toString() { return "Batch[count=" + (rows == null ? 0 : rows.size()) + "]"; }
+  }
   record Updated(int created, int updated, int deleted) {}
   record Uploaded(int updated, int skipped, List<String> notFound) {}
   record Template(String filename, byte[] content) {}

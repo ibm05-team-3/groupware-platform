@@ -1,6 +1,6 @@
 /*
- * 날짜: 2026-12-03
- * 버전: 1.2.0
+ * 날짜: 2026-12-07
+ * 버전: 1.3.0
  * 작성자: 조휘재
  */
 -- user-service 배포용 스키마
@@ -148,3 +148,12 @@ ALTER TABLE invitations DROP COLUMN IF EXISTS expires_at;
 DROP INDEX IF EXISTS idx_invitations_tenant_email;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_invitations_tenant_email
     ON invitations (tenant_id, email);
+
+-- 처리한 퇴사 멤버십 해제 요청. 같은 event_id 는 한 번만 처리한다.
+-- 회원이나 테넌트 행을 참조하지 않는다. 소속이 이미 없어도 기록을 남긴다.
+CREATE TABLE IF NOT EXISTS employee_resigned_events (
+    event_id      UUID PRIMARY KEY,
+    tenant_id     UUID NOT NULL,
+    user_id       UUID NOT NULL,
+    processed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);

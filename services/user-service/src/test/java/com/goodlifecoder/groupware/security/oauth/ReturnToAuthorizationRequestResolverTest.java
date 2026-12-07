@@ -1,5 +1,9 @@
 package com.goodlifecoder.groupware.security.oauth;
 
+import com.goodlifecoder.groupware.security.http.CurrentSessionUser;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
@@ -7,11 +11,12 @@ import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequ
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.oauth2.core.endpoint.PkceParameterNames;
 
-import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class ReturnToAuthorizationRequestResolverTest {
 
@@ -79,6 +84,58 @@ class ReturnToAuthorizationRequestResolverTest {
         assertEquals("raw-token", resolved.getAttribute(InvitationOAuth.PARAMETER));
         assertEquals("/invitations/accept?token=raw", resolved.getAttribute(SocialReturnPath.ATTRIBUTE));
         assertEquals(AUTHORIZATION_URI, resolved.getAuthorizationRequestUri());
+    }
+
+    @Test
+    void memberResolverStoresTheSessionUserForAnAccountLink() {
+        OAuth2AuthorizationRequest original = authorizationRequest();
+        CurrentSessionUser session = mock(CurrentSessionUser.class);
+        when(session.id(any())).thenReturn(Optional.of(UUID.fromString("00000000-0000-0000-0000-0000000000bb")));
+        ReturnToAuthorizationRequestResolver resolver =
+                new ReturnToAuthorizationRequestResolver(delegate(original), true, session);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setParameter(AccountLinkOAuth.PARAMETER, "1");
+        request.setParameter(SocialReturnPath.ATTRIBUTE, "/my/settings?linked=google");
+
+        OAuth2AuthorizationRequest resolved = resolver.resolve(request);
+
+        assertEquals("1", resolved.getAttribute(AccountLinkOAuth.PARAMETER));
+        assertEquals("00000000-0000-0000-0000-0000000000bb", resolved.getAttribute(AccountLinkOAuth.USER));
+        assertEquals("/my/settings?linked=google", resolved.getAttribute(SocialReturnPath.ATTRIBUTE));
+        assertEquals(AUTHORIZATION_URI, resolved.getAuthorizationRequestUri());
+    }
+
+    @Test
+    void accountLinkWithoutASessionStillMarksTheRequest() {
+        OAuth2AuthorizationRequest original = authorizationRequest();
+        CurrentSessionUser session = mock(CurrentSessionUser.class);
+        when(session.id(any())).thenReturn(Optional.empty());
+        ReturnToAuthorizationRequestResolver resolver =
+                new ReturnToAuthorizationRequestResolver(delegate(original), true, session);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setParameter(AccountLinkOAuth.PARAMETER, "1");
+
+        OAuth2AuthorizationRequest resolved = resolver.resolve(request);
+
+        assertEquals("1", resolved.getAttribute(AccountLinkOAuth.PARAMETER));
+        assertEquals("", resolved.getAttribute(AccountLinkOAuth.USER));
+        assertEquals(AUTHORIZATION_URI, resolved.getAuthorizationRequestUri());
+    }
+
+    @Test
+    void platformResolverDoesNotAttachAnAccountLink() {
+        OAuth2AuthorizationRequest original = authorizationRequest();
+        ReturnToAuthorizationRequestResolver resolver =
+                new ReturnToAuthorizationRequestResolver(delegate(original), false);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setParameter(AccountLinkOAuth.PARAMETER, "1");
+        request.setParameter(SocialReturnPath.ATTRIBUTE, "/hq");
+
+        OAuth2AuthorizationRequest resolved = resolver.resolve(request);
+
+        assertNull(resolved.getAttribute(AccountLinkOAuth.PARAMETER));
+        assertNull(resolved.getAttribute(AccountLinkOAuth.USER));
+        assertEquals("/hq", resolved.getAttribute(SocialReturnPath.ATTRIBUTE));
     }
 
     private static OAuth2AuthorizationRequest authorizationRequest() {

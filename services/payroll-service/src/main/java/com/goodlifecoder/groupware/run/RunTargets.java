@@ -8,6 +8,7 @@ import com.goodlifecoder.groupware.employee.EmployeeQueryPort.Employee;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,37 +41,51 @@ class RunTargets {
     var month = request.payMonth();
     if (month == null) throw RunProblem.invalid("payMonth", "REQUIRED");
     if (month.getYear() < 1 || month.getYear() > 9999) throw RunProblem.invalid("payMonth", "INVALID_VALUE");
-    if (request.runType() == null) throw RunProblem.invalid("runType", "REQUIRED");
-    if (!"REGULAR".equals(request.runType())) throw RunProblem.invalid("runType", "INVALID_VALUE");
-    String name = request.name() == null || request.name().isBlank() ? month + " 정기 급여" : request.name();
+    var policy = RunTypePolicy.from(request.runType());
+    validateExtraFields(request, policy);
+    String name = request.name() == null || request.name().isBlank() ? month + " " + policy.name(request.extraKind()) : request.name();
     if (RunValidation.invalidText(name, 100)) throw RunProblem.invalid("name", "INVALID_VALUE");
-    if (repository.regularExists(tenant, month)) throw duplicate();
-    var plan = plan(tenant, request);
+    if (!policy.extra() && repository.regularExists(tenant, month)) throw duplicate();
+    var plan = policy.extra() ? extraPlan(tenant, request) : plan(tenant, request);
     try {
       return transactions.execute(tx -> {
         var refs = references(tenant, plan.people(), plan.dates());
-        Long structureId = request.structureId() == null ? soleStructure(refs) : request.structureId();
+        Long structureId = request.structureId();
+        if (!policy.extra() && structureId == null) structureId = soleStructure(refs);
         // 기본값을 추론한 이후 배정이나 체계 규칙이 바뀌었다면 날짜가 다른 대상을 저장하지 않는다.
         if (!Objects.equals(plan.structureId(), structureId)) throw RunProblem.version();
         if (structureId != null) {
           var current = repository.structure(tenant, structureId, true, request.structureId() != null);
           if (current == null) throw RunProblem.notFound();
-          if (!plan.dates().equals(dates(request, current))) throw RunProblem.version();
+          if (!policy.extra() && !plan.dates().equals(dates(request, current))) throw RunProblem.version();
         }
-        long id = repository.insert(tenant, name, month, plan.dates(), structureId, actor);
+        var selected = policy.extra() ? extraElements(tenant, request.elementIds(), policy) : List.<Element>of();
+        String resolvedName = policy.extra() ? uniqueName(name, repository.lockExtraNames(tenant, month)) : name;
+        long id = repository.insert(tenant, resolvedName, month, plan.dates(), structureId, actor, policy, request.extraKind());
         var run = repository.find(tenant, id, true);
-        sync(tenant, run, plan.people(), refs, request.structureId());
+        var result = sync(tenant, run, plan.people(), refs, request.structureId());
+        if (policy.extra()) {
+          // 선택한 항목을 줄마다 고정한다. 줄이 없으면 기존 스키마에 항목 선택을 보존할 곳이 없다.
+          if (result.added() == 0) throw RunProblem.invalid("targets", "REQUIRED");
+          for (var line : repository.lines(tenant, id)) {
+            for (var element : selected) repository.saveItem(tenant, new Item(0, line.id(), element, 0, 0,
+                element.payment() ? "담당자 입력" : null, false, null, null, 0));
+          }
+        }
         repository.finish(tenant, run, Step.TARGET, null, false);
         return reads.detailFor(tenant, repository.find(tenant, id, false));
       });
     } catch (DuplicateKeyException conflict) {
-      throw duplicate();
+      if (!policy.extra()) throw duplicate();
+      throw conflict;
     }
   }
 
   /** HR은 트랜잭션 밖에서 읽고, TARGET을 다시 확인한 뒤 가장 최신 포함 체크를 보존한다. */
   public Reloaded reload(UUID tenant, long id) {
     Run preview = repository.find(tenant, id, false);
+    // 생성 시 고정한 항목과 입력 금액을 유지하기 위해 포함 체크만 바꿀 수 있다.
+    if (preview.policy().extra()) throw RunProblem.conflict("NOT_SUPPORTED_FOR_EXTRA", "추가 급여는 포함 여부를 직접 조정하세요.");
     RunValidation.writable(preview);
     RunValidation.stage(preview, Step.TARGET);
     var dates = new Dates(preview.payDate(), preview.from(), preview.to());
@@ -83,6 +98,54 @@ class RunTargets {
       repository.finish(tenant, run, run.status(), null, true);
       return result;
     });
+  }
+
+  private void validateExtraFields(Create request, RunTypePolicy policy) {
+    var errors = new ArrayList<Map<String, String>>();
+    var ids = request.elementIds();
+    if (policy.extra()) {
+      if (request.extraKind() == null) errors.add(Map.of("field", "extraKind", "code", "REQUIRED"));
+      else if (policy.name(request.extraKind()) == null) errors.add(Map.of("field", "extraKind", "code", "INVALID_VALUE"));
+      if (request.payDate() == null) errors.add(Map.of("field", "payDate", "code", "REQUIRED"));
+      if (ids == null || ids.isEmpty()) errors.add(Map.of("field", "elementIds", "code", "REQUIRED"));
+      else if (ids.stream().anyMatch(id -> id == null || id <= 0) || new HashSet<>(ids).size() != ids.size()) {
+        errors.add(Map.of("field", "elementIds", "code", "INVALID_VALUE"));
+      }
+    } else {
+      if (request.extraKind() != null) errors.add(Map.of("field", "extraKind", "code", "NOT_ALLOWED"));
+      if (ids != null) errors.add(Map.of("field", "elementIds", "code", "NOT_ALLOWED"));
+    }
+    if (!errors.isEmpty()) throw RunProblem.invalid(errors);
+  }
+
+  private Plan extraPlan(UUID tenant, Create request) {
+    var month = request.payMonth();
+    var from = request.periodFrom() == null ? month.atDay(1) : request.periodFrom();
+    var to = request.periodTo() == null ? month.atEndOfMonth() : request.periodTo();
+    if (to.isBefore(from)) throw invalidPeriod();
+    return new Plan(request.structureId(), new Dates(request.payDate(), from, to), people(tenant, from, to));
+  }
+
+  private List<Element> extraElements(UUID tenant, List<Long> ids, RunTypePolicy policy) {
+    var selected = new HashSet<>(ids);
+    var all = repository.extraElements(tenant, ids, policy.deductionCodes);
+    var requested = all.stream().filter(e -> selected.contains(e.id())).toList();
+    if (requested.stream().anyMatch(e -> !e.payment())) throw RunProblem.invalid("elementIds", "PAYMENT_ONLY");
+    if (requested.size() != ids.size()) throw RunProblem.invalid("elementIds", "INVALID_VALUE");
+    if (all.size() != ids.size() + policy.deductionCodes.size()) {
+      throw RunProblem.bad("RULE_NOT_FOUND", "추가 급여에 필요한 기본 공제 항목이 없습니다.");
+    }
+    return all;
+  }
+
+  private String uniqueName(String name, List<String> existing) {
+    var taken = new HashSet<>(existing);
+    String candidate = name;
+    for (int number = 2; taken.contains(candidate); number++) {
+      String suffix = " (" + number + ")";
+      candidate = RunValidation.truncate(name, 100 - suffix.length()) + suffix;
+    }
+    return candidate;
   }
 
   /** 명시 체계가 없으면 요청 기간 또는 귀속월 양 끝으로 체계를 추론한 뒤 실제 기간을 다시 조회한다. */
@@ -182,17 +245,17 @@ class RunTargets {
       var options = refs.getOrDefault(employee, List.of());
       Long assignment = options.stream().filter(ref -> filterStructure == null || ref.structureId() == filterStructure)
           .map(AssignmentRef::id).findFirst().orElse(null);
-      if (assignment == null && !options.isEmpty()) continue;
+      if (assignment == null && (!options.isEmpty() || run.policy().extra() && filterStructure != null)) continue;
       var person = Person.initial(entry.getValue().employee());
       var line = left.remove(employee);
       boolean included = assignment != null && (line == null ? !entry.getValue().onLeave() : line.included());
       String reason = assignment == null ? "미배정" : line != null ? line.excludeReason()
           : entry.getValue().onLeave() ? "휴직" : null;
       if (line == null) {
-        repository.insertLine(tenant, run.id(), employee, assignment, person, included, reason);
+        repository.insertLine(tenant, run, employee, assignment, person, included, reason);
         added++;
       } else {
-        repository.updatePerson(tenant, run.id(), line, assignment, person, included, reason);
+        repository.updatePerson(tenant, run, line, assignment, person, included, reason);
       }
     }
     if (!left.isEmpty()) {
@@ -215,7 +278,9 @@ class RunTargets {
 
   @JsonIgnoreProperties(ignoreUnknown = true)
   record Create(String runType, YearMonth payMonth, String name, LocalDate payDate,
-      LocalDate periodFrom, LocalDate periodTo, Long structureId) {}
+      LocalDate periodFrom, LocalDate periodTo, Long structureId, String extraKind, List<Long> elementIds) {
+    @Override public String toString() { return "Create[runType=" + runType + "]"; }
+  }
   record Reloaded(int added, int removed) {}
   private record Plan(Long structureId, Dates dates, Map<Long, Candidate> people) {}
   private record Candidate(Employee employee, boolean onLeave) {}

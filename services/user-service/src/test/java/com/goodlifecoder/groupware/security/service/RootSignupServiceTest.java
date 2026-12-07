@@ -10,6 +10,7 @@ import com.goodlifecoder.groupware.security.service.SignupService.EmailAlreadyUs
 import com.goodlifecoder.groupware.security.service.SignupService.InvalidSignupException;
 import com.goodlifecoder.groupware.security.service.SignupService.InvalidSignupTokenException;
 import com.goodlifecoder.groupware.user.entity.SocialProviderType;
+import com.goodlifecoder.groupware.user.entity.UserSocialAccountEntity;
 import com.goodlifecoder.groupware.user.entity.UserSocialAccountId;
 import com.goodlifecoder.groupware.user.entity.UserEntity;
 import com.goodlifecoder.groupware.user.repository.SocialAccountRepository;
@@ -100,28 +101,31 @@ class RootSignupServiceTest {
     }
 
     @Test
-    void socialRejectsADifferentEmail() {
+    void socialRejectsAProviderAlreadyLinkedToAnotherMember() {
         when(store.findVerified("signup-token")).thenReturn(Optional.of(EMAIL));
+        UserSocialAccountId socialId = new UserSocialAccountId(SocialProviderType.GOOGLE, "sub");
+        UserEntity owner = UserEntity.builder().email("other@gmail.com").build();
+        when(social.findById(socialId)).thenReturn(Optional.of(UserSocialAccountEntity.builder()
+                .id(socialId)
+                .user(owner)
+                .build()));
 
-        assertThatThrownBy(() -> service.completeWithSocial(
-                "signup-token",
-                "other@gmail.com",
-                new UserSocialAccountId(SocialProviderType.GOOGLE, "sub")))
-                .isInstanceOf(InvalidSignupException.class);
+        assertThatThrownBy(() -> service.completeWithSocial("signup-token", socialId))
+                .isInstanceOf(EmailAlreadyUsedException.class);
 
         verify(users, never()).save(any());
+        verify(social, never()).save(any());
         verify(store, never()).deleteVerified("signup-token");
     }
 
     @Test
-    void socialCreatesAUserWhenTheEmailMatches() {
+    void socialCreatesTheVerifiedUser() {
         when(store.findVerified("signup-token")).thenReturn(Optional.of(EMAIL));
         UserSocialAccountId socialId = new UserSocialAccountId(SocialProviderType.GOOGLE, "sub");
         when(social.findById(socialId)).thenReturn(Optional.empty());
         when(users.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        UserEntity user = service.completeWithSocial(
-                "signup-token", "Root@Acme.com", socialId);
+        UserEntity user = service.completeWithSocial("signup-token", socialId);
 
         assertThat(user.getEmail()).isEqualTo(EMAIL);
         assertThat(user.getPassword()).isNull();

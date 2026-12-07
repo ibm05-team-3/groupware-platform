@@ -8,7 +8,6 @@ import { NavLink, useLocation, useNavigate } from 'react-router'
 import { logout, useSession } from '../session'
 
 const MY_LINKS = [
-  { to: '/my/profile', label: '내 프로필' },
   { to: '/my/settings', label: '계정 설정' },
 ]
 

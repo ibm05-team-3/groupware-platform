@@ -6,12 +6,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import '../../assets/auth/google-sign-in.css'
-import { logout, refreshSession } from '../../session'
+import { refreshSession } from '../../session'
 import { GoogleLogo, NaverLogo } from './SocialLogos'
+import { socialErrorText } from './socialError'
 
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
-/** 소셜 로그인 뒤 이 초대 수락 주소로 돌아온다. 초대 메일과 같은 소셜 이메일만 통과한다. */
+/** 소셜 로그인 뒤 이 초대 수락 주소로 돌아온다. */
 function socialLoginUrl(registrationId, token) {
   const params = new URLSearchParams({
     invitation_token: token,
@@ -41,9 +42,9 @@ async function readTenantName(response) {
 /** 수락 실패 코드를 화면 문장으로 바꾼다. 이미 소속이면 already 를 돌려준다. */
 function acceptMessage(code, status) {
   if (code === 'INVALID_TOKEN' || code === 'INVALID_REQUEST') return '초대 링크가 유효하지 않습니다.'
-  if (code === 'EMAIL_MISMATCH') return '로그인한 계정이 초대 메일과 다릅니다.'
   if (code === 'TENANT_SUSPENDED') return '지금은 이 회사에 들어갈 수 없습니다.'
   if (code === 'ALREADY_MEMBER' || status === 409) return 'already'
+  if (code === 'HR_UNAVAILABLE' || code === 'EMPLOYEE_LINK_FAILED') return '직원에 계정을 연결하지 못했습니다.'
   if (status === 401) return 'session'
   return '초대 수락에 실패했습니다.'
 }
@@ -59,7 +60,8 @@ function InvitationAcceptPage() {
   const [mode, setMode] = useState('signup')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
-  const [result, setResult] = useState('')
+  const socialFailure = socialErrorText(window.location.search)
+  const [result, setResult] = useState(socialFailure)
   const [tenantName, setTenantName] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -122,18 +124,6 @@ function InvitationAcceptPage() {
           if (session?.authenticated === true) {
             const accepted = await acceptInvitation(token, controller.signal)
             if (accepted === 'done' || accepted === 'already') return
-            if (accepted === '로그인한 계정이 초대 메일과 다릅니다.') {
-              try {
-                await logout()
-              } catch {
-                if (!controller.signal.aborted) setPhase('error')
-                return
-              }
-              if (controller.signal.aborted) return
-              setResult('')
-              setPhase('form')
-              return
-            }
             if (accepted !== 'session') {
               setPhase('error')
               return
@@ -314,7 +304,9 @@ function InvitationAcceptPage() {
               <span className="text-sm font-medium text-white">{mode === 'signup' ? '네이버로 가입' : '네이버 로그인'}</span>
             </a>
             {result !== '' && (
-              <p className="min-w-0 rounded-lg border border-line bg-white p-3 text-sm">{result}</p>
+              <div className="min-w-0 rounded-lg border border-line bg-white p-3 text-sm">
+                <p>{result}</p>
+              </div>
             )}
           </form>
         )}

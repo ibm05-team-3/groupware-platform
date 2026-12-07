@@ -6,8 +6,6 @@
  * 작성일: 2026-12-03
  */
 
-import { isAdminTenantHost, MOCK_ADMIN_EMPLOYEES } from './mockEmployees.js'
-
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
 export class MembershipApiError extends Error {
@@ -30,6 +28,10 @@ function messageFor(status, code) {
   if (code === 'INVITATION_NOT_FOUND') return '초대를 찾지 못했습니다.'
   if (code === 'EMPLOYEE_NOT_FOUND') return '직원을 찾지 못했습니다.'
   if (code === 'ROOT_MEMBER') return '테넌트를 만든 가입자는 제거할 수 없습니다.'
+  if (code === 'NOT_ROOT') return '테넌트를 만든 가입자만 삭제할 수 있습니다.'
+  if (code === 'SLUG_MISMATCH') return '주소 이름이 이 테넌트와 다릅니다.'
+  if (code === 'ROOT_ADMIN') return '테넌트를 만든 가입자의 관리자 역할은 뺄 수 없습니다.'
+  if (code === 'INVALID_ROLE') return '부여할 수 없는 역할입니다.'
   if (code === 'MAIL_DISABLED') return '지금은 초대 메일을 보낼 수 없습니다.'
   if (code === 'MAIL_SEND_FAILED') return '초대 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.'
   if (code === 'HR_UNAVAILABLE') return '인사 서비스에 연결하지 못했습니다. 가입은 그대로 두었습니다.'
@@ -136,29 +138,47 @@ function normalizeMembers(body) {
     if (!raw || typeof raw !== 'object') continue
     const email = textOf(raw.email)
     const userId = textOf(raw.userId, raw.user_id)
-    if (!email || !userId) continue
-    rows.push({ email, userId })
+    if (!userId) continue
+    const roles = Array.isArray(raw.roles)
+      ? raw.roles.filter((code) => typeof code === 'string' && code.trim()).map((code) => code.trim())
+      : []
+    rows.push({
+      email,
+      userId,
+      root: raw.root === true,
+      roles,
+      createdAt: textOf(raw.createdAt, raw.created_at),
+    })
   }
   return rows
 }
 
-/** 직원, 초대 중, 가입자 목록을 한 번에 받는다. admin 테넌트에서 직원 API가 막히면 Mock을 쓴다. */
-export async function loadInvitationScreen() {
-  const [invitationsBody, membersBody] = await Promise.all([
+export const EMPLOYEE_PAGE_SIZE = 200
+
+function pageNumber(value, fallback) {
+  const number = Number(value)
+  return Number.isFinite(number) && number >= 0 ? number : fallback
+}
+
+/** 직원 한 페이지, 초대 중, 가입자 목록을 받는다. 직원은 200명씩이다. */
+export async function loadInvitationScreen(page = 0) {
+  const safePage = pageNumber(page, 0)
+  const [employeesBody, invitationsBody, membersBody] = await Promise.all([
+    request(`/user-service/user/employees?page=${safePage}`),
     request('/user-service/user/invitations'),
     request('/user-service/user/memberships'),
   ])
-  const invitations = normalizeInvitations(invitationsBody)
-  const members = normalizeMembers(membersBody)
-  try {
-    const employeesBody = await request('/hr-service/employees')
-    const { employees, missingUserLink } = normalizeEmployees(employeesBody)
-    return { employees, invitations, members, missingUserLink }
-  } catch (error) {
-    if (error instanceof MembershipApiError && error.status === 403 && isAdminTenantHost()) {
-      return { employees: MOCK_ADMIN_EMPLOYEES, invitations, members, missingUserLink: false }
-    }
-    throw error
+  const { employees, missingUserLink } = normalizeEmployees(employeesBody)
+  const totalElements = pageNumber(employeesBody?.totalElements, employees.length)
+  const totalPages = pageNumber(employeesBody?.totalPages, totalElements === 0 ? 0 : 1)
+  return {
+    employees,
+    invitations: normalizeInvitations(invitationsBody),
+    members: normalizeMembers(membersBody),
+    missingUserLink,
+    page: pageNumber(employeesBody?.page, safePage),
+    totalElements,
+    totalPages,
   }
 }
 
@@ -175,17 +195,63 @@ export function cancelInvitation(email) {
   return request(`/user-service/user/invitations?email=${encodeURIComponent(email)}`, { method: 'DELETE' })
 }
 
-/** 미배정 직원에 가입자 계정을 연결한다. */
+/** 미배정 직원에 가입자 계정을 연결한다. 그 테넌트의 직원 역할을 붙인다. */
 export function assignEmployee({ employeeId, userId }) {
-  return request(`/hr-service/hr/employees/${employeeId}/user-id`, {
+  return request(`/user-service/user/employees/${employeeId}/user-id`, {
     method: 'PUT',
     body: { userId },
   })
 }
 
-/** 직원에 연결된 계정을 끊는다. 가입은 남긴다. */
+/** 직원에 연결된 계정을 끊는다. 가입은 남기고 그 테넌트의 직원 역할만 뺀다. */
 export function unassignEmployee(employeeId) {
-  return request(`/hr-service/hr/employees/${employeeId}/user-id`, { method: 'DELETE' })
+  return request(`/user-service/user/employees/${employeeId}/user-id`, { method: 'DELETE' })
+}
+
+/** 가입자와 직원 이름을 받아 역할 배정 화면을 채운다. 직원은 이름 매칭을 위해 페이지를 이어서 받는다. */
+export async function loadRoleAssignments() {
+  const membersBody = await request('/user-service/user/memberships')
+  const members = normalizeMembers(membersBody)
+  const employees = []
+  let missingUserLink = false
+  let page = 0
+  let totalPages = 1
+  do {
+    const body = await request(`/user-service/user/employees?page=${page}`)
+    const normalized = normalizeEmployees(body)
+    employees.push(...normalized.employees)
+    missingUserLink = missingUserLink || normalized.missingUserLink
+    totalPages = pageNumber(body?.totalPages, employees.length === 0 ? 0 : 1)
+    page += 1
+  } while (page < totalPages && page < 20)
+  return { members, employees, missingUserLink }
+}
+
+/** 로그인한 회원이 들어갈 수 있는 테넌트. */
+export function listTenants() {
+  return request('/user-service/user/tenants')
+}
+
+/** 현재 테넌트의 입장을 막는다. 주소 이름이 같아야 하고, 만든 가입자만 할 수 있다. */
+export function deleteTenant(slug) {
+  return request('/user-service/user/tenant-deletion', {
+    method: 'POST',
+    body: { slug },
+  })
+}
+
+/** 가입자에게 테넌트 역할을 붙인다. 이미 있으면 그대로 둔다. */
+export function grantTenantRole(userId, roleCode) {
+  return request(`/user-service/user/memberships/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleCode)}`, {
+    method: 'PUT',
+  })
+}
+
+/** 가입자에게서 테넌트 역할을 뺀다. 루트의 관리자 역할은 거절된다. */
+export function revokeTenantRole(userId, roleCode) {
+  return request(`/user-service/user/memberships/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleCode)}`, {
+    method: 'DELETE',
+  })
 }
 
 /** 가입자를 테넌트에서 뺀다. 배정된 경우에는 직원 번호를 함께 보낸다. */

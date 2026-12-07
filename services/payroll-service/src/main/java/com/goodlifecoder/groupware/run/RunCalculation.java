@@ -5,12 +5,15 @@ import static com.goodlifecoder.groupware.run.RunData.*;
 import com.goodlifecoder.groupware.common.PayrollChangeRate;
 import com.goodlifecoder.groupware.rule.PayrollAmounts;
 import com.goodlifecoder.groupware.rule.PayrollAmounts.Amount;
+import com.goodlifecoder.groupware.rule.PayrollPreviewService;
 import com.goodlifecoder.groupware.rule.RuleRepository;
 import com.goodlifecoder.groupware.rule.RuleSnapshot;
+import com.goodlifecoder.groupware.rule.WithholdingCalculator;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -33,9 +36,13 @@ class RunCalculation {
     var items = repository.items(tenant, run.id());
     for (var line : repository.lines(tenant, run.id())) {
       List<Item> previous = items.getOrDefault(line.id(), List.of());
+      if (run.policy().extra()) {
+        extra(tenant, run, line, previous, basis, keepEdited);
+        continue;
+      }
       if (!line.included()) {
         previous.forEach(item -> repository.deleteItem(tenant, item));
-        repository.updateAmounts(tenant, run.id(), line, 0, 0, null);
+        repository.updateAmounts(tenant, run, line, 0, 0, null);
         continue;
       }
       if (line.assignmentId() == null) throw RunProblem.invalid("assignmentId", "ASSIGNMENT_REQUIRED");
@@ -76,6 +83,10 @@ class RunCalculation {
 
   /** 검토 중에는 기존 지급·일반 공제 스냅샷을 유지하고, 손대지 않은 법정 공제만 다시 구한다. */
   void review(UUID tenant, Run run, Line line, List<Item> items, Basis basis) {
+    if (run.policy().extra()) {
+      extra(tenant, run, line, items, basis, true);
+      return;
+    }
     var profile = repository.payForm(tenant, line.assignmentId());
     var pending = items.stream().filter(item -> !item.element().payment() && !item.edited())
         .map(Item::element).toList();
@@ -94,7 +105,60 @@ class RunCalculation {
 
   /** 직전 확정 정산을 한 번 읽어 전체 줄이 동일한 비교 기준을 쓰게 한다. */
   Basis basis(UUID tenant, Run run) {
-    return new Basis(run, repository.previousLines(tenant, run.month()));
+    return run.policy().extra()
+        ? new Basis(run, Map.of(), repository.regularTaxable(tenant, run.month()))
+        : new Basis(run, repository.previousLines(tenant, run.month()), Map.of());
+  }
+
+  /** 추가 지급은 담당자 입력을 보존한다. 기준소득월액·보수월액 보험은 매 지급마다 떼지 않아 세 공제만 간이 계산한다. */
+  private void extra(UUID tenant, Run run, Line line, List<Item> items, Basis basis, boolean keepEdited) {
+    if (!line.included()) {
+      for (var item : items) {
+        repository.saveItem(tenant, keepEdited || item.element().payment() ? item
+            : calculated(line, item.element(), item, new Amount(0, null), false));
+      }
+      repository.updateAmounts(tenant, run, line, 0, 0, null);
+      return;
+    }
+    if (line.assignmentId() == null) throw RunProblem.invalid("assignmentId", "ASSIGNMENT_REQUIRED");
+    var profile = repository.payForm(tenant, line.assignmentId());
+    // 추가 지급의 비과세 항목에는 한도를 적용하지 않는다.
+    long taxable = items.stream().filter(i -> i.element().payment() && i.element().taxable())
+        .mapToLong(Item::amount).reduce(0, Math::addExact);
+    Long regular = basis.regularTaxable.get(line.employeeId());
+    long base = regular == null ? previewTaxable(tenant, line.assignmentId(), profile) : regular;
+    var snapshot = basis.snapshot(true);
+    var withholding = new WithholdingCalculator();
+    long before = withholding.calculate(taxInput(base, profile), snapshot).incomeTax();
+    long after = withholding.calculate(taxInput(Math.addExact(base, taxable), profile), snapshot).incomeTax();
+    long tax = Math.max(0, after - before);
+    long effectiveTax = items.stream().filter(i -> "INCOME_TAX".equals(i.element().code()) && !i.element().payment()
+        && keepEdited && i.edited()).mapToLong(Item::amount).findFirst().orElse(tax);
+
+    // 간이세액표 차액은 법정 상여 원천징수의 지급대상기간 방식과 다를 수 있으며 연말정산에서 정산한다.
+    var employment = items.stream().map(Item::element).filter(e -> "EMPLOYMENT_INSURANCE".equals(e.code())).findFirst().orElseThrow();
+    var amounts = PayrollAmounts.statutory(List.of(calcElement(employment)),
+        new PayrollAmounts.Benefits(false, false, profile.employment(), null, null, run.from(), run.to(),
+            profile.family(), profile.children(), profile.ratio()), taxable, snapshot);
+    var legal = Map.of("EMPLOYMENT_INSURANCE", amounts.get(employment.code()),
+        "INCOME_TAX", new Amount(tax, String.format(Locale.ROOT, "간이세액표 차액 (기준 %,d + %s %,d)",
+            base, run.policy().name(run.extraKind()), taxable)),
+        "LOCAL_INCOME_TAX", new Amount(WithholdingCalculator.localIncomeTax(effectiveTax), "소득세 × 10%"));
+    var result = items.stream().map(item -> item.element().payment() ? item
+        : calculated(line, item.element(), item, legal.get(item.element().code()), keepEdited)).toList();
+    result.forEach(item -> repository.saveItem(tenant, item));
+    updateTotals(tenant, run, line, result, basis);
+  }
+
+  private WithholdingCalculator.Input taxInput(long taxable, PayForm profile) {
+    return new WithholdingCalculator.Input(taxable, profile.family(), profile.children(), profile.ratio());
+  }
+
+  private long previewTaxable(UUID tenant, long assignment, PayForm profile) {
+    var pay = new PayrollAmounts.Pay(profile.mode(), profile.base());
+    return repository.elements(tenant, assignment).stream().filter(Element::payment).map(this::calcElement)
+        .mapToLong(item -> PayrollAmounts.taxable(item, PayrollPreviewService.fixedPayment(item, pay).value()))
+        .reduce(0, Math::addExact);
   }
 
   private Map<String, Amount> statutory(List<Element> deductions, PayForm profile, List<Item> payments, Basis basis) {
@@ -124,7 +188,7 @@ class RunCalculation {
   private void updateTotals(UUID tenant, Run run, Line line, List<Item> items, Basis basis) {
     long pay = money(items.stream().filter(i -> i.element().payment()).mapToLong(Item::amount).reduce(0, Math::addExact));
     long deduction = money(items.stream().filter(i -> !i.element().payment()).mapToLong(Item::amount).reduce(0, Math::addExact));
-    repository.updateAmounts(tenant, run.id(), line, pay, deduction, change(pay - deduction, basis.previous.get(line.employeeId())));
+    repository.updateAmounts(tenant, run, line, pay, deduction, change(pay - deduction, basis.previous.get(line.employeeId())));
   }
 
   /** 직전 실지급이 없거나 0이면 변동률 비교를 하지 않는다. */
@@ -145,11 +209,13 @@ class RunCalculation {
   final class Basis {
     private final Run run;
     private final Map<Long, Long> previous;
+    private final Map<Long, Long> regularTaxable;
     private RuleSnapshot snapshot;
 
-    private Basis(Run run, Map<Long, Long> previous) {
+    private Basis(Run run, Map<Long, Long> previous, Map<Long, Long> regularTaxable) {
       this.run = run;
       this.previous = previous;
+      this.regularTaxable = regularTaxable;
     }
 
     private RuleSnapshot snapshot(boolean tax) {

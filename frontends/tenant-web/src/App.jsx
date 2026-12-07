@@ -10,6 +10,8 @@ import SubdomainPage from './pages/SubdomainPage'
 import HelloPage from './pages/HelloPage'
 import MembershipLayout from './pages/membership/MembershipLayout'
 import InvitePage from './pages/membership/InvitePage'
+import PermissionAssignPage from './pages/membership/PermissionAssignPage'
+import OrganizationSettingsPage from './pages/membership/OrganizationSettingsPage'
 import { tenantSlug } from './tenantHost'
 import LoginPage from './pages/user/LoginPage'
 import SignupPage from './pages/user/SignupPage'
@@ -28,7 +30,14 @@ import ApprovalDocumentDetailPage from './pages/approval/ApprovalDocumentDetailP
 import ApprovalLineManagePage from './pages/approval/ApprovalLineManagePage'
 import ApprovalFormManagePage from './pages/approval/ApprovalFormManagePage'
 
+import AttendanceLayout from './pages/attendance/AttendanceLayout'
+import MyCalendarPage from './pages/attendance/MyCalendarPage'
+import LeavePage from './pages/attendance/LeavePage'
+import AdminCalendarPage from './pages/attendance/AdminCalendarPage'
+import HolidayPage from './pages/attendance/HolidayPage'
+
 import PrivacyPolicyPage from './pages/user/PrivacyPolicyPage'
+import TermsPage from './pages/user/TermsPage'
 import AccountSettingsPage from './pages/user/AccountSettingsPage'
 
 const PayrollRoutes = lazy(() => import('./payroll/PayrollRoutes'))
@@ -41,9 +50,15 @@ function SubdomainApp() {
       <AiDock>
       <main className="flex min-h-full flex-col">
         <Routes>
-          <Route path="/members" element={<HelloPage title="조직원 관리" />} />
+          <Route path="/members" element={<HelloPage title="인사정보관리" />} />
           <Route path="/payroll/*" element={<Suspense fallback={<p role="status" className="p-4">급여 화면을 불러오는 중…</p>}><PayrollRoutes /></Suspense>} />
-          <Route path="/attendance" element={<HelloPage title="근태 관리" />} />
+          <Route path="/attendance" element={<AttendanceLayout />}>
+            <Route index element={<Navigate to="/attendance/me" replace />} />
+            <Route path="me" element={<MyCalendarPage />} />
+            <Route path="leaves" element={<LeavePage />} />
+            <Route path="calendar" element={<AdminCalendarPage />} />
+            <Route path="holidays" element={<HolidayPage />} />
+          </Route>
           <Route path="/approvals" element={<ApprovalLayout />}>
             <Route index element={<Navigate to="/approvals/inbox" replace />} />
             <Route path="inbox" element={<ApprovalInboxPage />} />
@@ -55,6 +70,8 @@ function SubdomainApp() {
           </Route>
           <Route path="/iam" element={<MembershipLayout />}>
             <Route index element={<InvitePage />} />
+            <Route path="permissions" element={<PermissionAssignPage />} />
+            <Route path="organization" element={<OrganizationSettingsPage />} />
           </Route>
           <Route path="*" element={<SubdomainPage />} />
         </Routes>
@@ -139,6 +156,11 @@ function App() {
          * 작성일: 2026-11-24
          */}
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
+        {/**
+         * @author 조휘재
+         * 작성일: 2026-12-07
+         */}
+        <Route path="/terms" element={<TermsPage />} />
         {/**
          * @author 조휘재
          * 작성일: 2026-12-04

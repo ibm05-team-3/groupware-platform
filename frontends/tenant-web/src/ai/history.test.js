@@ -19,7 +19,7 @@ test('화면 경계와 모르는 경로', () => {
   assert.equal(screenName('/payroll/detail'), '급여 관리')
   assert.equal(screenName('/attendance'), '근태 관리')
   assert.equal(screenName('/approvals/inbox'), '전자결재')
-  assert.equal(screenName('/members'), '조직원 관리')
+  assert.equal(screenName('/members'), '인사정보관리')
   assert.equal(screenName('/iam'), '멤버쉽')
   for (const path of [null, undefined, '', '/unknown', '/payroll-other'])
     assert.equal(screenName(path), '')

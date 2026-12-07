@@ -44,4 +44,9 @@ public class TenantEntity extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     @Builder.Default
     private TenantStatus status = TenantStatus.ACTIVE;
+
+    /** 입장을 막는다. 행과 주소 이름은 남긴다. */
+    public void suspend() {
+        this.status = TenantStatus.SUSPENDED;
+    }
 }

@@ -30,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 루트 가입. 확인 전에는 이메일만 보내고, 코드 확인 뒤에는 짧은 가입 토큰만 둔다.
- * 비밀번호나 같은 이메일의 소셜 연결에서 회원 행을 만든다. 테넌트는 만들지 않는다.
+ * 비밀번호나 소셜 연결에서 회원 행을 만든다. 회원 이메일은 확인된 주소다. 테넌트는 만들지 않는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -140,20 +140,12 @@ public class RootSignupService {
     }
 
     /**
-     * 확인된 이메일과 같은 소셜 계정으로 회원을 만든다.
+     * 확인된 이메일로 회원을 만들고 소셜 계정을 붙인다.
      * 그 이메일의 회원이 이미 있으면 소셜 연결만 붙인다.
      */
     @Transactional
-    public UserEntity completeWithSocial(
-            String signupToken,
-            String providerEmail,
-            UserSocialAccountId socialId
-    ) {
+    public UserEntity completeWithSocial(String signupToken, UserSocialAccountId socialId) {
         String email = rootSignups.findVerified(signupToken).orElseThrow(InvalidSignupTokenException::new);
-        String socialEmail = SignupService.normalizeEmail(providerEmail);
-        if (!email.equals(socialEmail)) {
-            throw new InvalidSignupException();
-        }
         Optional<UserSocialAccountEntity> linked = socialAccountRepository.findById(socialId);
         if (linked.isPresent()) {
             UserEntity owner = linked.get().getUser();

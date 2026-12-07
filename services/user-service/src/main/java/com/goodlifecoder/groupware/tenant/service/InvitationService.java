@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 직원 초대와 수락.
  * 초대는 링크만 보내고, 수락은 로그인된 계정에 멤버십을 붙인다.
+ * 초대에 직원이 있으면 그 직원에 계정을 연결한다.
  */
 @Slf4j
 @Service
@@ -44,6 +45,7 @@ public class InvitationService {
     private final InvitationMailSender invitationMailSender;
     private final InvitationTokens invitationTokens;
     private final AppProperties appProperties;
+    private final InvitedEmployeeService invitedEmployees;
 
     static final String CREATE_PERMISSION = "user:createInvitation";
     static final String DELETE_PERMISSION = "user:deleteInvitation";
@@ -112,8 +114,9 @@ public class InvitationService {
 
     /**
      * 로그인된 계정으로 초대를 수락한다.
-     * 테넌트는 초대 행에 있다. 계정 이메일이 초대 메일과 같아야 한다.
-     * 멤버십만 만들고 역할과 employees.user_id 는 만들지 않는다. 세션 토큰도 바꾸지 않는다.
+     * 테넌트는 초대 행에 있다.
+     * 직원이 지정되어 있으면 소속을 만든 뒤 그 직원에 이 계정을 연결한다.
+     * 연결이 실패하면 이 트랜잭션이 소속을 되돌리고 초대를 남긴다. 세션 토큰은 바꾸지 않는다.
      */
     @Transactional
     public TenantResponse accept(UUID userId, String rawToken) {
@@ -127,10 +130,6 @@ public class InvitationService {
             throw new InactiveTenantException();
         }
         UserEntity user = users.findById(userId).orElseThrow(MissingAccountException::new);
-        String accountEmail = SignupService.normalizeEmail(user.getEmail());
-        if (!accountEmail.equals(SignupService.normalizeEmail(invitation.getEmail()))) {
-            throw new EmailMismatchException();
-        }
         if (memberships.findByIdUserIdAndIdTenantId(user.getId(), tenant.getId()).isPresent()) {
             throw new AlreadyMemberException();
         }
@@ -145,8 +144,15 @@ public class InvitationService {
         } catch (DataIntegrityViolationException ex) {
             throw new AlreadyMemberException();
         }
+        Long employeeId = invitation.getEmployeeId();
+        if (employeeId != null) {
+            invitedEmployees.linkAcceptedAccount(tenant.getId(), employeeId, user.getId());
+        }
         invitations.delete(invitation);
-        return new TenantResponse(tenant.getName(), tenant.getSlug());
+        if (employeeId != null) {
+            invitations.clearEmployeeId(tenant.getId(), employeeId);
+        }
+        return new TenantResponse(tenant.getName(), tenant.getSlug(), tenant.getCreatedAt());
     }
 
     /**
@@ -236,9 +242,5 @@ public class InvitationService {
 
     /** 세션의 회원 행이 없다. */
     public static class MissingAccountException extends RuntimeException {
-    }
-
-    /** 로그인 이메일이 초대 메일과 다르다. 초대는 그대로 둔다. */
-    public static class EmailMismatchException extends RuntimeException {
     }
 }

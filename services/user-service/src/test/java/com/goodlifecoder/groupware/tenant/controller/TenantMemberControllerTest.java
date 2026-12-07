@@ -49,7 +49,8 @@ class TenantMemberControllerTest {
     @Test
     void returnsTheTenantMembers() {
         MockHttpServletRequest request = signedIn();
-        List<TenantMemberResponse> members = List.of(new TenantMemberResponse(MEMBER_ID, "person@example.com"));
+        List<TenantMemberResponse> members = List.of(
+                new TenantMemberResponse(MEMBER_ID, "person@example.com", false, List.of(), null));
         when(tenantMemberService.list(CALLER_ID, TENANT_ID, PERMISSIONS)).thenReturn(members);
 
         ResponseEntity<?> response = controller.list(request);

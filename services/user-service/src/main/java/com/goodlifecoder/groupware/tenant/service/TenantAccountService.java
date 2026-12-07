@@ -41,7 +41,7 @@ public class TenantAccountService {
     @Transactional(readOnly = true)
     public List<TenantResponse> list(UUID userId) {
         return memberships.findActiveWithTenantByUserId(userId).stream()
-                .map(membership -> new TenantResponse(membership.getTenant().getName(), membership.getTenant().getSlug()))
+                .map(membership -> response(membership.getTenant()))
                 .toList();
     }
 
@@ -77,7 +77,11 @@ public class TenantAccountService {
                 .id(new UserTenantRoleId(user.getId(), saved.getId(), TENANT_ADMIN))
                 .scope(RoleScope.TENANT)
                 .build());
-        return new TenantResponse(saved.getName(), saved.getSlug());
+        return response(saved);
+    }
+
+    private static TenantResponse response(TenantEntity tenant) {
+        return new TenantResponse(tenant.getName(), tenant.getSlug(), tenant.getCreatedAt());
     }
 
     /** 세션의 회원 행이 없다. */

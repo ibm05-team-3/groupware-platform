@@ -36,7 +36,6 @@ class PayslipService {
     if (!Set.of("CONFIRMED", "SENT").contains(run.status())) {
       throw new PayslipProblem(HttpStatus.CONFLICT, "RUN_NOT_CONFIRMED", "확정 후에 명세서를 발급할 수 있습니다.");
     }
-    if (!"REGULAR".equals(run.runType())) throw PayslipProblem.invalid("runType", "NOT_SUPPORTED");
     var sources = repository.sources(tenant, runId);
     var pending = sources.stream().filter(line -> !line.issued()).toList();
     int skipped = sources.size() - pending.size();
@@ -45,7 +44,7 @@ class PayslipService {
     // 1) 한 줄이라도 필수값이 비면 번호와 명세서를 하나도 쓰지 않는다.
     var items = repository.items(tenant, runId);
     validateSources(run, sources, items);
-    String prefix = run.month() + "-R-";
+    String prefix = run.month() + (run.extra() ? "-E-" : "-R-");
     int number = repository.lastNumber(tenant, prefix);
     if (pending.size() > 999999 - number) throw numberConflict();
 
@@ -76,7 +75,8 @@ class PayslipService {
       if (line.net() == null) missing.add("netPay");
       var items = byLine.getOrDefault(line.id(), List.of());
       if (items.stream().noneMatch(item -> "PAYMENT".equals(item.kind()))) missing.add("payments");
-      if (items.stream().anyMatch(item -> TIME_CALCULATIONS.contains(item.calcType()) && blank(item.detail()))) {
+      // 추가 지급에는 근태 계산이 없고 항목 설정과 관계없이 담당자가 금액을 입력한다.
+      if (!run.extra() && items.stream().anyMatch(item -> TIME_CALCULATIONS.contains(item.calcType()) && blank(item.detail()))) {
         missing.add("calcDetail");
       }
       if (!missing.isEmpty()) {
@@ -100,12 +100,12 @@ class PayslipService {
     for (var item : items) {
       var values = "PAYMENT".equals(item.kind()) ? payments : deductions;
       values.add(new Value(item.name(), item.amount()));
-      String formula = blank(item.detail()) ? item.formula() : item.detail();
+      String formula = blank(item.detail()) ? (run.extra() ? null : item.formula()) : item.detail();
       if (!blank(formula)) methods.add(new Method(item.name(), formula));
     }
     return new Snapshot(number, null, line.employee(), run.month(), run.date(), run.from(), run.to(),
-        run.runType(), run.extraKind(), payments, deductions, line.payment(), line.deduction(), line.net(),
-        methods, line.attendance(), line.footer());
+        run.runType(), run.extraKind(), run.name(), payments, deductions, line.payment(), line.deduction(), line.net(),
+        methods, run.extra() ? null : line.attendance(), line.footer());
   }
 
   /** 관리자 그리드는 발급 스냅샷과 최근 발송 결과를 읽는다. */

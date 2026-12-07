@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router'
 import { appUrl } from '../tenantHost'
+import { canSeeMembership } from '../tenantMenu'
 
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
 const MENUS = [
-  { to: '/members', label: '조직원 관리' },
+  { to: '/members', label: '인사정보관리' },
   { to: '/payroll', label: '급여 관리' },
   { to: '/attendance', label: '근태 관리' },
   { to: '/approvals', label: '전자결재' },
@@ -31,7 +32,7 @@ function TenantProfile() {
 
     async function loadName() {
       try {
-        const response = await fetch(`${BACKEND_API_BASE_URL}/hr-service/employees/me/name`, {
+        const response = await fetch(`${BACKEND_API_BASE_URL}/hr-service/hr/employees/me/name`, {
           credentials: 'include',
           signal: controller.signal,
         })
@@ -93,6 +94,17 @@ function TenantProfile() {
             disabled={busy}
             onClick={() => {
               setBusy(true)
+              window.location.assign(appUrl('/my/settings', window.location))
+            }}
+            className="rounded-lg px-3 py-2 text-left text-sm font-medium whitespace-nowrap text-ink hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
+          >
+            계정 설정
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
               // 서브도메인에서 바로 회사를 해제하면 세션 쿠키가 빠지고 401 이 된다.
               window.location.assign(appUrl('/tenants', window.location))
             }}
@@ -117,13 +129,38 @@ function TenantProfile() {
   )
 }
 
-/** 테넌트 서브도메인 상단 메뉴. 프로필은 항상 둔다. */
+/** 테넌트 서브도메인 상단 메뉴. 멤버쉽은 관리자 권한이 있을 때만 보여 준다. 프로필은 항상 둔다. */
 function SubdomainHeader() {
+  const [showMembership, setShowMembership] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadPermissions() {
+      try {
+        const response = await fetch(`${BACKEND_API_BASE_URL}/user-service/user/permissions`, {
+          credentials: 'include',
+          signal: controller.signal,
+        })
+        if (!response.ok) return
+        const body = await response.json().catch(() => null)
+        setShowMembership(canSeeMembership(body?.permissions))
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+      }
+    }
+
+    loadPermissions()
+    return () => controller.abort()
+  }, [])
+
+  const menus = showMembership ? MENUS : MENUS.filter((item) => item.to !== '/iam')
+
   return (
     <header className="border-b border-line bg-label px-4 py-3 sm:px-8 md:px-12">
       <div className="flex items-center justify-between gap-3">
         <nav className="flex flex-wrap gap-1" aria-label="테넌트 메뉴">
-          {MENUS.map((item) => (
+          {menus.map((item) => (
             <NavLink key={item.to} to={item.to} className={({ isActive }) => linkClass(isActive)}>
               {item.label}
             </NavLink>
