@@ -48,6 +48,24 @@ class SocialFailureHandlerTest {
     }
 
     @Test
+    void missingLinkSessionUsesTheLinkSessionCode() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(SocialReturnPath.ATTRIBUTE, "/my/settings?linked=google");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        handler.onAuthenticationFailure(
+                request,
+                response,
+                new OAuth2AuthenticationException("로그인 세션이 없습니다.")
+        );
+
+        assertEquals(
+                "https://app.example/my/settings?linked=google&social_error=link_session",
+                response.getRedirectedUrl()
+        );
+    }
+
+    @Test
     void unknownFailureUsesAGenericCode() throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
 

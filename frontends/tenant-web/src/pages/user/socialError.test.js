@@ -18,3 +18,7 @@ test('an empty code shows nothing', () => {
 test('failure text is the sentence for that code', () => {
   assert.equal(socialErrorText('?social_error=invalid_invitation'), '초대 링크가 유효하지 않습니다.')
 })
+
+test('a missing link session asks to connect again while logged in', () => {
+  assert.equal(socialErrorMessage('link_session'), '로그인 상태에서 다시 연결해 주세요.')
+})

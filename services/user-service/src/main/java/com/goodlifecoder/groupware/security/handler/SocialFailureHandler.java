@@ -47,6 +47,7 @@ public class SocialFailureHandler implements AuthenticationFailureHandler {
             case "초대 토큰이 없거나 이미 수락한 초대입니다." -> "invalid_invitation";
             case "루트 가입 토큰이 없거나 만료됐습니다." -> "invalid_signup";
             case "소셜 계정이 다른 회원에 연결되어 있습니다." -> "account_linked";
+            case "로그인 세션이 없습니다." -> "link_session";
             case "네이버 프로필이 없습니다.", "소셜 프로필 식별자가 없습니다.", "지원하지 않은 소셜 로그인입니다." -> "social_profile";
             case "access_denied" -> "social_cancelled";
             default -> "social_failed";

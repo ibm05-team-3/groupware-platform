@@ -7,6 +7,7 @@ const MESSAGES = {
   invalid_invitation: '초대 링크가 유효하지 않습니다.',
   invalid_signup: '가입 링크가 유효하지 않습니다.',
   account_linked: '소셜 계정이 다른 회원에 연결되어 있습니다.',
+  link_session: '로그인 상태에서 다시 연결해 주세요.',
   social_profile: '소셜 프로필을 확인하지 못했습니다.',
   social_cancelled: '소셜 로그인을 취소했습니다.',
   social_failed: '소셜 로그인에 실패했습니다.',

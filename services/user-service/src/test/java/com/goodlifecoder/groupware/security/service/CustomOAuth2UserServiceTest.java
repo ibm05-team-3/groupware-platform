@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import org.mockito.ArgumentCaptor;
 
 import com.goodlifecoder.groupware.security.entity.CustomOAuth2User;
+import com.goodlifecoder.groupware.security.oauth.AccountLinkOAuth;
 import com.goodlifecoder.groupware.security.oauth.InvitationOAuth;
 import com.goodlifecoder.groupware.security.oauth.RootSignupOAuth;
 import com.goodlifecoder.groupware.tenant.entity.InvitationEntity;
@@ -155,6 +156,88 @@ class CustomOAuth2UserServiceTest {
     }
 
     @Test
+    void accountLinkAttachesTheSocialAccountToTheSessionUser() {
+        accountLink(USER_ID.toString());
+        UserEntity user = UserEntity.builder().id(USER_ID).enabled(true).build();
+        when(users.findById(USER_ID)).thenReturn(Optional.of(user));
+        when(socialAccounts.findById(any())).thenReturn(Optional.empty());
+
+        CustomOAuth2User loggedIn = service.loadLinkedUser("google", Map.of("sub", PROVIDER_ID));
+
+        assertThat(loggedIn.getName()).isEqualTo(USER_ID.toString());
+        verify(socialAccounts).save(any());
+        verify(users, never()).save(any());
+        verify(invitationTokens, never()).findUsable(any());
+        verify(rootSignups, never()).completeWithSocial(any(), any());
+    }
+
+    @Test
+    void accountLinkDoesNotSaveAgainWhenTheSameUserAlreadyHasIt() {
+        accountLink(USER_ID.toString());
+        UserEntity user = UserEntity.builder().id(USER_ID).enabled(true).build();
+        when(users.findById(USER_ID)).thenReturn(Optional.of(user));
+        when(socialAccounts.findById(any())).thenReturn(Optional.of(linked(user)));
+
+        CustomOAuth2User loggedIn = service.loadLinkedUser("google", Map.of("sub", PROVIDER_ID));
+
+        assertThat(loggedIn.getName()).isEqualTo(USER_ID.toString());
+        verify(socialAccounts, never()).save(any());
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void accountLinkRejectsASocialAccountOwnedBySomeoneElse() {
+        accountLink(USER_ID.toString());
+        UserEntity user = UserEntity.builder().id(USER_ID).enabled(true).build();
+        UserEntity other = UserEntity.builder()
+                .id(UUID.fromString("00000000-0000-0000-0000-0000000000cc"))
+                .enabled(true)
+                .build();
+        when(users.findById(USER_ID)).thenReturn(Optional.of(user));
+        when(socialAccounts.findById(any())).thenReturn(Optional.of(linked(other)));
+
+        assertThatThrownBy(() -> service.loadLinkedUser("google", Map.of("sub", PROVIDER_ID)))
+                .isInstanceOf(OAuth2AuthenticationException.class)
+                .extracting(ex -> ((OAuth2AuthenticationException) ex).getError().getErrorCode())
+                .isEqualTo("소셜 계정이 다른 회원에 연결되어 있습니다.");
+
+        verify(socialAccounts, never()).save(any());
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void accountLinkWithoutASessionDoesNotCreateAUser() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(AccountLinkOAuth.PARAMETER, "1");
+        request.setAttribute(AccountLinkOAuth.USER, "");
+        request.setAttribute(InvitationOAuth.PARAMETER, RAW_TOKEN);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        assertThatThrownBy(() -> service.loadLinkedUser("google", Map.of("sub", PROVIDER_ID)))
+                .isInstanceOf(OAuth2AuthenticationException.class)
+                .extracting(ex -> ((OAuth2AuthenticationException) ex).getError().getErrorCode())
+                .isEqualTo("로그인 세션이 없습니다.");
+
+        verify(users, never()).save(any());
+        verify(socialAccounts, never()).save(any());
+        verify(invitationTokens, never()).findUsable(any());
+    }
+
+    @Test
+    void accountLinkRejectsADisabledSessionUser() {
+        accountLink(USER_ID.toString());
+        when(users.findById(USER_ID)).thenReturn(Optional.of(UserEntity.builder().id(USER_ID).enabled(false).build()));
+
+        assertThatThrownBy(() -> service.loadLinkedUser("naver", Map.of("id", "naver-id")))
+                .isInstanceOf(OAuth2AuthenticationException.class)
+                .extracting(ex -> ((OAuth2AuthenticationException) ex).getError().getErrorCode())
+                .isEqualTo("로그인 세션이 없습니다.");
+
+        verify(users, never()).save(any());
+        verify(socialAccounts, never()).save(any());
+    }
+
+    @Test
     void aSocialLoginWithoutAnInvitationTokenStillCreatesAnAccount() {
         when(socialAccounts.findById(any())).thenReturn(Optional.empty());
         when(users.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -164,6 +247,13 @@ class CustomOAuth2UserServiceTest {
         verify(users).save(any());
         verify(socialAccounts).save(any());
         verify(invitationTokens, never()).findUsable(any());
+    }
+
+    private static void accountLink(String userId) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(AccountLinkOAuth.PARAMETER, "1");
+        request.setAttribute(AccountLinkOAuth.USER, userId);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
     }
 
     private static void invitationToken() {

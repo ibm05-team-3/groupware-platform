@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * 가입 확인 토큰은 이메일과 묶인 해시만 저장한다. 원문은 메일로만 나간다.
- * 일반 가입과 루트 가입은 키를 나눠, 한쪽 토큰으로 다른 쪽을 확인하지 못한다.
+ * 일반 가입, 루트 가입, 이메일 변경은 키를 나눠, 한쪽 토큰으로 다른 쪽을 확인하지 못한다.
  * 토큰은 32바이트 난수이고 10분이다. 실패는 5회까지고, 그 뒤에는 다시 보낼 때까지 확인을 거절한다.
  * 재발송 간격은 60초다.
  */
@@ -22,10 +22,11 @@ public class SignupEmailCodeStore {
 
     private final StringRedisTemplate redis;
 
-    /** 일반 가입과 루트 가입의 Redis 접두사. */
+    /** 일반 가입, 루트 가입, 이메일 변경의 Redis 접두사. */
     public enum Flow {
         SIGNUP("auth:signup-code:"),
-        ROOT("auth:root-signup-code:");
+        ROOT("auth:root-signup-code:"),
+        ACCOUNT("auth:account-email-code:");
 
         private final String prefix;
 

@@ -49,6 +49,11 @@ public class UserEntity extends BaseTimeEntity {
         this.password = encodedPassword;
     }
 
+    /** 로그인 이메일을 바꾼다. */
+    public void changeEmail(String email) {
+        this.email = email;
+    }
+
     /** 로그인을 다시 허용한다. */
     public void activate() {
         this.enabled = true;
