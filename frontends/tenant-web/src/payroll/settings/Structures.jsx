@@ -5,6 +5,7 @@ import { Grid } from '../components/Grid'
 import EditableGrid from '../components/EditableGrid'
 import MasterDetail from '../components/MasterDetail'
 import Tabs from '../components/Tabs'
+import Toast from '../components/Toast'
 import useEditableRows from '../components/useEditableRows'
 import useUnsaved from '../components/useUnsaved'
 import { number, quantity } from '../format'
@@ -166,7 +167,8 @@ export default function Structures() {
       else { setSelected(null); setDraft(null); editor.reset() }
       setModal(null)
       setQuery((last) => ({ ...last }))
-      setMessage(typeof announcement === 'function' ? announcement(saved) : announcement)
+      setMessage({ text: typeof announcement === 'function' ? announcement(saved) : announcement,
+        persistent: typeof announcement === 'function' && saved?.draftRunExists })
     } catch (failure) {
       setError(failure.status === 403 ? { ...failure, code: 'POLICY_SAVE_FORBIDDEN' } : failure)
       if (!(modal === 'copy' && failure.code === 'DUPLICATE_NAME')) {
@@ -227,7 +229,7 @@ export default function Structures() {
       <InputField label="체계명" name="q" />
     </form>
     <ErrorNotice error={listingError} />
-    {message && <p role="status" className="border border-line bg-label p-2.5">{message}</p>}
+    <Toast persistent={message?.persistent} onClose={() => setMessage(null)}>{message?.text}</Toast>
     <MasterDetail master={<>
       <p className="text-xs text-tool">총 {number(visible.length)}건</p>
       {companyEmpty && <p role="status" className="border border-line bg-label p-3">급여 체계가 없어요.</p>}

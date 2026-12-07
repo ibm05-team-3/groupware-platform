@@ -4,6 +4,7 @@ import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 
 import { downloadBlob, payrollApi } from '../api'
 import { Badge, Button, Dialog, ErrorNotice, Metric, PageHeading, ReasonDialog, StepBar } from '../components/Controls'
 import { Grid } from '../components/Grid'
+import Toast from '../components/Toast'
 import { mustRefresh } from '../errors'
 import { number, percent, won } from '../format'
 import { amountMissingColumn, attendanceFields, basisColumns, exportReview, reviewTotal, runColumns } from './runGrid'
@@ -47,7 +48,7 @@ function ConfirmOverview({ run, lines, config }) {
     amountMissing: amountMissingColumn,
     attendanceMissing: { field: 'attendanceMissing', headerName: '근태', width: 120,
       cellRenderer: ({ value }) => value ? <Badge tone="warning">근태 누락</Badge> : '—' },
-    changeRate: { field: 'changeRate', headerName: '전월 대비', width: 130, valueFormatter: ({ value }) => percent(value) },
+    changeRate: { field: 'changeRate', headerName: '전월 대비', width: 130, type: 'number', valueFormatter: ({ value }) => percent(value) },
   }
   const warningColumns = [
     { field: 'empNo', headerName: '사번', width: 100 },
@@ -277,7 +278,7 @@ function RunDetail({ runId, runType }) {
     const api = grid.current?.api
     if (!api?.getEditingCells().length) return true
     api.stopEditing()
-    setNotice('편집을 마쳤어요. 변경 사항을 확인하고 다시 눌러 주세요.')
+    setNotice({ text: '편집을 마쳤어요. 변경 사항을 확인하고 다시 눌러 주세요.' })
     return false
   }
 
@@ -316,7 +317,7 @@ function RunDetail({ runId, runType }) {
   function requireSaved(action) {
     if (!finishEditing()) return
     if (changedCount) {
-      setNotice('먼저 변경 사항을 저장해 주세요.')
+      setNotice({ text: '먼저 변경 사항을 저장해 주세요.' })
       return
     }
     action()
@@ -381,7 +382,9 @@ function RunDetail({ runId, runType }) {
       ? warnings : config.warningCount(run.summary.warnings)} />
     <ErrorNotice error={error} />
     <ImportErrors error={error} />
-    {notice && <p role="status" className="border border-line bg-label px-3 py-2">{notice}</p>}
+    <Toast persistent={typeof notice === 'object'} onClose={() => setNotice('')}>
+      {typeof notice === 'object' ? notice.text : notice}
+    </Toast>
     {view === 'CONFIRMED' ? <ConfirmOverview run={run} lines={visibleLines} config={config} /> : <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="status" className="text-xs text-tool">

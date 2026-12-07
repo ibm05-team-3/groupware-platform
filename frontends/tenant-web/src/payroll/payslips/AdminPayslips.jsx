@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { payrollApi } from '../api'
 import { Badge, Button, Dialog, ErrorNotice, Field, inputClass, PageHeading } from '../components/Controls'
 import { Grid } from '../components/Grid'
+import Toast from '../components/Toast'
 import { currentMonth, number } from '../format'
 import { runTypeConfig } from '../runs/runTypeConfig'
 import PayslipDocument from './PayslipDocument'
@@ -56,15 +57,15 @@ function DeliveryHistory({ deliveries }) {
 }
 
 /** [발송 결과] 서버가 반환한 성공·실패 건수와 실패한 대상의 사번·사유를 안내한다. */
-function SendOutcome({ outcome }) {
+function SendOutcome({ outcome, onClose }) {
   if (!outcome) return null
   const { sent, failed, failures } = outcome
-  return <div role="status" className="space-y-1 border border-line bg-label p-3">
+  return <Toast persistent={failed > 0} onClose={onClose}>
     <p>발송 {number(sent)}건 · 실패 {number(failed)}건</p>
     {!!failures.length && <ul className="list-disc pl-5">
       {failures.map(({ empNo, reason }, index) => <li key={index}>{empNo || '사번 미확인'} · {reason || '사유 미확인'}</li>)}
     </ul>}
-  </div>
+  </Toast>
 }
 
 /** [급여 명세서] 정산 화면에서 받은 귀속월을 관리자 목록의 첫 조회 조건으로 쓴다. */
@@ -136,7 +137,7 @@ function AdminPayslipList({ initialMonth, initialRunType }) {
     const form = new FormData(event.currentTarget)
     setChecked(new Set())
     setCurrent(null)
-    setOutcome(null)
+    setOutcome((previous) => previous?.failed ? previous : null)
     setQuery({ ...query, ...Object.fromEntries(form), q: String(form.get('q')).trim(), page: 0 })
   }
 
@@ -205,7 +206,7 @@ function AdminPayslipList({ initialMonth, initialRunType }) {
       <Field label="이름·사번"><input name="q" className={inputClass} /></Field>
     </form>
     {!loading && <ErrorNotice error={response.error} />}
-    <SendOutcome outcome={outcome} />
+    <SendOutcome outcome={outcome} onClose={() => setOutcome(null)} />
     <div role="status" className="flex flex-wrap items-center gap-2 text-tool">
       <span>{loading ? '조회 중…' : '총 ' + number(result?.totalElements ?? 0) + '건'}</span>
       {result?.totalPages > 1 && <span className="text-xs">현재 페이지</span>}

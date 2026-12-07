@@ -15,6 +15,18 @@
   --ag-selected-row-background-color: color-mix(in srgb, var(--color-brand) 9%, var(--color-white));
 }
 .payroll-grid-empty { --ag-auto-height-min-body-height: 80px; }
+.payroll-grid-scroll {
+  height: min(var(--payroll-grid-content), max(16rem, calc(100dvh - var(--payroll-grid-top, 0px) - 3.5rem)));
+}
+.payroll-grid .ag-cell-value,
+.payroll-grid .ag-cell-wrapper {
+  vertical-align: middle;
+}
+.payroll-grid .payroll-cell-center > .ag-cell-wrapper {
+  justify-content: center;
+  align-items: center;
+}
+.payroll-grid .payroll-cell-center input[type="checkbox"] { vertical-align: middle; }
 .payroll-grid .ag-cell, .payroll-grid .ag-header-cell, .payroll-grid .ag-header-group-cell {
   border-right: 1px solid var(--color-line);
 }

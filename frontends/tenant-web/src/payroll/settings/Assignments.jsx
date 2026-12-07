@@ -4,6 +4,7 @@ import { Badge, Button, Dialog, ErrorNotice, Metric, PageHeading } from '../comp
 import { Grid } from '../components/Grid'
 import MasterDetail from '../components/MasterDetail'
 import Tabs from '../components/Tabs'
+import Toast from '../components/Toast'
 import useUnsaved from '../components/useUnsaved'
 import { currentMonth, number, won } from '../format'
 import { CheckField, InputField, SelectField, ValidationFields } from './FormFields'
@@ -324,7 +325,7 @@ export default function Assignments() {
       <InputField label="이름·사번" name="q" />
     </form>
     <ErrorNotice error={employeeError(result?.error)} />
-    {message && <p role="status" className="border border-line bg-label p-2.5">{message}</p>}
+    <Toast onClose={() => setMessage('')}>{message}</Toast>
     <MasterDetail master={<>
       <p className="text-xs text-tool">총 {number(result?.value?.totalElements ?? 0)}명</p>
       <Grid label="직원별 급여 목록" loading={!result} rows={rows.map((row) => ({ ...row, current: row.employeeId === selected }))} columns={columns}

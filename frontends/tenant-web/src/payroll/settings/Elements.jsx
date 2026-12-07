@@ -5,6 +5,7 @@ import { Button, ErrorNotice, PageHeading } from '../components/Controls'
 import EditableGrid from '../components/EditableGrid'
 import useEditableRows from '../components/useEditableRows'
 import useUnsaved from '../components/useUnsaved'
+import Toast from '../components/Toast'
 import { number, quantity } from '../format'
 import { InputField, SelectField } from './FormFields'
 import { calculations, categories, elementKinds, moneyValue } from './options'
@@ -157,7 +158,7 @@ export default function Elements() {
       <InputField label="항목명·코드" name="q" />
     </form>
     <ErrorNotice error={error} />
-    {message && <p role="status" className="border border-line bg-label p-2">{message}</p>}
+    <Toast onClose={() => setMessage('')}>{message}</Toast>
     <div className="flex justify-between gap-2 text-xs">
       <span>{loading ? '조회 중…' : '총 ' + number(editor.rows.length) + '건'}</span>
       {editor.changes.length > 0 && <strong className="text-check">변경 {editor.changes.length}건 · 추가 {counts[0]} · 수정 {counts[1]} · 삭제 {counts[2]}</strong>}
