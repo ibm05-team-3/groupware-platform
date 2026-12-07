@@ -136,7 +136,7 @@ function normalizeMembers(body) {
     if (!raw || typeof raw !== 'object') continue
     const email = textOf(raw.email)
     const userId = textOf(raw.userId, raw.user_id)
-    if (!email || !userId) continue
+    if (!userId) continue
     rows.push({ email, userId })
   }
   return rows

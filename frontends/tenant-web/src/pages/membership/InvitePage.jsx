@@ -457,13 +457,13 @@ function InvitePage() {
                 <th className="border border-line px-2 py-1.5">사번</th>
                 <th className="border border-line px-2 py-1.5">성명</th>
                 <th className="border border-line px-2 py-1.5">부서</th>
-                <th className="border border-line px-2 py-1.5">이메일</th>
+                <th className="border border-line px-2 py-1.5">가입자id</th>
                 <th className="border border-line px-2 py-1.5">액션</th>
                 <th className="border border-line px-2 py-1.5">현재 상태</th>
               </tr>
             ) : (
               <tr className="bg-[#f3f5f9] text-center text-[11px] font-semibold text-tool">
-                <th className="border border-line px-2 py-1.5">이메일</th>
+                <th className="border border-line px-2 py-1.5">가입자id</th>
                 <th className="border border-line px-2 py-1.5">직원</th>
                 <th className="border border-line px-2 py-1.5">액션</th>
                 <th className="border border-line px-2 py-1.5">현재 상태</th>

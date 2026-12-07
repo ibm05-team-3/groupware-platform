@@ -10,10 +10,17 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import com.goodlifecoder.groupware.security.jwt.AccessTokenClaims;
+import com.goodlifecoder.groupware.security.jwt.AccessTokenProvider;
+import com.goodlifecoder.groupware.security.jwt.TokenContext;
 import com.goodlifecoder.groupware.tenant.repository.InvitationRepository;
+import com.goodlifecoder.groupware.tenant.service.InvitedEmployeeService.EmployeeLinkException;
 import com.goodlifecoder.groupware.tenant.service.InvitedEmployeeService.ForbiddenException;
 import com.goodlifecoder.groupware.tenant.service.InvitedEmployeeService.InvalidUserIdException;
 import java.net.ConnectException;
@@ -42,8 +49,9 @@ class InvitedEmployeeServiceTest {
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer hr = MockRestServiceServer.bindTo(builder).build();
     private final InvitationRepository invitations = org.mockito.Mockito.mock(InvitationRepository.class);
+    private final AccessTokenProvider tokens = org.mockito.Mockito.mock(AccessTokenProvider.class);
     private final InvitedEmployeeService service =
-            new InvitedEmployeeService(builder.baseUrl("http://hr-service").build(), invitations);
+            new InvitedEmployeeService(builder.baseUrl("http://hr-service").build(), invitations, tokens);
 
     @Test
     void forwardsTheAuthorizationAndUserId() {
@@ -134,6 +142,48 @@ class InvitedEmployeeServiceTest {
                 .isInstanceOf(InvalidUserIdException.class);
         assertThatThrownBy(() -> register(TENANT_ID, PERMISSIONS, null))
                 .isInstanceOf(InvalidUserIdException.class);
+
+        hr.verify();
+    }
+
+    @Test
+    void linkAcceptedAccountSendsATenantTokenForThatUser() {
+        when(tokens.issueAccessToken(eq(USER_ID), eq(new AccessTokenClaims(
+                TokenContext.TENANT, List.of(InvitedEmployeeService.HR_LINK_PERMISSION), TENANT_ID))))
+                .thenReturn("minted");
+        hr.expect(requestTo(HR_URL))
+                .andExpect(method(HttpMethod.PUT))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer minted"))
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("{\"userId\":\"" + USER_ID + "\"}", JsonCompareMode.STRICT))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        service.linkAcceptedAccount(TENANT_ID, 15L, UUID.fromString(USER_ID));
+
+        verify(invitations, never()).clearEmployeeId(any(), any());
+        hr.verify();
+    }
+
+    @Test
+    void linkAcceptedAccountRejectsWhenHrRefuses() {
+        when(tokens.issueAccessToken(eq(USER_ID), any())).thenReturn("minted");
+        hr.expect(requestTo(HR_URL)).andRespond(withStatus(HttpStatus.CONFLICT).body("{\"code\":\"USER_ALREADY_LINKED\"}"));
+
+        assertThatThrownBy(() -> service.linkAcceptedAccount(TENANT_ID, 15L, UUID.fromString(USER_ID)))
+                .isInstanceOfSatisfying(EmployeeLinkException.class, ex ->
+                        assertThat(ex.code()).isEqualTo(InvitedEmployeeService.EMPLOYEE_LINK_FAILED));
+
+        hr.verify();
+    }
+
+    @Test
+    void linkAcceptedAccountRejectsWhenHrCannotBeReached() {
+        when(tokens.issueAccessToken(eq(USER_ID), any())).thenReturn("minted");
+        hr.expect(requestTo(HR_URL)).andRespond(withException(new ConnectException("connection refused")));
+
+        assertThatThrownBy(() -> service.linkAcceptedAccount(TENANT_ID, 15L, UUID.fromString(USER_ID)))
+                .isInstanceOfSatisfying(EmployeeLinkException.class, ex ->
+                        assertThat(ex.code()).isEqualTo(InvitedEmployeeService.HR_UNAVAILABLE));
 
         hr.verify();
     }

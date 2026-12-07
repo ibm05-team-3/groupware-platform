@@ -23,12 +23,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 네이버 로그인과, OIDC 가 넘긴 프로필을 로컬 회원에 연결한다.
  * 처음이면 회원과 소셜 계정을 저장한다.
  * 이미 연결된 계정은 이후 로그인에서 프로필을 덮어쓰지 않는다.
- * 초대 토큰이 있으면 그 소셜 계정으로 로그인하고, 연결이 없으면 회원을 만든다.
+ * 초대 토큰이 있으면 초대 메일로 회원을 만들거나, 이미 연결된 소셜 계정이면 그 회원으로 로그인한다.
  *
  * @author 조휘재
  * 작성일: 2026-11-23
@@ -90,7 +91,10 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 .orElseGet(() -> createSocialUser(socialId, attributes));
     }
 
-    /** 초대 수락 토큰이 있으면 그 소셜 계정으로 로그인한다. 연결이 없으면 회원을 만든다. */
+    /**
+     * 초대 수락 토큰이 있으면 초대 메일로 회원을 만들거나 그 회원에 소셜 계정을 붙인다.
+     * 소셜 계정이 이미 있으면 그 회원으로 로그인한다.
+     */
     private CustomOAuth2User completeInvitationLogin(
             String invitationToken,
             UserSocialAccountId socialId,
@@ -98,12 +102,23 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     ) {
         InvitationEntity invitation = invitationTokens.findUsable(invitationToken)
                 .orElseThrow(() -> new OAuth2AuthenticationException("초대 토큰이 없거나 이미 수락한 초대입니다."));
-        if (SignupService.normalizeEmail(invitation.getEmail()).isBlank()) {
+        String email = SignupService.normalizeEmail(invitation.getEmail());
+        if (email.isBlank()) {
             throw new OAuth2AuthenticationException("초대 토큰이 없거나 이미 수락한 초대입니다.");
         }
-        return socialAccountRepository.findById(socialId)
-                .map(account -> new CustomOAuth2User(attributes, account.getUser()))
-                .orElseGet(() -> createSocialUser(socialId, attributes));
+        Optional<UserSocialAccountEntity> linked = socialAccountRepository.findById(socialId);
+        if (linked.isPresent()) {
+            return new CustomOAuth2User(attributes, linked.get().getUser());
+        }
+        UserEntity user = userRepository.findByEmail(email).orElseGet(() -> userRepository.save(UserEntity.builder()
+                .email(email)
+                .enabled(true)
+                .build()));
+        socialAccountRepository.save(UserSocialAccountEntity.builder()
+                .id(socialId)
+                .user(user)
+                .build());
+        return new CustomOAuth2User(attributes, user);
     }
 
     /** 확인된 루트 가입 이메일로 회원을 만들거나 소셜 계정을 붙인다. */

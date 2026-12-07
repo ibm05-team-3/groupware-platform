@@ -2,8 +2,12 @@ package com.goodlifecoder.groupware.tenant.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.goodlifecoder.groupware.security.jwt.AccessTokenClaims;
+import com.goodlifecoder.groupware.security.jwt.AccessTokenProvider;
+import com.goodlifecoder.groupware.security.jwt.TokenContext;
 import com.goodlifecoder.groupware.tenant.repository.InvitationRepository;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
@@ -24,15 +28,45 @@ import org.springframework.web.client.RestClientException;
 public class InvitedEmployeeService {
 
     static final String REGISTER_PERMISSION = "user:registerInvitedEmployee";
+    static final String HR_LINK_PERMISSION = "hr:registerInvitedEmployee";
+    static final String HR_UNAVAILABLE = "HR_UNAVAILABLE";
+    static final String EMPLOYEE_LINK_FAILED = "EMPLOYEE_LINK_FAILED";
     private static final String SERVICE_WILDCARD = "user:*";
+    private static final String BEARER_PREFIX = "Bearer ";
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final RestClient hrServiceRestClient;
     private final InvitationRepository invitations;
+    private final AccessTokenProvider accessTokenProvider;
 
-    public InvitedEmployeeService(RestClient hrServiceRestClient, InvitationRepository invitations) {
+    public InvitedEmployeeService(
+            RestClient hrServiceRestClient,
+            InvitationRepository invitations,
+            AccessTokenProvider accessTokenProvider
+    ) {
         this.hrServiceRestClient = hrServiceRestClient;
         this.invitations = invitations;
+        this.accessTokenProvider = accessTokenProvider;
+    }
+
+    /**
+     * 수락한 계정을 초대에 지정한 직원에 연결한다.
+     * 인사 서비스는 회사 토큰의 hr:registerInvitedEmployee 만 받는다.
+     * 수락 세션에는 그 토큰이 없어서, 이 계정으로 연결용 토큰을 만들어 넘긴다.
+     */
+    public void linkAcceptedAccount(UUID tenantId, long employeeId, UUID userId) {
+        String token = accessTokenProvider.issueAccessToken(
+                userId.toString(),
+                new AccessTokenClaims(TokenContext.TENANT, List.of(HR_LINK_PERMISSION), tenantId));
+        ResponseEntity<byte[]> response;
+        try {
+            response = forward(employeeId, userId.toString(), BEARER_PREFIX + token);
+        } catch (RestClientException ex) {
+            throw new EmployeeLinkException(HR_UNAVAILABLE);
+        }
+        if (!response.getStatusCode().is2xxSuccessful()) {
+            throw new EmployeeLinkException(EMPLOYEE_LINK_FAILED);
+        }
     }
 
     /**
@@ -118,5 +152,19 @@ public class InvitedEmployeeService {
 
     /** userId 가 없거나 UUID 가 아니다. */
     public static class InvalidUserIdException extends RuntimeException {
+    }
+
+    /** 직원 계정 연결이 되지 않았다. 수락은 소속을 만들지 않고 초대를 남긴다. */
+    public static class EmployeeLinkException extends RuntimeException {
+
+        private final String code;
+
+        public EmployeeLinkException(String code) {
+            this.code = code;
+        }
+
+        public String code() {
+            return code;
+        }
     }
 }

@@ -26,6 +26,7 @@ import com.goodlifecoder.groupware.tenant.service.InvitationService.InvalidInvit
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MailDisabledException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MissingAccountException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationForbiddenException;
+import com.goodlifecoder.groupware.tenant.service.InvitedEmployeeService.EmployeeLinkException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
@@ -193,6 +194,17 @@ class InvitationControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(response.getBody()).isEqualTo(Map.of("code", "TENANT_SUSPENDED"));
+    }
+
+    @Test
+    void acceptMapsAnEmployeeLinkFailure() {
+        when(invitationService.accept(USER_ID, "raw-token"))
+                .thenThrow(new EmployeeLinkException("EMPLOYEE_LINK_FAILED"));
+
+        ResponseEntity<?> response = controller.accept(signedIn(), new InvitationAcceptRequest("raw-token"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getBody()).isEqualTo(Map.of("code", "EMPLOYEE_LINK_FAILED"));
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.goodlifecoder.groupware.tenant.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
@@ -32,6 +33,7 @@ import com.goodlifecoder.groupware.tenant.service.InvitationService.InvalidInvit
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MailDisabledException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MissingAccountException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationForbiddenException;
+import com.goodlifecoder.groupware.tenant.service.InvitedEmployeeService.EmployeeLinkException;
 import com.goodlifecoder.groupware.user.entity.UserEntity;
 import com.goodlifecoder.groupware.user.repository.UserRepository;
 import java.net.URLDecoder;
@@ -60,6 +62,7 @@ class InvitationServiceTest {
     private final InvitationRepository invitations = org.mockito.Mockito.mock(InvitationRepository.class);
     private final InvitationMailSender mail = org.mockito.Mockito.mock(InvitationMailSender.class);
     private final InvitationTokens tokens = org.mockito.Mockito.mock(InvitationTokens.class);
+    private final InvitedEmployeeService invitedEmployees = org.mockito.Mockito.mock(InvitedEmployeeService.class);
 
     @BeforeEach
     void noExistingInvite() {
@@ -217,8 +220,27 @@ class InvitationServiceTest {
         assertThat(stored.getValue().getStatus()).isEqualTo(MembershipStatus.ACTIVE);
         assertThat(stored.getValue().getId()).isEqualTo(new UserTenantMembershipId(ACCEPTOR_ID, TENANT_ID));
         verify(users, never()).findByEmail(any());
+        verify(invitedEmployees).linkAcceptedAccount(TENANT_ID, 15L, ACCEPTOR_ID);
         verify(invitations).delete(invitation);
+        verify(invitations).clearEmployeeId(TENANT_ID, 15L);
         verify(mail, never()).send(any(), any());
+    }
+
+    @Test
+    void acceptKeepsTheInviteWhenTheEmployeeLinkFails() {
+        InvitationEntity invitation = pendingInvite("person@example.com", 15L);
+        when(tokens.findUsable(RAW_TOKEN)).thenReturn(Optional.of(invitation));
+        when(users.findById(ACCEPTOR_ID)).thenReturn(Optional.of(account("person@example.com")));
+        when(memberships.findByIdUserIdAndIdTenantId(ACCEPTOR_ID, TENANT_ID)).thenReturn(Optional.empty());
+        org.mockito.Mockito.doThrow(new EmployeeLinkException(InvitedEmployeeService.HR_UNAVAILABLE))
+                .when(invitedEmployees).linkAcceptedAccount(TENANT_ID, 15L, ACCEPTOR_ID);
+
+        assertThatThrownBy(() -> service(true).accept(ACCEPTOR_ID, RAW_TOKEN))
+                .isInstanceOf(EmployeeLinkException.class);
+
+        verify(memberships, never()).saveAndFlush(any());
+        verify(invitations, never()).delete(any());
+        verify(invitations, never()).clearEmployeeId(any(), any());
     }
 
     @Test
@@ -282,8 +304,10 @@ class InvitationServiceTest {
         TenantResponse joined = service(true).accept(ACCEPTOR_ID, RAW_TOKEN);
 
         assertThat(joined).isEqualTo(new TenantResponse("아크미", "acme"));
+        verify(invitedEmployees).linkAcceptedAccount(TENANT_ID, 15L, ACCEPTOR_ID);
         verify(memberships).saveAndFlush(any());
         verify(invitations).delete(invitation);
+        verify(invitations).clearEmployeeId(TENANT_ID, 15L);
     }
 
     @Test
@@ -296,8 +320,10 @@ class InvitationServiceTest {
         TenantResponse joined = service(true).accept(ACCEPTOR_ID, RAW_TOKEN);
 
         assertThat(joined).isEqualTo(new TenantResponse("아크미", "acme"));
+        verify(invitedEmployees, never()).linkAcceptedAccount(any(), anyLong(), any());
         verify(memberships).saveAndFlush(any());
         verify(invitations).delete(invitation);
+        verify(invitations, never()).clearEmployeeId(any(), any());
     }
 
     @Test
@@ -434,7 +460,8 @@ class InvitationServiceTest {
                 mailEnabled, "roomlink@gmail.com", "Groupware", Duration.ofMinutes(30));
         AppProperties appProperties = new AppProperties(
                 new AppProperties.TenantWeb("http://localhost:5173/"), null);
-        return new InvitationService(properties, users, memberships, invitations, mail, tokens, appProperties);
+        return new InvitationService(
+                properties, users, memberships, invitations, mail, tokens, appProperties, invitedEmployees);
     }
 
     private static UserEntity account(String email) {

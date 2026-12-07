@@ -45,6 +45,7 @@ function acceptMessage(code, status) {
   if (code === 'EMAIL_MISMATCH') return '로그인한 계정이 초대 메일과 다릅니다.'
   if (code === 'TENANT_SUSPENDED') return '지금은 이 회사에 들어갈 수 없습니다.'
   if (code === 'ALREADY_MEMBER' || status === 409) return 'already'
+  if (code === 'HR_UNAVAILABLE' || code === 'EMPLOYEE_LINK_FAILED') return '직원에 계정을 연결하지 못했습니다.'
   if (status === 401) return 'session'
   return '초대 수락에 실패했습니다.'
 }

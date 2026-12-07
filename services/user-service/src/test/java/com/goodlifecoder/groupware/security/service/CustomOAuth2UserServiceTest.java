@@ -8,6 +8,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.mockito.ArgumentCaptor;
+
 import com.goodlifecoder.groupware.security.entity.CustomOAuth2User;
 import com.goodlifecoder.groupware.security.oauth.InvitationOAuth;
 import com.goodlifecoder.groupware.security.oauth.RootSignupOAuth;
@@ -66,25 +68,45 @@ class CustomOAuth2UserServiceTest {
     }
 
     @Test
-    void invitationLoginCreatesAnAccountWhenTheProviderEmailDiffers() {
+    void invitationLoginStoresTheInvitationEmailWhenTheProviderEmailDiffers() {
         invitationToken();
-        UserEntity created = UserEntity.builder().id(USER_ID).enabled(true).build();
         when(invitationTokens.findUsable(RAW_TOKEN))
                 .thenReturn(Optional.of(InvitationEntity.builder().email("person@example.com").build()));
         when(socialAccounts.findById(any())).thenReturn(Optional.empty());
-        when(users.save(any())).thenReturn(created);
+        when(users.findByEmail("person@example.com")).thenReturn(Optional.empty());
+        when(users.save(any())).thenAnswer(invocation -> {
+            UserEntity saved = invocation.getArgument(0);
+            return UserEntity.builder().id(USER_ID).email(saved.getEmail()).enabled(true).build();
+        });
 
         CustomOAuth2User loggedIn = service.loadLinkedUser(
                 "google", Map.of("sub", PROVIDER_ID, "email", "other@gmail.com"));
 
+        ArgumentCaptor<UserEntity> stored = ArgumentCaptor.forClass(UserEntity.class);
+        verify(users).save(stored.capture());
+        assertThat(stored.getValue().getEmail()).isEqualTo("person@example.com");
         assertThat(loggedIn.getName()).isEqualTo(USER_ID.toString());
-        verify(users).save(any());
         verify(socialAccounts).save(any());
-        verify(users, never()).findByEmail(any());
     }
 
     @Test
-    void invitationLoginUsesTheLinkedAccountWhenItsEmailDiffers() {
+    void invitationLoginLinksTheAccountThatAlreadyHasTheInvitationEmail() {
+        invitationToken();
+        UserEntity existing = UserEntity.builder().id(USER_ID).email("person@example.com").build();
+        when(invitationTokens.findUsable(RAW_TOKEN))
+                .thenReturn(Optional.of(InvitationEntity.builder().email("person@example.com").build()));
+        when(socialAccounts.findById(any())).thenReturn(Optional.empty());
+        when(users.findByEmail("person@example.com")).thenReturn(Optional.of(existing));
+
+        CustomOAuth2User loggedIn = service.loadLinkedUser("google", Map.of("sub", PROVIDER_ID));
+
+        assertThat(loggedIn.getName()).isEqualTo(USER_ID.toString());
+        verify(users, never()).save(any());
+        verify(socialAccounts).save(any());
+    }
+
+    @Test
+    void invitationLoginUsesTheMemberAlreadyLinkedToTheSocialAccount() {
         invitationToken();
         UserEntity user = UserEntity.builder().id(USER_ID).email("other@gmail.com").build();
         when(invitationTokens.findUsable(RAW_TOKEN))
@@ -96,22 +118,6 @@ class CustomOAuth2UserServiceTest {
 
         assertThat(loggedIn.getName()).isEqualTo(USER_ID.toString());
         assertThat(user.getEmail()).isEqualTo("other@gmail.com");
-        verify(users, never()).save(any());
-        verify(socialAccounts, never()).save(any());
-    }
-
-    @Test
-    void invitationLoginUsesALinkedAccountWithoutAnEmail() {
-        invitationToken();
-        UserEntity blank = UserEntity.builder().id(USER_ID).build();
-        when(invitationTokens.findUsable(RAW_TOKEN))
-                .thenReturn(Optional.of(InvitationEntity.builder().email("person@example.com").build()));
-        when(socialAccounts.findById(any())).thenReturn(Optional.of(linked(blank)));
-
-        CustomOAuth2User loggedIn = service.loadLinkedUser("google", Map.of("sub", PROVIDER_ID));
-
-        assertThat(loggedIn.getName()).isEqualTo(USER_ID.toString());
-        assertThat(blank.getEmail()).isNull();
         verify(users, never()).save(any());
         verify(socialAccounts, never()).save(any());
     }

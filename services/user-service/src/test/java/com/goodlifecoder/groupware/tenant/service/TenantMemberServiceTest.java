@@ -41,8 +41,22 @@ class TenantMemberServiceTest {
 
         assertThat(response).containsExactly(
                 new TenantMemberResponse(MEMBER_ID, "person@example.com"),
-                new TenantMemberResponse(CALLER_ID, "admin@example.com"));
+                new TenantMemberResponse(CALLER_ID, "admin@example.com"),
+                new TenantMemberResponse(
+                        UUID.fromString("00000000-0000-0000-0000-0000000000cc"),
+                        "00000000-0000-0000-0000-0000000000cc"));
         verify(memberships).findWithUserByTenantId(TENANT_ID);
+    }
+
+    @Test
+    void usesUsersIdWhenTheEmailIsBlank() {
+        UUID blankId = UUID.fromString("00000000-0000-0000-0000-0000000000cc");
+        when(memberships.findByIdUserIdAndIdTenantId(CALLER_ID, TENANT_ID)).thenReturn(Optional.of(caller()));
+        when(memberships.findWithUserByTenantId(TENANT_ID)).thenReturn(List.of(
+                member(blankId, "  ", MembershipStatus.ACTIVE)));
+
+        assertThat(service.list(CALLER_ID, TENANT_ID, PERMISSIONS))
+                .containsExactly(new TenantMemberResponse(blankId, blankId.toString()));
     }
 
     @Test

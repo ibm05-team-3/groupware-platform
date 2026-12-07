@@ -16,6 +16,7 @@ import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationNo
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MailDisabledException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MissingAccountException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationForbiddenException;
+import com.goodlifecoder.groupware.tenant.service.InvitedEmployeeService.EmployeeLinkException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
@@ -127,6 +128,7 @@ public class InvitationController {
     /**
      * 로그인된 계정이 초대 토큰으로 멤버십을 받는다.
      * 세션이 없으면 401, 토큰이 없으면 400, 이메일이 다르면 403, 이미 소속이면 409.
+     * 지정 직원 연결이 실패하면 503 이고 초대는 남는다.
      */
     @PostMapping("/user/invitations/accept")
     public ResponseEntity<?> accept(
@@ -155,6 +157,8 @@ public class InvitationController {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("code", "ALREADY_MEMBER"));
         } catch (InactiveTenantException ex) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("code", "TENANT_SUSPENDED"));
+        } catch (EmployeeLinkException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("code", ex.code()));
         }
     }
 }

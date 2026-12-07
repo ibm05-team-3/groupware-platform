@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 직원 초대와 수락.
  * 초대는 링크만 보내고, 수락은 로그인된 계정에 멤버십을 붙인다.
+ * 초대에 직원이 있으면 그 직원에 계정을 연결한다.
  */
 @Slf4j
 @Service
@@ -44,6 +45,7 @@ public class InvitationService {
     private final InvitationMailSender invitationMailSender;
     private final InvitationTokens invitationTokens;
     private final AppProperties appProperties;
+    private final InvitedEmployeeService invitedEmployees;
 
     static final String CREATE_PERMISSION = "user:createInvitation";
     static final String DELETE_PERMISSION = "user:deleteInvitation";
@@ -113,7 +115,8 @@ public class InvitationService {
     /**
      * 로그인된 계정으로 초대를 수락한다.
      * 테넌트는 초대 행에 있다.
-     * 멤버십만 만들고 역할과 employees.user_id 는 만들지 않는다. 세션 토큰도 바꾸지 않는다.
+     * 직원이 지정되어 있으면 그 직원에 이 계정을 연결한 뒤에 소속을 만든다.
+     * 연결이 실패하면 소속을 만들지 않고 초대를 남긴다. 세션 토큰은 바꾸지 않는다.
      */
     @Transactional
     public TenantResponse accept(UUID userId, String rawToken) {
@@ -130,6 +133,10 @@ public class InvitationService {
         if (memberships.findByIdUserIdAndIdTenantId(user.getId(), tenant.getId()).isPresent()) {
             throw new AlreadyMemberException();
         }
+        Long employeeId = invitation.getEmployeeId();
+        if (employeeId != null) {
+            invitedEmployees.linkAcceptedAccount(tenant.getId(), employeeId, user.getId());
+        }
         try {
             memberships.saveAndFlush(UserTenantMembershipEntity.builder()
                     .id(new UserTenantMembershipId(user.getId(), tenant.getId()))
@@ -142,6 +149,9 @@ public class InvitationService {
             throw new AlreadyMemberException();
         }
         invitations.delete(invitation);
+        if (employeeId != null) {
+            invitations.clearEmployeeId(tenant.getId(), employeeId);
+        }
         return new TenantResponse(tenant.getName(), tenant.getSlug());
     }
 
