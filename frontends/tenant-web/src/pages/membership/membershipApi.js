@@ -28,6 +28,8 @@ function messageFor(status, code) {
   if (code === 'INVITATION_NOT_FOUND') return '초대를 찾지 못했습니다.'
   if (code === 'EMPLOYEE_NOT_FOUND') return '직원을 찾지 못했습니다.'
   if (code === 'ROOT_MEMBER') return '테넌트를 만든 가입자는 제거할 수 없습니다.'
+  if (code === 'ROOT_ADMIN') return '테넌트를 만든 가입자의 관리자 역할은 뺄 수 없습니다.'
+  if (code === 'INVALID_ROLE') return '부여할 수 없는 역할입니다.'
   if (code === 'MAIL_DISABLED') return '지금은 초대 메일을 보낼 수 없습니다.'
   if (code === 'MAIL_SEND_FAILED') return '초대 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.'
   if (code === 'HR_UNAVAILABLE') return '인사 서비스에 연결하지 못했습니다. 가입은 그대로 두었습니다.'
@@ -135,7 +137,16 @@ function normalizeMembers(body) {
     const email = textOf(raw.email)
     const userId = textOf(raw.userId, raw.user_id)
     if (!userId) continue
-    rows.push({ email, userId })
+    const roles = Array.isArray(raw.roles)
+      ? raw.roles.filter((code) => typeof code === 'string' && code.trim()).map((code) => code.trim())
+      : []
+    rows.push({
+      email,
+      userId,
+      root: raw.root === true,
+      roles,
+      createdAt: textOf(raw.createdAt, raw.created_at),
+    })
   }
   return rows
 }
@@ -193,6 +204,39 @@ export function assignEmployee({ employeeId, userId }) {
 /** 직원에 연결된 계정을 끊는다. 가입은 남기고 그 테넌트의 직원 역할만 뺀다. */
 export function unassignEmployee(employeeId) {
   return request(`/user-service/user/employees/${employeeId}/user-id`, { method: 'DELETE' })
+}
+
+/** 가입자와 직원 이름을 받아 역할 배정 화면을 채운다. 직원은 이름 매칭을 위해 페이지를 이어서 받는다. */
+export async function loadRoleAssignments() {
+  const membersBody = await request('/user-service/user/memberships')
+  const members = normalizeMembers(membersBody)
+  const employees = []
+  let missingUserLink = false
+  let page = 0
+  let totalPages = 1
+  do {
+    const body = await request(`/user-service/user/employees?page=${page}`)
+    const normalized = normalizeEmployees(body)
+    employees.push(...normalized.employees)
+    missingUserLink = missingUserLink || normalized.missingUserLink
+    totalPages = pageNumber(body?.totalPages, employees.length === 0 ? 0 : 1)
+    page += 1
+  } while (page < totalPages && page < 20)
+  return { members, employees, missingUserLink }
+}
+
+/** 가입자에게 테넌트 역할을 붙인다. 이미 있으면 그대로 둔다. */
+export function grantTenantRole(userId, roleCode) {
+  return request(`/user-service/user/memberships/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleCode)}`, {
+    method: 'PUT',
+  })
+}
+
+/** 가입자에게서 테넌트 역할을 뺀다. 루트의 관리자 역할은 거절된다. */
+export function revokeTenantRole(userId, roleCode) {
+  return request(`/user-service/user/memberships/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleCode)}`, {
+    method: 'DELETE',
+  })
 }
 
 /** 가입자를 테넌트에서 뺀다. 배정된 경우에는 직원 번호를 함께 보낸다. */

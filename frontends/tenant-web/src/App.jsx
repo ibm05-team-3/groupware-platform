@@ -9,6 +9,7 @@ import SubdomainPage from './pages/SubdomainPage'
 import HelloPage from './pages/HelloPage'
 import MembershipLayout from './pages/membership/MembershipLayout'
 import InvitePage from './pages/membership/InvitePage'
+import PermissionAssignPage from './pages/membership/PermissionAssignPage'
 import { tenantSlug } from './tenantHost'
 import LoginPage from './pages/user/LoginPage'
 import SignupPage from './pages/user/SignupPage'
@@ -64,6 +65,7 @@ function SubdomainApp() {
           </Route>
           <Route path="/iam" element={<MembershipLayout />}>
             <Route index element={<InvitePage />} />
+            <Route path="permissions" element={<PermissionAssignPage />} />
           </Route>
           <Route path="*" element={<SubdomainPage />} />
         </Routes>

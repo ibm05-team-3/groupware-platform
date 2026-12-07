@@ -15,6 +15,12 @@ function MembershipLayout() {
             >
               초대하기
             </NavLink>
+            <NavLink
+              to="/iam/permissions"
+              className={({ isActive }) => (isActive ? 'menu-item active' : 'menu-item')}
+            >
+              역할 배정
+            </NavLink>
           </div>
         </nav>
       </aside>
