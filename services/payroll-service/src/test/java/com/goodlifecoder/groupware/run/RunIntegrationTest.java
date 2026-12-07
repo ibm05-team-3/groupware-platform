@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import org.hamcrest.Matchers;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,7 +52,8 @@ class RunIntegrationTest {
   private static final UUID ACTOR = UUID.fromString("33333333-3333-3333-3333-333333333333");
   private static final PayrollPostgresTestSupport DB = new PayrollPostgresTestSupport("gp37");
   private static final String[] PERMISSIONS = {"payroll:getRuns", "payroll:createRun", "payroll:editRun",
-      "payroll:confirmRun", "payroll:previewCalculation"};
+      "payroll:confirmRun", "payroll:previewCalculation", "payroll:issuePayslips", "payroll:getPayslips",
+      "payroll:sendPayslips", "payroll:getMyPayslips", "payroll:getReports", "payroll:getDashboard"};
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   @Autowired WebApplicationContext context;
@@ -69,7 +71,7 @@ class RunIntegrationTest {
   @BeforeEach
   void setup() {
     mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-    for (String table : List.of("payroll_run_line_items", "payroll_run_step_logs", "payroll_run_lines",
+    for (String table : List.of("payroll_payslip_deliveries", "payroll_payslips", "payroll_run_line_items", "payroll_run_step_logs", "payroll_run_lines",
         "payroll_runs", "payroll_assignment_items", "payroll_assignments", "payroll_structure_items", "payroll_structures")) {
       jdbc.update("DELETE FROM " + table + " WHERE tenant_id = ?", TENANT);
     }
@@ -295,6 +297,207 @@ class RunIntegrationTest {
       assertThat(List.of(results.get(0).get(), results.get(1).get())).containsExactlyInAnyOrder(200, 409);
     }
     perform(get(path(run, ""))).andExpect(jsonPath("$.stepLogs.length()").value(1));
+  }
+
+  @Test
+  void extraValidatesFieldsAndTenantAndAllocatesNames() throws Exception {
+    assignment(structure("MONTHLY", 21, "NEXT_MONTH_05", "Extra", "BASE_PAY"), 1001, "MONTHLY", 3_000_000);
+    code(send(PATH, Map.of("runType", "EXTRA", "payMonth", "2026-12")), 400, "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[*].field", Matchers.contains("extraKind", "payDate", "elementIds")));
+    code(send(PATH, Map.of("runType", "REGULAR", "payMonth", "2026-12", "extraKind", "BONUS",
+        "elementIds", List.of(element("BASE_PAY")))), 400, "VALIDATION_FAILED");
+    code(extra("2026-12", "2026-12-25", element("BASE_PAY"), element("INCOME_TAX")), 400, "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].code").value("PAYMENT_ONLY"));
+    code(extra("2026-12", "2026-12-25", element("BASE_PAY"), element("BASE_PAY")), 400, "VALIDATION_FAILED");
+    code(extra("2026-12", "2026-12-25", Long.MAX_VALUE), 400, "VALIDATION_FAILED");
+    long other = jdbc.queryForObject("""
+        INSERT INTO payroll_elements(tenant_id, code, name, kind, category, calc_type)
+        VALUES (?, 'OTHER', 'Other company', 'PAYMENT', 'FIXED', 'FIXED') RETURNING id
+        """, Long.class, UUID.randomUUID());
+    code(extra("2026-12", "2026-12-25", other), 400, "VALIDATION_FAILED");
+    long empty = structure("MONTHLY", 1, "THIS_MONTH_25", "No employees", "BASE_PAY");
+    code(send(PATH, Map.of("runType", "EXTRA", "extraKind", "BONUS", "payMonth", "2026-12",
+        "payDate", "2026-12-25", "elementIds", List.of(element("BASE_PAY")), "structureId", empty)), 400, "VALIDATION_FAILED")
+        .andExpect(jsonPath("$.errors[0].field").value("targets"));
+
+    var created = extra("2026-12", "2026-12-25", element("OVERTIME")).andExpect(status().isCreated())
+        .andExpect(jsonPath("$.name").value("2026-12 상여"))
+        .andExpect(jsonPath("$.periodFrom").value("2026-12-01"))
+        .andExpect(jsonPath("$.periodTo").value("2026-12-31"))
+        .andExpect(jsonPath("$.elements.length()").value(4));
+    long id = json(created).path("runId").asLong();
+    assertThat(item(id, "연장근로수당").path("calcDetail").asString()).isEqualTo("담당자 입력");
+    assertThat(line(id, 1002).path("excludeReason").asString()).isEqualTo("미배정");
+    extra("2026-12", "2026-12-25", element("MEAL")).andExpect(status().isCreated())
+        .andExpect(jsonPath("$.name").value("2026-12 상여 (2)"));
+    perform(get(PATH).param("runType", "EXTRA")).andExpect(jsonPath("$.content.length()").value(2))
+        .andExpect(jsonPath("$.content[0].extraKind").value("BONUS"));
+    code(send(path(id, "/targets/reload"), Map.of()), 409, "NOT_SUPPORTED_FOR_EXTRA");
+  }
+
+  @Test
+  void extraCalculatesPreviewBasisAndPreservesInputWithoutAttendance() throws Exception {
+    assignment(structure("MONTHLY", 1, "THIS_MONTH_25", "Preview", "BASE_PAY"), 1001, "MONTHLY", 3_000_000);
+    long overtime = element("OVERTIME");
+    long meal = element("MEAL");
+    long id = json(extra("2026-12", "2026-12-25", overtime, meal)).path("runId").asLong();
+    code(move(id, "ATTENDANCE", "lock", null), 409, "STEP_ORDER_INVALID");
+    move(id, "TARGET", "lock", null).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVIEW"))
+        .andExpect(jsonPath("$.summary.warnings.amountMissing").value(1))
+        .andExpect(jsonPath("$.summary.prevTotalNet").value(Matchers.nullValue()));
+    code(move(id, "ATTENDANCE", "unlock", "단계 확인"), 409, "STEP_ORDER_INVALID");
+    code(confirm(id, false, null), 409, "UNRESOLVED_WARNINGS")
+        .andExpect(jsonPath("$.warnings.amountMissing").value(1));
+    code(confirm(id, true, null), 400, "REASON_REQUIRED");
+    code(changeLine(id, 1001, amounts(element("BASE_PAY"), 1)), 400, "VALIDATION_FAILED");
+    code(changeLine(id, 1001, amounts(overtime, -1)), 400, "VALIDATION_FAILED");
+    changeLine(id, 1001, Map.of("items", List.of(Map.of("elementId", overtime, "amount", 1_000_000),
+        Map.of("elementId", meal, "amount", 500_000)))).andExpect(status().isOk());
+    assertThat(item(id, "고용보험").path("amount").asLong()).isEqualTo(9_000);
+    assertThat(item(id, "소득세").path("amount").asLong()).isEqualTo(121_610);
+    assertThat(item(id, "지방소득세").path("amount").asLong()).isEqualTo(12_160);
+    assertThat(item(id, "연장근로수당").path("edited").asBoolean()).isFalse();
+    assertThat(line(id, 1001).path("items").size()).isEqualTo(5);
+    assertThat(line(id, 1001).path("attendanceMissing").asBoolean()).isFalse();
+    assertThat(line(id, 1001).path("changeRate").isNull()).isTrue();
+    code(changeLine(id, 1001, amounts(element("INCOME_TAX"), 1_000)), 400, "EDIT_REASON_REQUIRED");
+    changeLine(id, 1001, Map.of("items", List.of(Map.of("elementId", element("INCOME_TAX"), "amount", 1_000,
+        "editReason", "검토 반영")))).andExpect(status().isOk());
+    send(path(id, "/calculate"), Map.of("keepEdited", true)).andExpect(status().isOk());
+    assertThat(item(id, "소득세").path("amount").asLong()).isEqualTo(1_000);
+    send(path(id, "/calculate"), Map.of("keepEdited", false)).andExpect(status().isOk());
+    assertThat(item(id, "소득세").path("amount").asLong()).isEqualTo(121_610);
+    move(id, "TARGET", "unlock", "대상 재검토").andExpect(jsonPath("$.status").value("TARGET"));
+    move(id, "TARGET", "lock", null).andExpect(jsonPath("$.status").value("REVIEW"));
+    assertThat(item(id, "연장근로수당").path("amount").asLong()).isEqualTo(1_000_000);
+    assertThat(item(id, "식대").path("amount").asLong()).isEqualTo(500_000);
+
+    long zero = json(extra("2026-12", "2026-12-25", overtime)).path("runId").asLong();
+    move(zero, "TARGET", "lock", null).andExpect(status().isOk());
+    confirm(zero, true, "지급 대상 없음 확인").andExpect(jsonPath("$.status").value("CONFIRMED"));
+    long noRule = json(extra("2026-12", "2026-02-25", overtime)).path("runId").asLong();
+    code(move(noRule, "TARGET", "lock", null), 400, "RULE_NOT_FOUND");
+    perform(get(path(noRule, ""))).andExpect(jsonPath("$.status").value("TARGET"))
+        .andExpect(jsonPath("$.stepLogs").isEmpty());
+  }
+
+  @Test
+  void extraUsesConfirmedRegularAndFlowsToReportsDashboardAndMyPayslips() throws Exception {
+    long structure = structure("MONTHLY", 1, "THIS_MONTH_25", "Regular", "BASE_PAY");
+    assignment(structure, 1001, "MONTHLY", 4_000_000);
+    long regular = start(structure);
+    move(regular, "TARGET", "lock", null).andExpect(status().isOk());
+    changeLine(regular, 1001, Map.of("workDays", 20)).andExpect(status().isOk());
+    move(regular, "ATTENDANCE", "lock", null).andExpect(status().isOk());
+    confirm(regular, false, null).andExpect(status().isOk());
+    jdbc.update("UPDATE payroll_assignments SET base_amount = 3000000 WHERE tenant_id = ? AND employee_id = 1001", TENANT);
+
+    long overtime = element("OVERTIME");
+    long id = json(extra("2026-12", "2026-12-25", overtime)).path("runId").asLong();
+    move(id, "TARGET", "lock", null).andExpect(status().isOk());
+    changeLine(id, 1001, amounts(overtime, 1_000_000)).andExpect(status().isOk());
+    assertThat(item(id, "소득세").path("amount").asLong()).isEqualTo(139_510);
+    confirm(id, false, null).andExpect(status().isOk());
+    perform(get("/payroll/reports/ledger").param("fromMonth", "2026-12").param("toMonth", "2026-12"))
+        .andExpect(jsonPath("$.total.totalPayment").value(5_000_000))
+        .andExpect(jsonPath("$.rows[1].runType").value("EXTRA"))
+        .andExpect(jsonPath("$.rows[1].runName").value("2026-12 상여"));
+    perform(get("/payroll/reports/compare").param("baseMonth", "2026-12"))
+        .andExpect(jsonPath("$.summary.base.totalPayment").value(5_000_000));
+    perform(get("/payroll/reports/annual").param("year", "2026"))
+        .andExpect(jsonPath("$.rows[0].monthlyNet['2026-12']").value(4_837_540));
+    perform(get("/payroll/dashboard").param("month", "2026-12"))
+        .andExpect(jsonPath("$.currentRun.runId").value(regular))
+        .andExpect(jsonPath("$.kpi.totalLaborCost").value(5_000_000))
+        .andExpect(jsonPath("$.kpi.headcount").value(1))
+        .andExpect(jsonPath("$.trend[11].totalLaborCost").value(5_000_000))
+        .andExpect(jsonPath("$.byDepartment[0].totalLaborCost").value(5_000_000))
+        .andExpect(jsonPath("$.todo.openRuns[?(@.runType == 'EXTRA')].runId", Matchers.contains((int) id)));
+
+    long nextRegular = json(create("2027-01", structure)).path("runId").asLong();
+    perform(get(path(nextRegular, ""))).andExpect(jsonPath("$.summary.prevTotalNet").value(4_000_000));
+    move(nextRegular, "TARGET", "lock", null).andExpect(status().isOk());
+    changeLine(nextRegular, 1001, Map.of("workDays", 20)).andExpect(status().isOk());
+    move(nextRegular, "ATTENDANCE", "lock", null).andExpect(status().isOk());
+    assertThat(line(nextRegular, 1001).path("changeRate").decimalValue()).isEqualByComparingTo("-25");
+    // 시간 항목에 계산 근거가 없어도 입력 방식인 추가 급여의 발급에는 영향이 없다.
+    jdbc.update("""
+        UPDATE payroll_run_line_items SET calc_detail = NULL WHERE tenant_id = ? AND element_id = ?
+          AND line_id IN (SELECT id FROM payroll_run_lines WHERE tenant_id = ? AND run_id = ?)
+        """, TENANT, overtime, TENANT, id);
+    perform(post(path(id, "/payslips"))).andExpect(status().isOk()).andExpect(jsonPath("$.issued").value(1));
+    var page = json(perform(get("/payroll/payslips").param("runType", "EXTRA")));
+    long slip = page.path("content").path(0).path("payslipId").asLong();
+    assertThat(page.path("content").path(0).path("slipNo").asString()).isEqualTo("2026-12-E-000001");
+    perform(get("/payroll/payslips/" + slip)).andExpect(jsonPath("$.extraKind").value("BONUS"))
+        .andExpect(jsonPath("$.runName").value("2026-12 상여"))
+        .andExpect(jsonPath("$.attendance").value(Matchers.nullValue()));
+    send("/payroll/payslips/send", Map.of("payslipIds", List.of(slip), "channels", List.of("APP")))
+        .andExpect(status().isOk());
+    perform(get("/payroll/my-payslips").param("year", "2026"))
+        .andExpect(jsonPath("$.content[0].extraKind").value("BONUS"))
+        .andExpect(jsonPath("$.content[0].runType").value("EXTRA"));
+    perform(get(path(id, ""))).andExpect(jsonPath("$.status").value("SENT"));
+  }
+
+  @Test
+  void parallelExtraRunsShareNameAndPayslipSequences() throws Exception {
+    assignment(structure("MONTHLY", 1, "THIS_MONTH_25", "Parallel", "BASE_PAY"), 1001, "MONTHLY", 3_000_000);
+    long payment = element("BASE_PAY");
+    try (var pool = Executors.newFixedThreadPool(2)) {
+      Callable<JsonNode> create = () -> json(extra("2026-12", "2026-12-25", payment).andExpect(status().isCreated()));
+      var created = pool.invokeAll(List.of(create, create));
+      var first = created.get(0).get();
+      var second = created.get(1).get();
+      assertThat(List.of(first.path("name").asString(), second.path("name").asString()))
+          .containsExactlyInAnyOrder("2026-12 상여", "2026-12 상여 (2)");
+      for (var result : List.of(first, second)) {
+        long id = result.path("runId").asLong();
+        move(id, "TARGET", "lock", null).andExpect(status().isOk());
+        confirm(id, true, "검증용 0원 확정").andExpect(status().isOk());
+      }
+      Callable<Void> issueFirst = () -> { issue(first.path("runId").asLong()); return null; };
+      Callable<Void> issueSecond = () -> { issue(second.path("runId").asLong()); return null; };
+      for (var result : pool.invokeAll(List.of(issueFirst, issueSecond))) result.get();
+    }
+    perform(get("/payroll/payslips").param("runType", "EXTRA"))
+        .andExpect(jsonPath("$.content[*].slipNo", Matchers.containsInAnyOrder("2026-12-E-000001", "2026-12-E-000002")));
+  }
+
+  private void issue(long run) throws Exception {
+    perform(post(path(run, "/payslips"))).andExpect(status().isOk()).andExpect(jsonPath("$.issued").value(1));
+  }
+
+  @Test
+  void onlyUnconfirmedExtraCanBeDeletedWithCurrentVersionAndTenant() throws Exception {
+    long structure = structure("MONTHLY", 1, "THIS_MONTH_25", "Delete", "BASE_PAY");
+    assignment(structure, 1001, "MONTHLY", 3_000_000);
+    long regular = start(structure);
+    code(perform(delete(path(regular, "")).param("version", "0")), 409, "RUN_NOT_DELETABLE");
+    long target = json(extra("2026-12", "2026-12-25", element("BASE_PAY"))).path("runId").asLong();
+    mvc.perform(delete(path(target, "")).param("version", "0").header("Authorization",
+        DB.tokenFor(UUID.randomUUID(), "tenant", ACTOR.toString(), "payroll:editRun"))).andExpect(status().isNotFound());
+    code(perform(delete(path(target, "")).param("version", "42")), 409, "VERSION_CONFLICT");
+    perform(delete(path(target, "")).param("version", String.valueOf(version(target)))).andExpect(status().isNoContent());
+    perform(get(path(target, ""))).andExpect(status().isNotFound());
+    long review = json(extra("2026-12", "2026-12-25", element("BASE_PAY"))).path("runId").asLong();
+    move(review, "TARGET", "lock", null).andExpect(status().isOk());
+    perform(delete(path(review, "")).param("version", String.valueOf(version(review)))).andExpect(status().isNoContent());
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM payroll_run_step_logs WHERE tenant_id=? AND run_id=?",
+        Long.class, TENANT, review)).isZero();
+    long confirmed = json(extra("2026-12", "2026-12-25", element("BASE_PAY"))).path("runId").asLong();
+    move(confirmed, "TARGET", "lock", null).andExpect(status().isOk());
+    confirm(confirmed, true, "검증용 0원 확정").andExpect(status().isOk());
+    code(perform(delete(path(confirmed, "")).param("version", String.valueOf(version(confirmed)))), 409, "RUN_NOT_DELETABLE");
+  }
+
+  private ResultActions extra(String month, String date, Long... elements) throws Exception {
+    return send(PATH, Map.of("runType", "EXTRA", "extraKind", "BONUS", "payMonth", month,
+        "payDate", date, "elementIds", List.of(elements)));
+  }
+
+  private Map<String, Object> amounts(long element, long amount) {
+    return Map.of("items", List.of(Map.of("elementId", element, "amount", amount)));
   }
 
   private long structure(String type, int day, String payday, String name, String... elements) {
