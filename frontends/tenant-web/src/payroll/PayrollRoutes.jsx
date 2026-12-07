@@ -9,6 +9,7 @@ import RunList from './runs/RunList'
 import Structures from './settings/Structures'
 import Assignments from './settings/Assignments'
 import Elements from './settings/Elements'
+import Withholding from './settings/Withholding'
 import AdminPayslips from './payslips/AdminPayslips'
 import MyPayslips from './payslips/MyPayslips'
 
@@ -73,10 +74,10 @@ export default function PayrollRoutes() {
       <Route path="structures" element={<Structures />} />
       <Route path="assignments" element={<Assignments />} />
       <Route path="elements" element={<Elements />} />
+      <Route path="withholding" element={<Withholding />} />
+      <Route path="settings/withholding" element={<Withholding />} />
       <Route path="my-payslips" element={<MyPayslips />} />
       <Route path="my-payslips/:payslipId" element={<MyPayslips />} />
-      {settings.filter(([path]) => !['structures', 'elements'].includes(path)).map(([path, title]) =>
-        <Route key={path} path={path} element={<PendingPage title={title} />} />)}
       <Route path="*" element={<PendingPage title="급여" />} />
     </Route>
   </Routes>
