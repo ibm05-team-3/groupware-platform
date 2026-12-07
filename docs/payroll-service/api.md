@@ -109,7 +109,7 @@
 | `payroll:getAssignments` · `payroll:saveAssignments` | `payroll_drafter` · `payroll_approver` | 3장 |
 | `payroll:previewCalculation` · `payroll:getTaxTables` | `payroll_drafter` · `payroll_approver` | 3-5, 4-1~4-5 |
 | `payroll:manageTaxTables` | `platform_admin` (본사) | 4-6, 4-7 |
-| `payroll:getRuns` · `payroll:createRun` · `payroll:editRun` | `payroll_drafter` · `payroll_approver` | 5-1~5-8 |
+| `payroll:getRuns` · `payroll:createRun` · `payroll:editRun` | `payroll_drafter` · `payroll_approver` | 5-1~5-8, 5-11 |
 | `payroll:confirmRun` | `payroll_approver` | 5-9 (단계 잠금·해제), 5-10 (확정) |
 | `payroll:issuePayslips` · `payroll:getPayslips` | `payroll_drafter` · `payroll_approver` | 6-1~6-3, 6-5 |
 | `payroll:sendPayslips` | `payroll_approver` | 6-4 |
@@ -154,6 +154,7 @@
 | 5-8 | POST | `/payroll-service/payroll/runs/{runId}/calculate` | editRun | 정산 ③ | 개발 완료 |
 | 5-9 | POST | `/payroll-service/payroll/runs/{runId}/steps/{step}/lock` · `/unlock` | confirmRun | 정산 단계 막대 | 개발 완료 |
 | 5-10 | POST | `/payroll-service/payroll/runs/{runId}/confirm` | confirmRun | 정산 ④ | 개발 완료 |
+| 5-11 | DELETE | `/payroll-service/payroll/runs/{runId}?version=` | editRun | 미확정 추가 급여 삭제 | 개발 완료 |
 | 6-1 | POST | `/payroll-service/payroll/runs/{runId}/payslips` | issuePayslips | 정산 ⑤ | 개발 완료 |
 | 6-2 | GET | `/payroll-service/payroll/payslips` | getPayslips | 급여 명세서 | 개발 완료 |
 | 6-3 | GET | `/payroll-service/payroll/payslips/{payslipId}` | getPayslips | 급여 명세서 | 개발 완료 |
@@ -578,8 +579,7 @@
 
 ## 5. 급여 정산 (GP-37) · 추가 급여 (GP-40)
 
-정산 단계: `TARGET` ① 대상 확인 → `ATTENDANCE` ② 근태 반영 → `REVIEW` ③ 금액 검토 → `CONFIRMED` ④ 확정 → `SENT` ⑤ 발송.
-GP-37에서 생성하는 정산은 `REGULAR`다. `EXTRA` 생성은 400 `VALIDATION_FAILED`이며 GP-40에서 구현한다. 확정 후 금액 정정은 별도 RETRO 정산을 사용한다(GP-40).
+정기 정산은 `TARGET → ATTENDANCE → REVIEW → CONFIRMED → SENT`로 진행한다. 추가 정산(`EXTRA`)은 지급액을 입력하므로 `TARGET → REVIEW → CONFIRMED → SENT`로 진행한다. 같은 귀속월에 여러 추가 정산을 만들 수 있다. 확정 이후 정정은 새 `RETRO` 정산을 사용한다.
 
 ### 5-1. 정산 목록
 
@@ -601,17 +601,19 @@ GP-37에서 생성하는 정산은 `REGULAR`다. `EXTRA` 생성은 400 `VALIDATI
 | 설명 | 기간 양 끝의 HR 재직자를 합치고 기간과 겹치는 최신 급여 배정을 연결한다. 미배정과 휴직은 기본 제외한다. |
 
 ```json
-{ "runType": "REGULAR", "extraKind": null, "name": "2026-12 정기 급여", "payMonth": "2026-12",
-  "payDate": "2026-12-25", "periodFrom": "2026-12-01", "periodTo": "2026-12-31", "structureId": null,
-  "elementIds": null }
+{ "runType": "EXTRA", "extraKind": "BONUS", "payMonth": "2026-12",
+  "payDate": "2026-12-25", "elementIds": [3, 6] }
 ```
 
 | 필드 | 필수 | 규칙 |
 |---|---|---|
-| runType · payMonth | O | |
-| name | X | 생략 시 `{payMonth} 정기 급여` |
-| payDate · periodFrom · periodTo | 조건부 | 체계가 있으면 해당 규칙으로 빈 값만 채움. 시작일 1은 당월 1일~말일, N은 전월 N일~당월 N−1일. 체계를 정할 수 없으면 모두 필수 |
-| structureId | X | 같은 회사의 사용 중 체계. 생략 시 대상자의 최신 배정 체계가 하나면 추론하며 여러 개면 null |
+| runType · payMonth | O | `REGULAR` 또는 `EXTRA`, 귀속월은 `YYYY-MM` |
+| extraKind · elementIds | EXTRA | 상여 `BONUS`, 성과급 `INCENTIVE`, 소급 `RETRO`. 항목은 같은 회사의 사용 중 지급 항목 ID를 중복 없이 1개 이상 선택한다. 공제 항목을 고르면 `PAYMENT_ONLY`. 정기의 이 두 필드는 생략한다. |
+| name | X | 기본 이름은 귀속월 + 정기 급여·상여·성과급·소급. 추가 정산 이름이 같은 회사·월에 이미 있으면 ` (2)`, ` (3)` 순으로 번호를 붙인다. |
+| payDate · periodFrom · periodTo | 조건부 | EXTRA는 지급일 필수, 기간 기본은 귀속월 1일~말일. REGULAR는 체계가 있으면 해당 규칙으로 빈 값만 채움. 시작일 1은 당월 1일~말일, N은 전월 N일~당월 N−1일. 체계를 정할 수 없으면 모두 필수. |
+| structureId | X | 같은 회사의 사용 중 체계. EXTRA는 지정하면 해당 체계에 배정된 직원만 대상으로 하고, REGULAR는 생략 시 대상자의 최신 배정 체계가 하나면 추론한다. |
+
+추가 급여의 지급 항목은 최초 0원, 계산 근거는 ‘담당자 입력’이다. 항목 선택을 저장할 줄이 하나도 없으면 400 `VALIDATION_FAILED`(`targets/REQUIRED`)를 반환한다. 선택을 바꾸려면 미확정 추가 정산을 삭제하고 다시 만든다.
 
 **Response 201** — 5-3 형식
 오류는 400 `VALIDATION_FAILED`(필수 일자 등), 400 `PERIOD_INVALID`(종료일이 시작일보다 빠름), 404 `RESOURCE_NOT_FOUND`(명시 체계 없음), 409 `REGULAR_RUN_EXISTS`, 503 `SERVICE_UNAVAILABLE`이다.
@@ -624,7 +626,7 @@ GP-37에서 생성하는 정산은 `REGULAR`다. `EXTRA` 생성은 400 `VALIDATI
   "runId": 12, "runType": "REGULAR", "name": "2026-12 정기 급여", "payMonth": "2026-12", "payDate": "2026-12-25",
   "periodFrom": "2026-12-01", "periodTo": "2026-12-31", "status": "REVIEW",
   "summary": { "headcount": 48, "totalPayment": 152000000, "totalDeduction": 18400000, "totalNet": 133600000,
-               "prevTotalNet": 131200000, "warnings": { "unassigned": 1, "attendanceMissing": 2, "largeChange": 3 } },
+               "prevTotalNet": 131200000, "warnings": { "unassigned": 1, "attendanceMissing": 2, "largeChange": 3, "amountMissing": 0 } },
   "elements": [ { "elementId": 1, "name": "기본급", "kind": "PAYMENT", "sortOrder": 10 } ],
   "stepLogs": [ { "step": "TARGET", "action": "LOCK", "reason": null, "actedBy": "33333333-…", "actedAt": "2026-12-20T10:00:00+09:00" } ],
   "version": 5
@@ -632,6 +634,7 @@ GP-37에서 생성하는 정산은 `REGULAR`다. `EXTRA` 생성은 400 `VALIDATI
 ```
 - `elements`는 이 정산에 나온 항목으로 지급 → 공제 → 순서로 정렬한다. `prevTotalNet`은 직전 귀속월 확정·발송된 정기 정산의 실지급 합이고, 없으면 null이다.
 - `summary.warnings`의 `unassigned`는 배정 미연결 줄, `attendanceMissing`은 포함 줄 중 근무일과 근무시간이 모두 비어 있는 줄, `largeChange`는 포함 줄 중 절사 없이 소수 둘째 자리로 반올림한 변동률의 절댓값이 5.00% 이상인 줄의 수다.
+- EXTRA의 `elements`는 선택 지급 항목과 고용보험·소득세·지방소득세다. `prevTotalNet`과 줄의 `changeRate`는 null, 근태 누락은 false다. `unassigned`는 포함 줄만 세며, `amountMissing`은 지급 합계가 0원인 포함 줄 수다(정기는 0).
 
 ### 5-4. 정산 직원 줄 목록
 
@@ -672,11 +675,14 @@ GP-37에서 생성하는 정산은 `REGULAR`다. `EXTRA` 생성은 400 `VALIDATI
 - TARGET은 `included·excludeReason`만 받는다. 제외 사유는 필수다. 미배정 줄 포함은 400 `VALIDATION_FAILED`의 `ASSIGNMENT_REQUIRED`다.
 - ATTENDANCE는 `workDays·workHours·overtimeHours·nightHours·holidayHours`만 받는다. 일수 0~31, 각 시간 0~744, 소수 둘째 자리까지다. 생략된 값은 유지하며 명시한 null은 비운다.
 - REVIEW는 `items`만 받는다. 수기 금액의 `editReason`은 필수다. 최종 지급액 기준으로 수정하지 않은 법정 공제와 합계·변동률을 갱신한다.
+- EXTRA의 지급은 기존 `elementId`와 0 이상 정수 `amount`를 받으며 사유가 필요 없다. 공제 수기 수정에는 사유가 필요하다. 저장 후 해당 줄의 자동 공제와 정산 합계·경고를 다시 읽을 수 있다.
 - 성공은 200 `{ "created": 0, "updated": 1, "deleted": 0 }`다. 다른 단계 필드는 409 `STEP_LOCKED`, 줄 버전 불일치 409 `VERSION_CONFLICT`, 확정 후 409 `RUN_ALREADY_CONFIRMED`, 수기 입력 사유 누락 400 `EDIT_REASON_REQUIRED`다.
 
 ### 5-6. 대상 다시 불러오기
 
 `POST /payroll-service/payroll/runs/{runId}/targets/reload` · `payroll:editRun`. TARGET에서만 HR 양 끝과 기간 배정으로 다시 선정한다. 새 직원은 추가하고, 대상에서 빠진 직원의 항목과 줄은 삭제한다. 남은 줄의 포함 체크·사유를 유지하되 배정 자체가 없어지면 미배정 제외로 바꾼다. 200 `{ "added": 1, "removed": 0 }`. 다른 단계는 409 `STEP_LOCKED`다.
+
+EXTRA는 409 `NOT_SUPPORTED_FOR_EXTRA`다. TARGET의 포함 체크로 조정한다.
 
 ### 5-7. 근태 엑셀 업로드
 
@@ -690,6 +696,17 @@ GP-37에서 생성하는 정산은 `REGULAR`다. `EXTRA` 생성은 400 `VALIDATI
 
 `POST /payroll-service/payroll/runs/{runId}/calculate` · `payroll:editRun`. REVIEW에서 포함 줄을 다시 계산하고 제외 줄의 항목을 제거한다. `{ "keepEdited": true }`가 기본이며 false면 수기 값·사유를 지운다. 이전 확정 정기 정산의 같은 직원 실지급이 없거나 0이면 변동률은 null, 그 외에는 `(이번−지난) ÷ 지난 × 100`을 소수 둘째 자리로 HALF_UP 한다. 200은 5-3 형식이며, 지급일에 필요한 기준이 없으면 400 `RULE_NOT_FOUND` 및 전체 취소다.
 
+EXTRA는 지급 입력을 유지하고 공제만 다시 계산한다. `keepEdited`는 수기 공제에만 적용한다. 제외 줄의 지급 항목과 입력은 다음 포함 조정에 대비해 유지하며 합계에서는 제외한다.
+
+추가 급여의 **간이 공제**는 아래 방식으로 계산한다.
+
+1. 과세 추가 지급액은 과세 항목만 더한다. 비과세 항목에는 한도를 적용하지 않는다.
+2. 고용보험 가입자는 지급일 기준 근로자 요율을 과세 추가 지급액에 적용해 기존 절사 규칙으로 계산한다.
+3. 소득세는 지급일 기준 간이세액표로 구한 `(기준 월급여 + 과세 추가 지급액)의 소득세 − 기준 월급여의 소득세`이며 0원 미만은 0으로 처리한다. 기준은 같은 귀속월 확정·발송 정기의 해당 직원 과세 지급액이다. 없으면 배정의 고정 지급 예상 과세액을 사용한다. 가족·자녀 수와 원천징수 비율은 배정 기준이다. 정기 지급 스냅샷의 비과세 초과액은 정산 당시 한도 저장 컬럼이 없어 현재 항목의 한도로 산정한다.
+4. 지방소득세는 소득세의 10%에서 10원 미만을 버린다. 국민연금·건강보험·장기요양보험은 추가 지급에서 공제하지 않는다.
+
+이 간이 방식은 법정 상여 원천징수의 지급대상기간 방식과 다를 수 있으며 연말정산에서 정산된다.
+
 ### 5-9. 단계 잠금 · 해제
 
 | 항목 | 내용 |
@@ -701,6 +718,7 @@ GP-37에서 생성하는 정산은 `REGULAR`다. `EXTRA` 생성은 400 `VALIDATI
 Request `{ "reason": "근태 누락 재반영", "version": 5 }` → 200 (5-3 형식)
 - lock은 현재 단계에서만 가능하다. TARGET → ATTENDANCE, ATTENDANCE → REVIEW이며 두 번째 전이에서 `keepEdited=true`로 자동 계산한다. REVIEW는 5-10 확정으로 끝낸다.
 - unlock은 바로 앞 단계를 경로에 보내고 사유를 입력한다. 계산 결과는 유지한다. 순서 위반은 409 `STEP_ORDER_INVALID`, 버전 불일치는 409 `VERSION_CONFLICT`, 사유 누락은 400 `REASON_REQUIRED`다.
+- EXTRA는 TARGET 잠금에서 REVIEW로 이동하며 간이 공제를 계산한다. REVIEW에서 `TARGET/unlock`으로 돌아갈 때 입력액을 유지한다. EXTRA의 ATTENDANCE 잠금·해제는 409 `STEP_ORDER_INVALID`다.
 
 ### 5-10. 정산 확정
 
@@ -714,6 +732,11 @@ Request `{ "force": false, "reason": null, "version": 6 }`
 - 포함 줄에 근태 누락이나 큰 변동이 있으면 409 `UNRESOLVED_WARNINGS`와 `warnings`를 반환한다. `force=true`일 때 사유는 필수다. 제외된 미배정 줄은 확정을 차단하지 않는다.
 - 포함 줄의 HR 인적 정보를 마지막으로 갱신한 뒤 한 트랜잭션에서 확정하고 로그를 쓴다. HR 통신 실패는 503 `SERVICE_UNAVAILABLE`이며 아무것도 변경하지 않는다.
 - REVIEW와 일치하는 버전에서만 200 `CONFIRMED`를 반환한다. 단계 위반은 409 `STEP_ORDER_INVALID`, 버전 불일치는 409 `VERSION_CONFLICT`다. 확정 이후 변경 요청은 409 `RUN_ALREADY_CONFIRMED`다.
+- EXTRA의 포함 줄에 배정 누락 또는 지급 합계 0원이 있으면 `UNRESOLVED_WARNINGS`에 포함한다. 강제 확정에는 사유가 필요하다.
+
+### 5-11. 미확정 추가 정산 삭제
+
+`DELETE /payroll-service/payroll/runs/{runId}?version=0` · `payroll:editRun`. TARGET·REVIEW의 EXTRA에만 적용하며, 정산 행을 잠그고 항목·줄·단계 기록·정산을 같은 트랜잭션에서 삭제한다. 성공은 204다. 버전 누락은 400 `VALIDATION_FAILED`, 다른 회사 또는 없는 정산은 404 `RESOURCE_NOT_FOUND`, 정기 또는 확정 이후는 409 `RUN_NOT_DELETABLE`, 버전 불일치는 409 `VERSION_CONFLICT`다.
 
 ---
 
@@ -722,9 +745,11 @@ Request `{ "force": false, "reason": null, "version": 6 }`
 ### 6-1. 명세서 발급
 
 `POST /payroll-service/payroll/runs/{runId}/payslips` · `payroll:issuePayslips`
-- CONFIRMED·SENT 정기 정산의 포함 직원마다 명세서를 발급한다. 같은 줄에 이미 발급한 명세서는 건너뛴다. 발급번호는 `{payMonth}-R-{6자리 연번}`이다.
+- CONFIRMED·SENT 정산의 포함 직원마다 명세서를 발급한다. 같은 줄에 이미 발급한 명세서는 건너뛴다. 발급번호는 정기 `{payMonth}-R-{6자리 연번}`, 추가 `{payMonth}-E-{6자리 연번}`이며 회사·귀속월·종류별 연번이다.
 - 발급 시 인적 정보·지급일·정산 기간·최종 지급 및 공제 금액·합계·계산 근거·근태·체계 문구를 하나의 JSON 스냅샷으로 저장한다. 처음 상태는 `NOT_SENT`이며, 이후 발송과 열람은 본문을 바꾸지 않는다. 회사명은 현재 null이다. 금액 정정은 GP-40의 별도 정산·명세서 범위다.
 - 필수 기재사항이 비면 발급하지 않고 400 `PAYSLIP_REQUIRED_FIELD_MISSING` (+ `lineIds`, `fields`).
+- 새 스냅샷에는 `runType`, `extraKind`, `runName`을 기록한다. 정기의 `extraKind`와 추가의 `attendance`는 null이다. 추가 명세서는 시간 항목의 계산 근거 필수 검사를 건너뛴다.
+- 정기 명세서의 시간 항목 판단은 발급 시점 항목 설정 기준.
 - 200 `{ "issued": 48, "skipped": 0 }`. 확정 전 409 `RUN_NOT_CONFIRMED`, 번호 충돌 또는 6자리 소진은 409 `PAYSLIP_NUMBER_CONFLICT`다.
 
 ### 6-2. 명세서 목록 (관리자)
@@ -960,3 +985,4 @@ Request `{ "force": false, "reason": null, "version": 6 }`
 | 2026-12-04 | v0.2.5 | GP-37 정기 급여 5-1~5-10 개발 완료. 대상·근태 엑셀·금액 검토·확정 및 단계별 경고 반영 |
 | 2026-12-04 | v0.2.6 | GP-34 확정 정산 명세서 발급·앱 공개 및 본인 열람 이력. PDF·이메일 보류 |
 | 2026-12-06 | v0.2.7 | GP-42 확정 급여대장·월별 비교·연간 누계·엑셀과 GP-41 급여 대시보드 구현 |
+| 2026-12-07 | v0.2.8 | GP-40 추가 정산 단계·입력·간이 공제, 명세서 E 연번 및 미확정 삭제 |

@@ -12,8 +12,10 @@ import java.util.List;
 final class PayslipData {
   private PayslipData() {}
 
-  record Run(long id, String status, String runType, String extraKind, YearMonth month, LocalDate date,
-      LocalDate from, LocalDate to, int version) {}
+  record Run(long id, String status, String runType, String extraKind, String name, YearMonth month, LocalDate date,
+      LocalDate from, LocalDate to, int version) {
+    boolean extra() { return "EXTRA".equals(runType); }
+  }
   record Source(long id, long employeeId, Employee employee, Attendance attendance,
       Long payment, Long deduction, Long net, String footer, boolean issued) {}
   record LineItem(long lineId, String name, String kind, long amount, String calcType, String detail, String formula) {}
@@ -26,7 +28,7 @@ final class PayslipData {
   /** 발급 이후 정산·체계·급여 항목에 관계없이 이 JSON만으로 명세서 본문을 재현한다. */
   @JsonIgnoreProperties(ignoreUnknown = true)
   record Snapshot(String slipNo, String companyName, Employee employee, YearMonth payMonth, LocalDate payDate,
-      LocalDate periodFrom, LocalDate periodTo, String runType, String extraKind,
+      LocalDate periodFrom, LocalDate periodTo, String runType, String extraKind, String runName,
       List<Value> payments, List<Value> deductions, long totalPayment, long totalDeduction, long netPay,
       List<Method> calcMethods, Attendance attendance, String footer) {}
 

@@ -34,7 +34,6 @@ public class PayrollPreviewService {
     LocalDate payDate = (payday.startsWith("NEXT_MONTH_") ? month.plusMonths(1) : month)
         .atDay(Integer.parseInt(payday.substring(payday.lastIndexOf('_') + 1)));
     var pay = new PayrollAmounts.Pay(request.inputMode(), request.baseAmount().longValueExact());
-    var hours = new PayrollAmounts.Hours(null, null, null, null);
     var payments = new ArrayList<Payment>();
     var deductions = new ArrayList<Line>();
     long taxable = 0;
@@ -46,7 +45,7 @@ public class PayrollPreviewService {
         continue;
       }
       var item = element(line);
-      var payment = PayrollAmounts.payment(item, pay, hours, true);
+      var payment = fixedPayment(item, pay);
       totalPayment = Math.addExact(totalPayment, payment.value());
       taxable = Math.addExact(taxable, PayrollAmounts.taxable(item, payment.value()));
       payments.add(new Payment(line.element().id(), line.element().name(), payment.value(), item.taxable(), payment.detail()));
@@ -68,6 +67,11 @@ public class PayrollPreviewService {
     long totalDeduction = results.stream().mapToLong(Deduction::amount).reduce(0, Math::addExact);
     return new Preview(month, payDate, payments, results, totalPayment, totalDeduction,
         totalPayment - totalDeduction, taxable);
+  }
+
+  /** 미리보기와 추가 급여의 기준 월급여 추정이 같은 0시간 지급 계산을 사용한다. */
+  public static PayrollAmounts.Amount fixedPayment(PayrollAmounts.Element item, PayrollAmounts.Pay pay) {
+    return PayrollAmounts.payment(item, pay, new PayrollAmounts.Hours(null, null, null, null), true);
   }
 
   /** 체계·개인 항목 설정을 공통 계산기에 전달한다. */

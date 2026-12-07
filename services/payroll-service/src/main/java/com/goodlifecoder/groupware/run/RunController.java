@@ -44,6 +44,16 @@ public class RunController {
     return targets.create(user.tenantId(), RunValidation.actor(user.userId()), request);
   }
 
+  /** DELETE /payroll-service/payroll/runs/{runId}?version= · payroll:editRun. 미확정 EXTRA와 종속 기록을 삭제한다.
+   * 204 삭제, 400 버전 누락, 404 회사 내 정산 없음, 409 RUN_NOT_DELETABLE/VERSION_CONFLICT, 401/403.
+   */
+  @DeleteMapping("/{runId}")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @PreAuthorize("@perm.has('payroll:editRun')")
+  public void delete(@PathVariable long runId, @RequestParam(required = false) Integer version) {
+    edits.delete(TenantContext.current().tenantId(), runId, version);
+  }
+
   /** GET /payroll-service/payroll/runs/{runId} · payroll:getRuns. 정산 ID → 200 합계·경고·항목·단계 이력, 404 RESOURCE_NOT_FOUND, 401/403. */
   @GetMapping("/{runId}")
   @PreAuthorize("@perm.has('payroll:getRuns')")
