@@ -57,8 +57,9 @@ class InvitedEmployeeServiceTest {
     private final UserTenantRoleRepository tenantRoles = org.mockito.Mockito.mock(UserTenantRoleRepository.class);
     private final AccessTokenProvider tokens = org.mockito.Mockito.mock(AccessTokenProvider.class);
     private final EntityManager entityManager = org.mockito.Mockito.mock(EntityManager.class);
+    private final EmployeeAssignmentService employeeAssignments = org.mockito.Mockito.mock(EmployeeAssignmentService.class);
     private final InvitedEmployeeService service = new InvitedEmployeeService(
-            builder.baseUrl("http://hr-service").build(), invitations, tenantRoles, tokens, entityManager);
+            builder.baseUrl("http://hr-service").build(), invitations, tenantRoles, tokens, entityManager, employeeAssignments);
 
     @Test
     void forwardsTheAuthorizationAndUserId() {
@@ -179,6 +180,7 @@ class InvitedEmployeeServiceTest {
                         && TENANT_ID.equals(assignment.getId().getTenantId())));
         verify(entityManager).detach(org.mockito.ArgumentMatchers.<UserTenantRoleEntity>argThat(assignment ->
                 InvitedEmployeeService.INVITED_MEMBER.equals(assignment.getId().getRole())));
+        verify(employeeAssignments).grantTenantMember(TENANT_ID, UUID.fromString(USER_ID));
         verify(invitations, never()).clearEmployeeId(any(), any());
         hr.verify();
     }

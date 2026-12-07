@@ -24,4 +24,7 @@ public interface UserTenantRoleRepository extends JpaRepository<UserTenantRoleEn
     List<UserTenantRoleEntity> findAllWithRoleByUserIdAndTenantId(
             @Param("userId") UUID userId,
             @Param("tenantId") UUID tenantId);
+
+    /** 이 회원에게 그 테넌트의 그 역할 행이 있는지. 행은 올리지 않는다. */
+    boolean existsByIdUserIdAndIdTenantIdAndIdRole(UUID userId, UUID tenantId, String role);
 }

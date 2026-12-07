@@ -201,17 +201,17 @@ export function cancelInvitation(email) {
   return request(`/user-service/user/invitations?email=${encodeURIComponent(email)}`, { method: 'DELETE' })
 }
 
-/** 미배정 직원에 가입자 계정을 연결한다. */
+/** 미배정 직원에 가입자 계정을 연결한다. 그 테넌트의 직원 역할을 붙인다. */
 export function assignEmployee({ employeeId, userId }) {
-  return request(`/hr-service/hr/employees/${employeeId}/user-id`, {
+  return request(`/user-service/user/employees/${employeeId}/user-id`, {
     method: 'PUT',
     body: { userId },
   })
 }
 
-/** 직원에 연결된 계정을 끊는다. 가입은 남긴다. */
+/** 직원에 연결된 계정을 끊는다. 가입은 남기고 그 테넌트의 직원 역할만 뺀다. */
 export function unassignEmployee(employeeId) {
-  return request(`/hr-service/hr/employees/${employeeId}/user-id`, { method: 'DELETE' })
+  return request(`/user-service/user/employees/${employeeId}/user-id`, { method: 'DELETE' })
 }
 
 /** 가입자를 테넌트에서 뺀다. 배정된 경우에는 직원 번호를 함께 보낸다. */

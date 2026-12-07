@@ -43,24 +43,27 @@ public class InvitedEmployeeService {
     private final UserTenantRoleRepository tenantRoles;
     private final AccessTokenProvider accessTokenProvider;
     private final EntityManager entityManager;
+    private final EmployeeAssignmentService employeeAssignments;
 
     public InvitedEmployeeService(
             RestClient hrServiceRestClient,
             InvitationRepository invitations,
             UserTenantRoleRepository tenantRoles,
             AccessTokenProvider accessTokenProvider,
-            EntityManager entityManager
+            EntityManager entityManager,
+            EmployeeAssignmentService employeeAssignments
     ) {
         this.hrServiceRestClient = hrServiceRestClient;
         this.invitations = invitations;
         this.tenantRoles = tenantRoles;
         this.accessTokenProvider = accessTokenProvider;
         this.entityManager = entityManager;
+        this.employeeAssignments = employeeAssignments;
     }
 
     /**
      * 수락한 계정을 초대에 지정한 직원에 연결한다.
-     * 이 계정에 invited_member 를 붙이고, 그 역할의 권한으로 회사 토큰을 만들어 넘긴다.
+     * 이 계정에 invited_member 와 직원 역할을 붙이고, 그 역할의 권한으로 회사 토큰을 만들어 넘긴다.
      * 수락 세션에는 회사 권한이 없다.
      */
     public void linkAcceptedAccount(UUID tenantId, long employeeId, UUID userId) {
@@ -70,6 +73,7 @@ public class InvitedEmployeeService {
                 .build());
         // 방금 저장한 행은 role 이 비어 있다. 이 세션에 그대로 두면 다음 조회가 권한을 채우지 않는다.
         entityManager.detach(saved);
+        employeeAssignments.grantTenantMember(tenantId, userId);
         String token = accessTokenProvider.issueAccessToken(
                 userId.toString(),
                 AccessTokenClaims.tenant(tenantId, tenantRoles.findAllWithRoleByUserIdAndTenantId(userId, tenantId)));
