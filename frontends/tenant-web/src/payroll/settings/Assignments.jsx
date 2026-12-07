@@ -351,7 +351,7 @@ export default function Assignments() {
       {!draft ? <p className="text-tool">{busy ? '직원 정보를 불러오는 중…' : '직원을 선택해 주세요.'}</p> : <>
         <h2 className="text-lg font-bold">{emp.empNo} {emp.name}</h2>
         <p className="text-xs text-tool">{[emp.departmentName, emp.gradeName, emp.hireDate].filter(Boolean).join(' · ')}{dirty && ' · 변경됨'}</p>
-        <form id="assignment-edit" className="space-y-2" onSubmit={save}>
+        <form id="assignment-edit" className="space-y-2 [--payroll-label-width:8rem]" onSubmit={save}>
           <h3 className="border-l-4 border-brand pl-2 font-bold">급여 기본</h3>
           <AssignmentCore draft={draft} structures={lookups.structures.filter(({ id, use }) => use || id === structureId)} onChange={change} />
           <TaxAndInsurance draft={draft} onChange={change} />

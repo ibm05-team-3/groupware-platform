@@ -29,9 +29,9 @@ export function PageHeading({ path, title, meta, actions }) {
 }
 
 /** [조건 칸] 라벨을 화면이 전달한 폼 입력과 연결한다. */
-export function Field({ label, children, labelClass = 'w-24' }) {
+export function Field({ label, children, labelClass = 'w-[var(--payroll-label-width,6rem)]' }) {
   return <label className="flex min-w-0 items-stretch border border-line">
-    <span className={'flex shrink-0 items-center justify-end border-r border-line bg-label px-2.5 text-right font-semibold ' + labelClass}>{label}</span>
+    <span className={'flex shrink-0 items-center justify-center whitespace-nowrap border-r border-line bg-label px-2.5 text-center font-semibold ' + labelClass}>{label}</span>
     <span className="min-w-0 flex-1 p-1">{children}</span>
   </label>
 }

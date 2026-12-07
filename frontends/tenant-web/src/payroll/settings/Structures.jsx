@@ -226,7 +226,7 @@ export default function Structures() {
       <Button primary disabled={busy || !listLoaded || !dirty} type="submit" form="structure-edit">저장</Button>
     </>} />
     <form id="structures-search" className="grid gap-1 sm:grid-cols-3" onSubmit={search}>
-      <SelectField label="급여 형태" labelClass="w-20" name="payType" options={payTypes} blank="전체" />
+      <SelectField label="급여 형태" name="payType" options={payTypes} blank="전체" />
       <SelectField label="사용 여부" name="use" options={{ true: '사용', false: '미사용' }} blank="전체" />
       <InputField label="체계명" name="q" />
     </form>
@@ -248,7 +248,7 @@ export default function Structures() {
         {draft.draftRunExists && <p className="border border-check bg-check/10 p-2">작성 중인 정산이 있어요. 저장하면 다음 정산부터 반영돼요.</p>}
         <Tabs label="급여 체계 설정" tabs={tabs} active={tab} onSelect={(next) => { setTab(next); setChecked(new Set()) }}>
           <div className="min-h-64">
-          <form id="structure-edit" onSubmit={save}>
+          <form id="structure-edit" className="[--payroll-label-width:7rem]" onSubmit={save}>
             <div hidden={tab !== 'base'}><StructureFields draft={draft} onChange={change} duplicate={error?.code === 'DUPLICATE_NAME'} /></div>
           </form>
           {tab !== 'base' && <>

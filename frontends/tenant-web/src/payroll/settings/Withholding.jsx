@@ -69,11 +69,11 @@ function Preview() {
   const values = result ? previewKeys.map(([key, label]) => ({ key, label, amount: result[key], detail: result.calcDetail?.[key] })) : []
   return <>
     <h2 className="border-l-4 border-brand pl-2.5 font-bold">계산 미리보기</h2>
-    <form className="space-y-1.5" onSubmit={calculate}>
+    <form className="space-y-1.5 [--payroll-label-width:8rem]" onSubmit={calculate}>
       <InputField label="과세 급여" name="taxableAmount" type="number" min={0} required />
-      <InputField label="공제대상가족 수" labelClass="w-32 whitespace-nowrap" name="taxFamilyCount" type="number" min={1} required defaultValue={1} />
-      <InputField label="8~20세 자녀 수" labelClass="w-32 whitespace-nowrap" name="taxChildCount" type="number" min={0} required defaultValue={0} />
-      <SelectField label="원천징수 비율" labelClass="w-32 whitespace-nowrap" name="withholdingRate" options={{ 80: '80%', 100: '100%', 120: '120%' }} defaultValue={100} />
+      <InputField label="공제대상가족 수" name="taxFamilyCount" type="number" min={1} required defaultValue={1} />
+      <InputField label="8~20세 자녀 수" name="taxChildCount" type="number" min={0} required defaultValue={0} />
+      <SelectField label="원천징수 비율" name="withholdingRate" options={{ 80: '80%', 100: '100%', 120: '120%' }} defaultValue={100} />
       <InputField label="지급일" name="payDate" type="date" defaultValue={month + '-25'} required />
       <Button primary disabled={busy} type="submit">계산</Button>
     </form>
@@ -140,7 +140,7 @@ export default function Withholding() {
     </>} />
     <p className="text-xs text-tool">법정 기준표는 본사가 관리하고 모든 회사에 똑같이 적용돼요.</p>
     <Tabs label="원천징수·4대보험 기준" tabs={tabs} active={tab} onSelect={setTab}>
-      <form key={tab} id="withholding-search" onSubmit={search} className="grid gap-1 sm:grid-cols-3">
+      <form key={tab} id="withholding-search" onSubmit={search} className="grid gap-1 [--payroll-label-width:9rem] md:grid-cols-3">
         {tab === 'insurance' ? <InputField label="연도" name="year" type="number" min={1} max={9999} defaultValue={query.year} required /> :
           <SelectField label="시행일" name="effectiveDate" options={Object.fromEntries(versions.map(({ effectiveDate }) => [effectiveDate, effectiveDate]))}
             blank="최신 시행일" defaultValue={query.effectiveDate ?? ''} />}
