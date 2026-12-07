@@ -25,7 +25,7 @@ class PlatformUserControllerTest {
 
     private static final UUID CALLER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-0000000000bb");
-    private static final List<String> PERMISSIONS = List.of("user:listMembers");
+    private static final List<String> PERMISSIONS = List.of("user:listUsers");
 
     private final CurrentSessionUser currentSessionUser = mock(CurrentSessionUser.class);
     private final PlatformUserService platformUserService = mock(PlatformUserService.class);

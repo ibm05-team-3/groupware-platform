@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PlatformUserService {
 
-    static final String LIST_PERMISSION = "user:listMembers";
+    static final String LIST_PERMISSION = "user:listUsers";
     private static final String SERVICE_WILDCARD = "user:*";
 
     private final UserRepository userRepository;
@@ -28,7 +28,7 @@ public class PlatformUserService {
 
     /**
      * 확인 전 가입은 이메일이 남은 비활성 계정이다. 목록에 넣지 않는다.
-     * 탈퇴와 소셜 전용 회원은 이메일이 없다. 호출자는 user:listMembers 가 있어야 한다.
+     * 탈퇴와 소셜 전용 회원은 이메일이 없다. 호출자는 user:listUsers 가 있어야 한다.
      */
     @Transactional(readOnly = true)
     public List<PlatformUserResponse> list(Collection<String> permissions) {
@@ -61,7 +61,7 @@ public class PlatformUserService {
                 && (permissions.contains(LIST_PERMISSION) || permissions.contains(SERVICE_WILDCARD));
     }
 
-    /** 토큰에 user:listMembers 가 없다. */
+    /** 토큰에 user:listUsers 가 없다. */
     public static class ForbiddenException extends RuntimeException {
     }
 }

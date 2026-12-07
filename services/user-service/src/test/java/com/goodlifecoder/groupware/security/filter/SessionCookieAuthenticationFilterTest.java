@@ -64,7 +64,7 @@ class SessionCookieAuthenticationFilterTest {
 
     @Test
     void platformLoginSessionGetsPlatformAuthority() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/platform/members");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/platform/users");
         when(currentSessionUser.principal(request)).thenReturn(Optional.of(principal(LoginEntrance.PLATFORM)));
 
         filter.doFilter(request, new MockHttpServletResponse(), mock(FilterChain.class));
@@ -76,7 +76,7 @@ class SessionCookieAuthenticationFilterTest {
 
     @Test
     void tenantSessionOnPlatformPathHasNoAuthority() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/platform/members");
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/platform/users");
         when(currentSessionUser.principal(request)).thenReturn(Optional.of(principal(LoginEntrance.TENANT)));
 
         filter.doFilter(request, new MockHttpServletResponse(), mock(FilterChain.class));

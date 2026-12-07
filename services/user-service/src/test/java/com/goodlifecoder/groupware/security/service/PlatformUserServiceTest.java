@@ -33,7 +33,7 @@ class PlatformUserServiceTest {
         UserEntity social = UserEntity.builder().id(SOCIAL).enabled(true).build();
         when(users.findAllByOrderByCreatedAtDescIdDesc()).thenReturn(List.of(unverified, social, withdrawn, active));
 
-        List<PlatformUserResponse> members = service.list(List.of("user:listMembers"));
+        List<PlatformUserResponse> members = service.list(List.of("user:listUsers"));
 
         assertThat(members).extracting(PlatformUserResponse::id).containsExactly(SOCIAL, WITHDRAWN, ACTIVE);
         assertThat(members.get(0).email()).isNull();

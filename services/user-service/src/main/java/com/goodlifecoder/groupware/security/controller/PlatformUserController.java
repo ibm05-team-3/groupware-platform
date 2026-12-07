@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 본사 사용자 목록. 본사 세션과 user:listMembers 가 있어야 한다.
+ * 본사 사용자 목록. 본사 세션과 user:listUsers 가 있어야 한다.
  *
  * @author 조휘재
  * 작성일: 2026-12-07

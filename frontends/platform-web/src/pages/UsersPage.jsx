@@ -48,7 +48,7 @@ function formatCreatedAt(value) {
 }
 
 /** 회원 목록과 개발 테스트 계정 추가. 제목을 문서 제목으로 쓴다. */
-function MembersPage({ title, sections = [] }) {
+function UsersPage({ title, sections = [] }) {
   const [members, setMembers] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -74,13 +74,13 @@ function MembersPage({ title, sections = [] }) {
           credentials: 'include',
         })
         if (!response.ok) {
-          if (!cancelled) setLoadError('사용자 목록을 불러오지 못했습니다.')
+          if (!cancelled) setLoadError('회원 목록을 불러오지 못했습니다.')
           return
         }
         const body = await response.json()
         if (!cancelled) setMembers(Array.isArray(body) ? body : [])
       } catch {
-        if (!cancelled) setLoadError('사용자 목록을 불러오지 못했습니다.')
+        if (!cancelled) setLoadError('회원 목록을 불러오지 못했습니다.')
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -235,4 +235,4 @@ function MembersPage({ title, sections = [] }) {
   )
 }
 
-export default MembersPage
+export default UsersPage
