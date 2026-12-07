@@ -61,13 +61,15 @@ export default function PayrollRoutes() {
   return <Routes>
     <Route element={<PayrollLayout />}>
       <Route index element={<Dashboard />} />
-      <Route path="runs" element={<RunList />} />
+      <Route path="runs" element={<RunList key="REGULAR" />} />
       <Route path="runs/:runId" element={<RunDetail />} />
+      <Route path="extra-runs" element={<RunList key="EXTRA" runType="EXTRA" />} />
+      <Route path="extra-runs/:runId" element={<RunDetail runType="EXTRA" />} />
       <Route path="payslips" element={<AdminPayslips />} />
       <Route path="reports" element={<Reports />} />
       <Route path="my-payslips" element={<MyPayslips />} />
       <Route path="my-payslips/:payslipId" element={<MyPayslips />} />
-      {[...main.slice(2).filter(([path]) => !['payslips', 'reports'].includes(path)), ...settings].map(([path, title]) =>
+      {[...main.slice(2).filter(([path]) => !['extra-runs', 'payslips', 'reports'].includes(path)), ...settings].map(([path, title]) =>
         <Route key={path} path={path} element={<PendingPage title={title} />} />)}
       <Route path="*" element={<PendingPage title="급여" />} />
     </Route>

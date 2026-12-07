@@ -57,7 +57,9 @@ function downloadName(disposition) {
 export const payrollApi = {
   runs: (query, signal) => request('/runs', { query, signal }),
   structures: (signal) => request('/structures', { query: { use: true }, signal }),
+  paymentElements: (signal) => request('/elements', { query: { kind: 'PAYMENT', use: true }, signal }),
   createRun: (body) => request('/runs', { method: 'POST', body }),
+  deleteRun: (id, version) => request(runPath(id), { method: 'DELETE', query: { version } }),
   run: (id, signal) => request(runPath(id), { signal }),
   lines: (id, step, signal) => request(runPath(id) + '/lines', { query: { step }, signal }),
   saveLines: (id, rows) => request(runPath(id) + '/lines/batch', { method: 'POST', body: { rows } }),

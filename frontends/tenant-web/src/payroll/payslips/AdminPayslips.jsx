@@ -5,6 +5,7 @@ import { payrollApi } from '../api'
 import { Badge, Button, Dialog, ErrorNotice, Field, inputClass, PageHeading } from '../components/Controls'
 import { Grid } from '../components/Grid'
 import { currentMonth, number } from '../format'
+import { runTypeConfig } from '../runs/runTypeConfig'
 import PayslipDocument from './PayslipDocument'
 import { isSendable, localTime, slipStatuses } from './payslipFormat'
 
@@ -71,12 +72,14 @@ export default function AdminPayslips() {
   const [params] = useSearchParams()
   const value = params.get('payMonth') ?? ''
   const month = monthPattern.test(value) ? value : currentMonth()
-  return <AdminPayslipList key={month} initialMonth={month} />
+  const type = params.get('runType')
+  const initialRunType = ['EXTRA', 'REGULAR'].includes(type) ? type : ''
+  return <AdminPayslipList key={month + ':' + initialRunType} initialMonth={month} initialRunType={initialRunType} />
 }
 
 /** [관리자 명세서] 6-2 페이지 → 행 미리보기 6-3, 체크한 발송 대상 → 확인 → 6-4. */
-function AdminPayslipList({ initialMonth }) {
-  const [query, setQuery] = useState({ payMonth: initialMonth, runType: '', status: '', q: '', page: 0, size: 20 })
+function AdminPayslipList({ initialMonth, initialRunType }) {
+  const [query, setQuery] = useState({ payMonth: initialMonth, runType: initialRunType, status: '', q: '', page: 0, size: 20 })
   const [response, setResponse] = useState(null)
   const [emptyRun, setEmptyRun] = useState(null)
   const [detail, setDetail] = useState(null)
@@ -193,7 +196,7 @@ function AdminPayslipList({ initialMonth }) {
     </>} />
     <form id="admin-payslip-search" onSubmit={search} className="grid gap-1 sm:grid-cols-2 xl:grid-cols-4">
       <Field label="귀속월"><input type="month" name="payMonth" className={inputClass} defaultValue={initialMonth} required /></Field>
-      <Field label="정산 종류"><select name="runType" className={inputClass}>
+      <Field label="정산 종류"><select name="runType" defaultValue={initialRunType} className={inputClass}>
         <option value="">전체 (정기·추가)</option><option value="REGULAR">정기</option><option value="EXTRA">추가</option>
       </select></Field>
       <Field label="상태"><select name="status" className={inputClass}><option value="">전체</option>
@@ -215,7 +218,7 @@ function AdminPayslipList({ initialMonth }) {
       <section className="payslip-admin-list min-w-0 space-y-2">
         {emptyRun?.query === query && emptyRun.run && <p className="flex flex-wrap gap-2 border border-line bg-label p-3">
           아직 발급된 명세서가 없어요.
-          <Link to={'/payroll/runs/' + emptyRun.run.runId} className="font-semibold text-brand underline">정산 화면으로</Link>
+          <Link to={runTypeConfig(emptyRun.run.runType ?? query.runType).path + '/' + emptyRun.run.runId} className="font-semibold text-brand underline">정산 화면으로</Link>
         </p>}
         <Grid label="급여 명세서 목록" rows={gridRows} columns={columns} loading={loading}
           rowClassRules={previewRowClass}

@@ -4,11 +4,12 @@ import { Link } from 'react-router'
 import { payrollApi } from '../api'
 import { Badge, Button, ErrorNotice, Field, inputClass, Metric, PageHeading, StepBar } from '../components/Controls'
 import { currentMonth, number, percent, quantity, won } from '../format'
+import { runTypeConfig } from '../runs/runTypeConfig'
 
 const linkClass = 'font-semibold text-brand hover:underline'
 const panelClass = 'min-w-0 space-y-3 border border-line bg-white p-4'
 const assignmentPath = '/payroll/assignments'
-const runDetails = (runId) => '/payroll/runs/' + runId
+const runDetails = (runId, type) => runTypeConfig(type).path + '/' + runId
 
 /** [정산 진행] 조회월 정기 정산의 단계를 상세 링크로 표시하고, 정산이 없으면 목록으로 안내한다. */
 function RunProgress({ run }) {
@@ -95,7 +96,7 @@ function DashboardTodo({ todo }) {
     <ul className="divide-y divide-line">
       {todo.openRuns.map((run) => <li key={run.runId} className="space-y-1.5 py-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Link className={linkClass} to={runDetails(run.runId)}>{run.payMonth} {run.name}</Link>
+          <Link className={linkClass} to={runDetails(run.runId, run.runType)}>{run.payMonth} {run.name}</Link>
           <Badge status={run.status} />
         </div>
         <div className="flex flex-wrap gap-x-3 text-xs">

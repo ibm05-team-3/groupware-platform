@@ -1,12 +1,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useOutletContext, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router'
 import { downloadBlob, payrollApi } from '../api'
 import { Badge, Button, Dialog, ErrorNotice, Metric, PageHeading, ReasonDialog, StepBar } from '../components/Controls'
 import { Grid } from '../components/Grid'
 import { mustRefresh } from '../errors'
 import { number, percent, won } from '../format'
-import { attendanceFields, basisColumns, exportReview, reviewTotal, runColumns } from './runGrid'
+import { amountMissingColumn, attendanceFields, basisColumns, exportReview, reviewTotal, runColumns } from './runGrid'
 import { runTypeConfig, stageIndex } from './runTypeConfig'
 
 const final = (status) => ['CONFIRMED', 'SENT'].includes(status)
@@ -44,6 +44,7 @@ function RunSummary({ status, summary, warnings, config }) {
 /** [확정 보기] 확정 대상의 경고를 확인하고 포함 직원과 정산 상태를 표시한다. */
 function ConfirmOverview({ run, lines, config }) {
   const details = {
+    amountMissing: amountMissingColumn,
     attendanceMissing: { field: 'attendanceMissing', headerName: '근태', width: 120,
       cellRenderer: ({ value }) => value ? <Badge tone="warning">근태 누락</Badge> : '—' },
     changeRate: { field: 'changeRate', headerName: '전월 대비', width: 130, valueFormatter: ({ value }) => percent(value) },
@@ -94,6 +95,7 @@ export default function RunDetailRoute({ runType = 'REGULAR' }) {
 /** [정산 상세] 5-3 상태와 5-4 직원 줄 → 단계별 그리드, 변경·엑셀·단계 작업 → 5-5~5-10. */
 function RunDetail({ runId, runType }) {
   const [query, setQuery] = useSearchParams()
+  const navigate = useNavigate()
   const requested = query.get('stage')
   const lineStage = requestedLines(requested)
   const setLayoutDirty = useOutletContext()
@@ -344,19 +346,23 @@ function RunDetail({ runId, runType }) {
   const earlierStep = run.status === view && ['ATTENDANCE', 'REVIEW'].includes(view) ? config.steps[stageIndex(config, view) - 1][0] : null
   const exportButton = <Button disabled={stageDisabled} onClick={() => operate(async () => {
     const rows = ['REVIEW', 'CONFIRMED'].includes(view) ? lines : (await payrollApi.lines(runId, 'REVIEW')).content
-    exportReview(run, rows.filter((line) => line.included))
+    exportReview({ ...run, runType: config.type }, rows.filter((line) => line.included))
   }, null, { reload: false })}>엑셀</Button>
-  const payslipsPath = '/payroll/payslips?payMonth=' + encodeURIComponent(run.payMonth)
+  const payslipFilters = new URLSearchParams({ payMonth: run.payMonth })
+  if (config.payslipRunType) payslipFilters.set('runType', config.payslipRunType)
+  const payslipsPath = '/payroll/payslips?' + payslipFilters
   return <>
     <PageHeading path={<>급여 &gt; <Link className="hover:underline" to={config.path}>{config.title}</Link> &gt; {run.name}</>}
       title={run.name} meta={<>
+        {config.kinds && <Badge tone="neutral">{config.kinds[run.extraKind]}</Badge>}
         <span className="text-tool">지급일 {run.payDate} · 정산 기간 {run.periodFrom} ~ {run.periodTo}</span>
-        <Badge status={run.status} />
+        <Badge status={run.status}>{run.status === 'SENT' ? undefined : labels[run.status]}</Badge>
       </>} actions={locked ? <>
         {exportButton}
         <Link className="rounded border border-line bg-white px-3 py-2 text-brand" to={payslipsPath}>명세서 화면으로</Link>
         {run.status === 'CONFIRMED' && <Button primary disabled={stageDisabled} onClick={() => open('issue')}>명세서 발급</Button>}
       </> : <>
+        {config.toolbar.delete && <Button disabled={stageDisabled} onClick={() => open('delete')}>삭제</Button>}
         {view === 'CONFIRMED' && run.status === 'REVIEW'
           && <Button disabled={stageDisabled} onClick={() => showStage('REVIEW')}>금액 검토로</Button>}
         {earlierStep && <Button disabled={stageDisabled} onClick={() => requireSaved(() => open('unlock', { step: earlierStep }))}>이전 단계</Button>}
@@ -421,6 +427,14 @@ function RunDetail({ runId, runType }) {
       reason={modal.item.editReason ?? ''}>
       <p>{modal.item.name} · {won(modal.item.amount)} → {won(modal.amount)}</p>
     </ReasonDialog>}
+    {modal?.kind === 'delete' && <Dialog title="추가 급여 삭제" submit="삭제" busy={busy}
+      onClose={() => setModal(null)} onSubmit={() => operate(async () => {
+        await payrollApi.deleteRun(runId, run.version)
+        navigate(config.path)
+      }, null, { close: true, reload: false })}>
+      <p>삭제하면 되돌릴 수 없어요.</p>
+      <ErrorNotice error={modalError} />
+    </Dialog>}
     {modal?.kind === 'calculate' && <Dialog title="수기 수정을 유지할까요?" busy={busy} submit="다시 계산"
       onClose={() => setModal(null)} onSubmit={(form) => operate(
         () => payrollApi.calculate(runId, form.get('keepEdited') === 'on'), '다시 계산했습니다.', { close: true })}>

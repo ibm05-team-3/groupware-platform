@@ -13,6 +13,11 @@ export const attendanceFields = [
   ['workDays', '근무일'], ['workHours', '근무시간'], ['overtimeHours', '연장'],
   ['nightHours', '야간'], ['holidayHours', '휴일'],
 ]
+export const amountMissingColumn = {
+  colId: 'amountMissing', headerName: '금액 미입력', minWidth: 122,
+  valueGetter: ({ data }) => data?.included && data.totalPayment === 0 ? '금액 미입력' : '',
+  cellRenderer: ({ value }) => value ? <Badge tone="warning">{value}</Badge> : null,
+}
 const findItem = (row, id) => row?.items?.find((item) => item.elementId === id)
 
 function amountColumn(field, headerName, width = 110) {
@@ -79,6 +84,7 @@ export function runColumns({ step, elements, editable, errors, onToggle, config 
       ...(config.variance ? [{ field: 'changeRate', headerName: '전월 대비', width: 102, type: 'numericColumn',
         valueFormatter: ({ value }) => percent(value),
         cellClass: ({ value }) => ['cell-readonly', 'ag-right-aligned-cell', Math.abs(value ?? 0) >= 5 && 'font-semibold'].filter(Boolean) }] : []),
+      ...(config.reviewWarning ? [amountMissingColumn] : []),
     ] },
   ]
 }
