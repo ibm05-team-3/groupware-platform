@@ -6,8 +6,6 @@
  * 작성일: 2026-12-03
  */
 
-import { isAdminTenantHost, MOCK_ADMIN_EMPLOYEES } from './mockEmployees.js'
-
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
 export class MembershipApiError extends Error {
@@ -136,29 +134,38 @@ function normalizeMembers(body) {
     if (!raw || typeof raw !== 'object') continue
     const email = textOf(raw.email)
     const userId = textOf(raw.userId, raw.user_id)
-    if (!email || !userId) continue
+    if (!userId) continue
     rows.push({ email, userId })
   }
   return rows
 }
 
-/** 직원, 초대 중, 가입자 목록을 한 번에 받는다. admin 테넌트에서 직원 API가 막히면 Mock을 쓴다. */
-export async function loadInvitationScreen() {
-  const [invitationsBody, membersBody] = await Promise.all([
+export const EMPLOYEE_PAGE_SIZE = 200
+
+function pageNumber(value, fallback) {
+  const number = Number(value)
+  return Number.isFinite(number) && number >= 0 ? number : fallback
+}
+
+/** 직원 한 페이지, 초대 중, 가입자 목록을 받는다. 직원은 200명씩이다. */
+export async function loadInvitationScreen(page = 0) {
+  const safePage = pageNumber(page, 0)
+  const [employeesBody, invitationsBody, membersBody] = await Promise.all([
+    request(`/user-service/user/employees?page=${safePage}`),
     request('/user-service/user/invitations'),
     request('/user-service/user/memberships'),
   ])
-  const invitations = normalizeInvitations(invitationsBody)
-  const members = normalizeMembers(membersBody)
-  try {
-    const employeesBody = await request('/hr-service/employees')
-    const { employees, missingUserLink } = normalizeEmployees(employeesBody)
-    return { employees, invitations, members, missingUserLink }
-  } catch (error) {
-    if (error instanceof MembershipApiError && error.status === 403 && isAdminTenantHost()) {
-      return { employees: MOCK_ADMIN_EMPLOYEES, invitations, members, missingUserLink: false }
-    }
-    throw error
+  const { employees, missingUserLink } = normalizeEmployees(employeesBody)
+  const totalElements = pageNumber(employeesBody?.totalElements, employees.length)
+  const totalPages = pageNumber(employeesBody?.totalPages, totalElements === 0 ? 0 : 1)
+  return {
+    employees,
+    invitations: normalizeInvitations(invitationsBody),
+    members: normalizeMembers(membersBody),
+    missingUserLink,
+    page: pageNumber(employeesBody?.page, safePage),
+    totalElements,
+    totalPages,
   }
 }
 
@@ -175,17 +182,17 @@ export function cancelInvitation(email) {
   return request(`/user-service/user/invitations?email=${encodeURIComponent(email)}`, { method: 'DELETE' })
 }
 
-/** 미배정 직원에 가입자 계정을 연결한다. */
+/** 미배정 직원에 가입자 계정을 연결한다. 그 테넌트의 직원 역할을 붙인다. */
 export function assignEmployee({ employeeId, userId }) {
-  return request(`/hr-service/hr/employees/${employeeId}/user-id`, {
+  return request(`/user-service/user/employees/${employeeId}/user-id`, {
     method: 'PUT',
     body: { userId },
   })
 }
 
-/** 직원에 연결된 계정을 끊는다. 가입은 남긴다. */
+/** 직원에 연결된 계정을 끊는다. 가입은 남기고 그 테넌트의 직원 역할만 뺀다. */
 export function unassignEmployee(employeeId) {
-  return request(`/hr-service/hr/employees/${employeeId}/user-id`, { method: 'DELETE' })
+  return request(`/user-service/user/employees/${employeeId}/user-id`, { method: 'DELETE' })
 }
 
 /** 가입자를 테넌트에서 뺀다. 배정된 경우에는 직원 번호를 함께 보낸다. */

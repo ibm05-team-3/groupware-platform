@@ -163,7 +163,7 @@ function SignupConfirmPage() {
               <span className="text-sm text-tool">또는</span>
               <span className="h-px flex-1 bg-line" />
             </div>
-            <p className="text-sm text-tool">확인한 이메일과 같은 소셜 계정으로 가입합니다.</p>
+            <p className="text-sm text-tool">확인한 이메일 계정으로 가입하고 소셜 계정을 연결합니다.</p>
             <a
               className="gsi-material-button block no-underline"
               style={{ width: '100%', maxWidth: 'none' }}

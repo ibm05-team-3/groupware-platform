@@ -5,7 +5,6 @@ import com.goodlifecoder.groupware.security.oauth.RootSignupOAuth;
 import com.goodlifecoder.groupware.tenant.entity.InvitationEntity;
 import com.goodlifecoder.groupware.tenant.service.InvitationTokens;
 import com.goodlifecoder.groupware.security.service.SignupService.EmailAlreadyUsedException;
-import com.goodlifecoder.groupware.security.service.SignupService.InvalidSignupException;
 import com.goodlifecoder.groupware.security.service.SignupService.InvalidSignupTokenException;
 import com.goodlifecoder.groupware.user.entity.SocialProviderType;
 import com.goodlifecoder.groupware.user.entity.UserEntity;
@@ -30,7 +29,7 @@ import java.util.Optional;
  * 네이버 로그인과, OIDC 가 넘긴 프로필을 로컬 회원에 연결한다.
  * 처음이면 회원과 소셜 계정을 저장한다.
  * 이미 연결된 계정은 이후 로그인에서 프로필을 덮어쓰지 않는다.
- * 초대 토큰이 있으면 초대 메일과 같은 소셜 이메일만 로그인하고, 없으면 그 이메일로 회원을 만든다.
+ * 초대 토큰이 있으면 초대 메일로 회원을 만들거나, 이미 연결된 소셜 계정이면 그 회원으로 로그인한다.
  *
  * @author 조휘재
  * 작성일: 2026-11-23
@@ -93,9 +92,8 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     }
 
     /**
-     * 초대 수락 토큰이 있으면 초대 메일과 같은 소셜 이메일만 로그인한다.
-     * 그 이메일의 회원이 없으면 만들고, 있으면 소셜 연결만 붙인다.
-     * 이메일이 비어 있는 연결은 초대 메일로 채운다. 다른 이메일에 붙은 연결은 옮기지 않는다.
+     * 초대 수락 토큰이 있으면 초대 메일로 회원을 만들거나 그 회원에 소셜 계정을 붙인다.
+     * 소셜 계정이 이미 있으면 그 회원으로 로그인한다.
      */
     private CustomOAuth2User completeInvitationLogin(
             String invitationToken,
@@ -104,32 +102,16 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     ) {
         InvitationEntity invitation = invitationTokens.findUsable(invitationToken)
                 .orElseThrow(() -> new OAuth2AuthenticationException("초대 토큰이 없거나 이미 수락한 초대입니다."));
-        String inviteEmail = SignupService.normalizeEmail(invitation.getEmail());
-        if (inviteEmail.isBlank()) {
+        String email = SignupService.normalizeEmail(invitation.getEmail());
+        if (email.isBlank()) {
             throw new OAuth2AuthenticationException("초대 토큰이 없거나 이미 수락한 초대입니다.");
         }
         Optional<UserSocialAccountEntity> linked = socialAccountRepository.findById(socialId);
         if (linked.isPresent()) {
-            UserEntity owner = linked.get().getUser();
-            String accountEmail = SignupService.normalizeEmail(owner.getEmail());
-            if (inviteEmail.equals(accountEmail)) {
-                return new CustomOAuth2User(attributes, owner);
-            }
-            if (!accountEmail.isBlank() || !inviteEmail.equals(providerEmail(attributes))) {
-                throw new OAuth2AuthenticationException("소셜 계정 이메일이 초대 메일과 다릅니다.");
-            }
-            if (userRepository.findByEmail(inviteEmail).isPresent()) {
-                throw new OAuth2AuthenticationException("소셜 계정이 다른 회원에 연결되어 있습니다.");
-            }
-            owner.assignEmail(inviteEmail);
-            userRepository.save(owner);
-            return new CustomOAuth2User(attributes, owner);
+            return new CustomOAuth2User(attributes, linked.get().getUser());
         }
-        if (!inviteEmail.equals(providerEmail(attributes))) {
-            throw new OAuth2AuthenticationException("소셜 계정 이메일이 초대 메일과 다릅니다.");
-        }
-        UserEntity user = userRepository.findByEmail(inviteEmail).orElseGet(() -> userRepository.save(UserEntity.builder()
-                .email(inviteEmail)
+        UserEntity user = userRepository.findByEmail(email).orElseGet(() -> userRepository.save(UserEntity.builder()
+                .email(email)
                 .enabled(true)
                 .build()));
         socialAccountRepository.save(UserSocialAccountEntity.builder()
@@ -139,26 +121,17 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         return new CustomOAuth2User(attributes, user);
     }
 
-    /** 제공자 프로필의 이메일. 없으면 빈 문자열이다. */
-    private static String providerEmail(Map<String, Object> attributes) {
-        return SignupService.normalizeEmail(optionalText(attributes, "email").orElse(null));
-    }
-
-    /** 확인된 루트 가입 이메일과 같은 소셜 계정이면 회원을 만들거나 연결한다. */
+    /** 확인된 루트 가입 이메일로 회원을 만들거나 소셜 계정을 붙인다. */
     private CustomOAuth2User completeRootSignup(
             String signupToken,
             Map<String, Object> attributes,
             UserSocialAccountId socialId
     ) {
-        String providerEmail = optionalText(attributes, "email").orElse(null);
         try {
-            UserEntity user = rootSignupService.completeWithSocial(
-                    signupToken, providerEmail, socialId);
+            UserEntity user = rootSignupService.completeWithSocial(signupToken, socialId);
             return new CustomOAuth2User(attributes, user);
         } catch (InvalidSignupTokenException ex) {
             throw new OAuth2AuthenticationException("루트 가입 토큰이 없거나 만료됐습니다.");
-        } catch (InvalidSignupException ex) {
-            throw new OAuth2AuthenticationException("소셜 계정 이메일이 확인된 이메일과 다릅니다.");
         } catch (EmailAlreadyUsedException ex) {
             throw new OAuth2AuthenticationException("소셜 계정이 다른 회원에 연결되어 있습니다.");
         }
@@ -182,15 +155,6 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
             throw new OAuth2AuthenticationException("네이버 프로필이 없습니다.");
         }
         return (Map<String, Object>) attributes;
-    }
-
-    /** 비어 있지 않은 문자열만 고른다. */
-    private static Optional<String> optionalText(Map<String, Object> attributes, String key) {
-        Object value = attributes.get(key);
-        if (value instanceof String text && !text.isBlank()) {
-            return Optional.of(text);
-        }
-        return Optional.empty();
     }
 
     /** 제공자 식별자. 없으면 로그인 실패다. */

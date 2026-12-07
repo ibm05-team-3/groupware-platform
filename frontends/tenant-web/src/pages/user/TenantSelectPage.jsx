@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { tenantHomeUrl } from '../../tenantHost'
 
+/** 소셜 로그인 실패 코드가 있으면 로그인 화면에 그대로 넘긴다. */
+function loginPath() {
+  const code = new URLSearchParams(window.location.search).get('social_error')
+  return code ? `/login?social_error=${encodeURIComponent(code)}` : '/login'
+}
+
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
 /** 목록 항목에서 이름과 주소 이름만 남긴다. */
@@ -33,7 +39,7 @@ function TenantSelectPage() {
           signal: controller.signal,
         })
         if (left.status === 401) {
-          navigate('/login', { replace: true })
+          navigate(loginPath(), { replace: true })
           return
         }
         const response = await fetch(`${BACKEND_API_BASE_URL}/user-service/user/tenants`, {
@@ -41,7 +47,7 @@ function TenantSelectPage() {
           signal: controller.signal,
         })
         if (response.status === 401) {
-          navigate('/login', { replace: true })
+          navigate(loginPath(), { replace: true })
           return
         }
         if (!response.ok) {

@@ -31,7 +31,7 @@ function TenantProfile() {
 
     async function loadName() {
       try {
-        const response = await fetch(`${BACKEND_API_BASE_URL}/hr-service/employees/me/name`, {
+        const response = await fetch(`${BACKEND_API_BASE_URL}/hr-service/hr/employees/me/name`, {
           credentials: 'include',
           signal: controller.signal,
         })

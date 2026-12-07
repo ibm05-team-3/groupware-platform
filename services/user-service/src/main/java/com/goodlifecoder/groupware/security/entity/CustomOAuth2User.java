@@ -6,6 +6,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -26,8 +27,18 @@ public class CustomOAuth2User implements OAuth2User {
     /** 제공자 속성과 로컬 회원을 묶는다. */
     public CustomOAuth2User(Map<String, Object> attributes, UserEntity user) {
         this.sub = String.valueOf(user.getId());
-        this.attributes = Map.copyOf(attributes);
+        this.attributes = withoutEmail(attributes);
         this.authorities = List.of();
+    }
+
+    /** 로그인 주체에 남기는 프로필. 제공자 이메일은 빼 둔다. */
+    private static Map<String, Object> withoutEmail(Map<String, Object> attributes) {
+        if (!attributes.containsKey("email")) {
+            return Map.copyOf(attributes);
+        }
+        Map<String, Object> kept = new HashMap<>(attributes);
+        kept.remove("email");
+        return Map.copyOf(kept);
     }
 
     /** 로컬 회원 번호. */

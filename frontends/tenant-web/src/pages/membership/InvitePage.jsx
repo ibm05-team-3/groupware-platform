@@ -3,6 +3,7 @@ import { refreshSession } from '../../session.js'
 import {
   assignEmployee,
   cancelInvitation,
+  EMPLOYEE_PAGE_SIZE,
   loadInvitationScreen,
   removeMember,
   sendInvitation,
@@ -263,7 +264,7 @@ function AssignPanel({ employees, members, employeeId, userId, busy, onClose, on
       {error ? <p className="text-xs text-[#e5484d]">{error}</p> : null}
       <div className="flex justify-end gap-1">
         <button type="button" onClick={onClose} className={lineButton}>취소</button>
-        <button type="submit" disabled={busy} className={solidButton}>전송</button>
+        <button type="submit" disabled={busy} className={solidButton}>배정</button>
       </div>
     </form>
   )
@@ -278,7 +279,16 @@ function InvitePage() {
   const [phase, setPhase] = useState('loading')
   const [loadKey, setLoadKey] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [source, setSource] = useState({ employees: [], invitations: [], members: [], missingUserLink: false })
+  const [employeePage, setEmployeePage] = useState(0)
+  const [source, setSource] = useState({
+    employees: [],
+    invitations: [],
+    members: [],
+    missingUserLink: false,
+    page: 0,
+    totalElements: 0,
+    totalPages: 0,
+  })
 
   useEffect(() => {
     document.title = '초대하기'
@@ -286,8 +296,12 @@ function InvitePage() {
 
   useEffect(() => {
     let ignore = false
-    loadInvitationScreen().then((data) => {
+    loadInvitationScreen(employeePage).then((data) => {
       if (ignore) return
+      if (data.totalPages > 0 && employeePage >= data.totalPages) {
+        setEmployeePage(data.totalPages - 1)
+        return
+      }
       setSource(data)
       setPhase('ready')
       if (data.missingUserLink) setAlert({ tone: 'bad', text: MISSING_USER_LINK })
@@ -299,7 +313,7 @@ function InvitePage() {
     return () => {
       ignore = true
     }
-  }, [loadKey])
+  }, [loadKey, employeePage])
 
   useEffect(() => {
     function onKey(event) {
@@ -345,6 +359,11 @@ function InvitePage() {
   const counts = view === 'employee' ? employeeCounts : memberCounts
   const visibleRows = view === 'employee' ? employeeVisible : memberVisible
   const ready = phase === 'ready'
+  const employeeFrom = source.totalElements === 0 ? 0 : source.page * EMPLOYEE_PAGE_SIZE + 1
+  const employeeTo = source.totalElements === 0 ? 0 : source.page * EMPLOYEE_PAGE_SIZE + source.employees.length
+  const employeeRange = source.totalElements === 0
+    ? '0명'
+    : `${employeeFrom}–${employeeTo} / ${source.totalElements}명 · ${EMPLOYEE_PAGE_SIZE}명씩`
 
   function showView(next) {
     setView(next)
@@ -353,7 +372,7 @@ function InvitePage() {
   }
 
   async function refresh(success) {
-    const data = await loadInvitationScreen()
+    const data = await loadInvitationScreen(employeePage)
     setSource(data)
     setPhase('ready')
     if (success) setAlert({ tone: 'ok', text: success })
@@ -414,7 +433,7 @@ function InvitePage() {
           onClick={() => showView('employee')}
           className={view === 'employee' ? solidButton : lineButton}
         >
-          직원 {employeeCounts.all}
+          직원 {source.totalElements}
         </button>
         <button
           type="button"
@@ -442,6 +461,27 @@ function InvitePage() {
         <p className="text-xs font-bold">
           {view === 'employee' ? '직원' : '가입자'} {ready ? visibleRows.length : 0}건
         </p>
+        {view === 'employee' && ready ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className={lineButton}
+              disabled={busy || employeePage <= 0}
+              onClick={() => setEmployeePage((current) => Math.max(0, current - 1))}
+            >
+              이전
+            </button>
+            <span className="text-xs text-tool">{employeeRange}</span>
+            <button
+              type="button"
+              className={lineButton}
+              disabled={busy || source.totalPages === 0 || employeePage + 1 >= source.totalPages}
+              onClick={() => setEmployeePage((current) => current + 1)}
+            >
+              다음
+            </button>
+          </div>
+        ) : null}
         {phase === 'error' ? (
           <button type="button" className={lineButton} onClick={() => { setAlert(null); setPhase('loading'); setLoadKey((value) => value + 1) }}>
             다시 불러오기
@@ -457,13 +497,13 @@ function InvitePage() {
                 <th className="border border-line px-2 py-1.5">사번</th>
                 <th className="border border-line px-2 py-1.5">성명</th>
                 <th className="border border-line px-2 py-1.5">부서</th>
-                <th className="border border-line px-2 py-1.5">이메일</th>
+                <th className="border border-line px-2 py-1.5">가입자id</th>
                 <th className="border border-line px-2 py-1.5">액션</th>
                 <th className="border border-line px-2 py-1.5">현재 상태</th>
               </tr>
             ) : (
               <tr className="bg-[#f3f5f9] text-center text-[11px] font-semibold text-tool">
-                <th className="border border-line px-2 py-1.5">이메일</th>
+                <th className="border border-line px-2 py-1.5">가입자id</th>
                 <th className="border border-line px-2 py-1.5">직원</th>
                 <th className="border border-line px-2 py-1.5">액션</th>
                 <th className="border border-line px-2 py-1.5">현재 상태</th>

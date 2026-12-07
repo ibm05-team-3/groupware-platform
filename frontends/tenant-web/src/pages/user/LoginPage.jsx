@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import '../../assets/auth/google-sign-in.css'
 import { GoogleLogo, NaverLogo } from './SocialLogos'
+import { socialErrorText } from './socialError'
 
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
@@ -40,7 +41,7 @@ function LoginPage() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [result, setResult] = useState('')
+  const [result, setResult] = useState(() => socialErrorText(window.location.search))
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {

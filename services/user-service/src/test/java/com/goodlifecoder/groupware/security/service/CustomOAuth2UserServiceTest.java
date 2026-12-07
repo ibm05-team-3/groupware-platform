@@ -8,8 +8,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.mockito.ArgumentCaptor;
+
 import com.goodlifecoder.groupware.security.entity.CustomOAuth2User;
 import com.goodlifecoder.groupware.security.oauth.InvitationOAuth;
+import com.goodlifecoder.groupware.security.oauth.RootSignupOAuth;
 import com.goodlifecoder.groupware.tenant.entity.InvitationEntity;
 import com.goodlifecoder.groupware.tenant.service.InvitationTokens;
 import com.goodlifecoder.groupware.user.entity.SocialProviderType;
@@ -61,45 +64,33 @@ class CustomOAuth2UserServiceTest {
         assertThat(loggedIn.getName()).isEqualTo(USER_ID.toString());
         verify(users, never()).save(any());
         verify(socialAccounts, never()).save(any());
-        verify(rootSignups, never()).completeWithSocial(any(), any(), any());
+        verify(rootSignups, never()).completeWithSocial(any(), any());
     }
 
     @Test
-    void invitationLoginRejectsAMissingSocialAccountWhenTheProviderEmailDiffers() {
+    void invitationLoginStoresTheInvitationEmailWhenTheProviderEmailDiffers() {
         invitationToken();
-        when(invitationTokens.findUsable(RAW_TOKEN))
-                .thenReturn(Optional.of(InvitationEntity.builder().email("person@example.com").build()));
-        when(socialAccounts.findById(any())).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.loadLinkedUser("google", Map.of("sub", PROVIDER_ID)))
-                .isInstanceOf(OAuth2AuthenticationException.class)
-                .extracting(ex -> ((OAuth2AuthenticationException) ex).getError().getErrorCode())
-                .isEqualTo("소셜 계정 이메일이 초대 메일과 다릅니다.");
-
-        verify(users, never()).save(any());
-        verify(socialAccounts, never()).save(any());
-    }
-
-    @Test
-    void invitationLoginCreatesAnAccountWhenTheProviderEmailMatches() {
-        invitationToken();
-        UserEntity created = UserEntity.builder().id(USER_ID).email("person@example.com").enabled(true).build();
         when(invitationTokens.findUsable(RAW_TOKEN))
                 .thenReturn(Optional.of(InvitationEntity.builder().email("person@example.com").build()));
         when(socialAccounts.findById(any())).thenReturn(Optional.empty());
         when(users.findByEmail("person@example.com")).thenReturn(Optional.empty());
-        when(users.save(any())).thenReturn(created);
+        when(users.save(any())).thenAnswer(invocation -> {
+            UserEntity saved = invocation.getArgument(0);
+            return UserEntity.builder().id(USER_ID).email(saved.getEmail()).enabled(true).build();
+        });
 
         CustomOAuth2User loggedIn = service.loadLinkedUser(
-                "google", Map.of("sub", PROVIDER_ID, "email", "Person@Example.com"));
+                "google", Map.of("sub", PROVIDER_ID, "email", "other@gmail.com"));
 
+        ArgumentCaptor<UserEntity> stored = ArgumentCaptor.forClass(UserEntity.class);
+        verify(users).save(stored.capture());
+        assertThat(stored.getValue().getEmail()).isEqualTo("person@example.com");
         assertThat(loggedIn.getName()).isEqualTo(USER_ID.toString());
-        verify(users).save(any());
         verify(socialAccounts).save(any());
     }
 
     @Test
-    void invitationLoginLinksAnExistingAccountWhenTheProviderEmailMatches() {
+    void invitationLoginLinksTheAccountThatAlreadyHasTheInvitationEmail() {
         invitationToken();
         UserEntity existing = UserEntity.builder().id(USER_ID).email("person@example.com").build();
         when(invitationTokens.findUsable(RAW_TOKEN))
@@ -107,8 +98,7 @@ class CustomOAuth2UserServiceTest {
         when(socialAccounts.findById(any())).thenReturn(Optional.empty());
         when(users.findByEmail("person@example.com")).thenReturn(Optional.of(existing));
 
-        CustomOAuth2User loggedIn = service.loadLinkedUser(
-                "google", Map.of("sub", PROVIDER_ID, "email", "person@example.com"));
+        CustomOAuth2User loggedIn = service.loadLinkedUser("google", Map.of("sub", PROVIDER_ID));
 
         assertThat(loggedIn.getName()).isEqualTo(USER_ID.toString());
         verify(users, never()).save(any());
@@ -116,52 +106,18 @@ class CustomOAuth2UserServiceTest {
     }
 
     @Test
-    void invitationLoginFillsABlankEmailWhenTheProviderEmailMatches() {
-        invitationToken();
-        UserEntity blank = UserEntity.builder().id(USER_ID).build();
-        when(invitationTokens.findUsable(RAW_TOKEN))
-                .thenReturn(Optional.of(InvitationEntity.builder().email("person@example.com").build()));
-        when(socialAccounts.findById(any())).thenReturn(Optional.of(linked(blank)));
-        when(users.findByEmail("person@example.com")).thenReturn(Optional.empty());
-        when(users.save(blank)).thenReturn(blank);
-
-        CustomOAuth2User loggedIn = service.loadLinkedUser(
-                "google", Map.of("sub", PROVIDER_ID, "email", "person@example.com"));
-
-        assertThat(blank.getEmail()).isEqualTo("person@example.com");
-        assertThat(loggedIn.getName()).isEqualTo(USER_ID.toString());
-        verify(socialAccounts, never()).save(any());
-    }
-
-    @Test
-    void invitationLoginRejectsADifferentAccountEmail() {
+    void invitationLoginUsesTheMemberAlreadyLinkedToTheSocialAccount() {
         invitationToken();
         UserEntity user = UserEntity.builder().id(USER_ID).email("other@gmail.com").build();
         when(invitationTokens.findUsable(RAW_TOKEN))
                 .thenReturn(Optional.of(InvitationEntity.builder().email("person@example.com").build()));
         when(socialAccounts.findById(any())).thenReturn(Optional.of(linked(user)));
 
-        assertThatThrownBy(() -> service.loadLinkedUser(
-                "google", Map.of("sub", PROVIDER_ID, "email", "person@example.com")))
-                .isInstanceOf(OAuth2AuthenticationException.class)
-                .extracting(ex -> ((OAuth2AuthenticationException) ex).getError().getErrorCode())
-                .isEqualTo("소셜 계정 이메일이 초대 메일과 다릅니다.");
+        CustomOAuth2User loggedIn = service.loadLinkedUser(
+                "google", Map.of("sub", PROVIDER_ID, "email", "person@example.com"));
 
-        verify(users, never()).save(any());
-        verify(socialAccounts, never()).save(any());
-    }
-
-    @Test
-    void invitationLoginRejectsAnAccountWithoutAnEmail() {
-        invitationToken();
-        when(invitationTokens.findUsable(RAW_TOKEN))
-                .thenReturn(Optional.of(InvitationEntity.builder().email("person@example.com").build()));
-        when(socialAccounts.findById(any()))
-                .thenReturn(Optional.of(linked(UserEntity.builder().id(USER_ID).build())));
-
-        assertThatThrownBy(() -> service.loadLinkedUser("google", Map.of("sub", PROVIDER_ID)))
-                .isInstanceOf(OAuth2AuthenticationException.class);
-
+        assertThat(loggedIn.getName()).isEqualTo(USER_ID.toString());
+        assertThat(user.getEmail()).isEqualTo("other@gmail.com");
         verify(users, never()).save(any());
         verify(socialAccounts, never()).save(any());
     }
@@ -178,6 +134,24 @@ class CustomOAuth2UserServiceTest {
 
         verify(socialAccounts, never()).findById(any());
         verify(users, never()).save(any());
+    }
+
+    @Test
+    void rootSignupUsesTheVerifiedAccountWhenTheSocialEmailDiffers() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(RootSignupOAuth.PARAMETER, "signup-token");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        UserSocialAccountId socialId = new UserSocialAccountId(SocialProviderType.GOOGLE, PROVIDER_ID);
+        UserEntity created = UserEntity.builder().id(USER_ID).email("root@acme.com").enabled(true).build();
+        when(rootSignups.completeWithSocial("signup-token", socialId)).thenReturn(created);
+
+        CustomOAuth2User loggedIn = service.loadLinkedUser(
+                "google", Map.of("sub", PROVIDER_ID, "email", "other@gmail.com"));
+
+        assertThat(loggedIn.getName()).isEqualTo(USER_ID.toString());
+        verify(rootSignups).completeWithSocial("signup-token", socialId);
+        verify(users, never()).save(any());
+        verify(socialAccounts, never()).save(any());
     }
 
     @Test
