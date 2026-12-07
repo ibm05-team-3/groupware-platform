@@ -358,6 +358,16 @@ class RunRepository {
         rs.getObject("acted_at", OffsetDateTime.class)));
   }
 
+  /** 단계 기록은 보존이 원칙이다. 확정 전 EXTRA를 정산 자체가 없던 것으로 삭제할 때만 함께 지운다. */
+  void deleteExtra(UUID tenant, Run run) {
+    var p = params(tenant, run.id()).addValue("version", run.version());
+    jdbc.update("DELETE FROM payroll_run_step_logs WHERE tenant_id = :tenant AND run_id = :run", p);
+    RunProblem.changed(jdbc.update("""
+        DELETE FROM payroll_runs WHERE tenant_id = :tenant AND id = :run AND version = :version
+          AND run_type = 'EXTRA' AND status IN ('TARGET', 'REVIEW')
+        """, p));
+  }
+
   private Run run(ResultSet rs) throws SQLException {
     return new Run(rs.getLong("id"), rs.getString("run_type"), rs.getString("extra_kind"), rs.getString("name"),
         YearMonth.parse(rs.getString("pay_month")), rs.getObject("pay_date", LocalDate.class),

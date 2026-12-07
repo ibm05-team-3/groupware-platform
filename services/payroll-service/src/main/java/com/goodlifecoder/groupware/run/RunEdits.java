@@ -210,6 +210,22 @@ class RunEdits {
     return run;
   }
 
+  /** 확정 전 추가 정산을 없던 것으로 되돌린다. 마스터 잠금과 버전 확인 뒤 자식부터 제거한다. */
+  @Transactional
+  public void delete(UUID tenant, long id, Integer version) {
+    var run = repository.find(tenant, id, true);
+    if (!run.policy().extra() || run.status() != Step.TARGET && run.status() != Step.REVIEW) {
+      throw RunProblem.conflict("RUN_NOT_DELETABLE", "대상 확인 또는 금액 검토 단계의 추가 급여만 삭제할 수 있습니다.");
+    }
+    RunValidation.runVersion(run, version);
+    var items = repository.items(tenant, id);
+    for (var line : repository.lines(tenant, id)) {
+      items.getOrDefault(line.id(), List.of()).forEach(item -> repository.deleteItem(tenant, item));
+      repository.deleteLine(tenant, id, line);
+    }
+    repository.deleteExtra(tenant, run);
+  }
+
   private Detail finish(UUID tenant, Run run, Step next, UUID actor) {
     repository.finish(tenant, run, next, actor, true);
     return reads.detailFor(tenant, repository.find(tenant, run.id(), false));
