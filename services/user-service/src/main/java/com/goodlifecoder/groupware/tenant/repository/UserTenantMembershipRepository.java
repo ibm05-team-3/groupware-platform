@@ -17,14 +17,13 @@ public interface UserTenantMembershipRepository extends JpaRepository<UserTenant
     /** 회원과 테넌트 한 쌍의 소속. 없으면 비운다. */
     Optional<UserTenantMembershipEntity> findByIdUserIdAndIdTenantId(UUID userId, UUID tenantId);
 
-    /** 이 테넌트의 소속과 로그인 계정. 이메일이 있는 계정만, 이메일 순이다. */
+    /** 이 테넌트의 소속과 로그인 계정. 소속이 생긴 순이고, 같은 시각이면 이메일 순이다. */
     @Query("""
             select membership
             from UserTenantMembershipEntity membership
             join fetch membership.user user
             where membership.id.tenantId = :tenantId
-              and user.email is not null
-            order by user.email
+            order by membership.createdAt asc nulls last, user.email asc
             """)
     List<UserTenantMembershipEntity> findWithUserByTenantId(@Param("tenantId") UUID tenantId);
 

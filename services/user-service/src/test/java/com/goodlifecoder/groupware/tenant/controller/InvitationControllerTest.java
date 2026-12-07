@@ -17,7 +17,6 @@ import com.goodlifecoder.groupware.tenant.dto.PendingInvitationResponse;
 import com.goodlifecoder.groupware.tenant.dto.TenantResponse;
 import com.goodlifecoder.groupware.tenant.service.InvitationService;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.AlreadyMemberException;
-import com.goodlifecoder.groupware.tenant.service.InvitationService.EmailMismatchException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InactiveTenantException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvalidInvitationTokenException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationMailException;
@@ -26,6 +25,7 @@ import com.goodlifecoder.groupware.tenant.service.InvitationService.InvalidInvit
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MailDisabledException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.MissingAccountException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationForbiddenException;
+import com.goodlifecoder.groupware.tenant.service.InvitedEmployeeService.EmployeeLinkException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
@@ -166,16 +166,6 @@ class InvitationControllerTest {
     }
 
     @Test
-    void acceptMapsADifferentEmailToForbidden() {
-        when(invitationService.accept(USER_ID, "raw-token")).thenThrow(new EmailMismatchException());
-
-        ResponseEntity<?> response = controller.accept(signedIn(), new InvitationAcceptRequest("raw-token"));
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(response.getBody()).isEqualTo(Map.of("code", "EMAIL_MISMATCH"));
-    }
-
-    @Test
     void acceptMapsAnExistingMembershipToConflict() {
         when(invitationService.accept(USER_ID, "raw-token")).thenThrow(new AlreadyMemberException());
 
@@ -193,6 +183,17 @@ class InvitationControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(response.getBody()).isEqualTo(Map.of("code", "TENANT_SUSPENDED"));
+    }
+
+    @Test
+    void acceptMapsAnEmployeeLinkFailure() {
+        when(invitationService.accept(USER_ID, "raw-token"))
+                .thenThrow(new EmployeeLinkException("EMPLOYEE_LINK_FAILED"));
+
+        ResponseEntity<?> response = controller.accept(signedIn(), new InvitationAcceptRequest("raw-token"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getBody()).isEqualTo(Map.of("code", "EMPLOYEE_LINK_FAILED"));
     }
 
     @Test

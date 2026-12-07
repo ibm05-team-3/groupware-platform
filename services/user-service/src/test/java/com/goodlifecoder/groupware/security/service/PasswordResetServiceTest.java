@@ -7,6 +7,8 @@ import com.goodlifecoder.groupware.security.mail.PasswordResetMailDispatcher;
 import com.goodlifecoder.groupware.security.service.PasswordResetService.InvalidPasswordResetException;
 import com.goodlifecoder.groupware.security.service.PasswordResetService.InvalidPasswordResetTokenException;
 import com.goodlifecoder.groupware.security.service.PasswordResetService.MailDisabledException;
+import com.goodlifecoder.groupware.security.service.PasswordResetService.MailSendException;
+import com.goodlifecoder.groupware.security.service.PasswordResetService.TooManyRequestsException;
 import com.goodlifecoder.groupware.user.entity.UserEntity;
 import com.goodlifecoder.groupware.user.repository.UserRepository;
 import java.time.Duration;
@@ -94,6 +96,55 @@ class PasswordResetServiceTest {
 
         service.requestReset("resident-a@test.com", IP);
 
+        verify(tokens).revoke(USER_ID);
+    }
+
+    @Test
+    void signedInResetSendsToTheAccountEmail() {
+        PasswordResetService service = service(true);
+        when(limits.allow("resident-a@test.com", IP)).thenReturn(true);
+        when(tokens.issue(USER_ID)).thenReturn("raw-token");
+
+        service.requestForAccount(account(), IP);
+
+        verify(mail).send(
+                USER_ID,
+                "resident-a@test.com",
+                "http://localhost:5173/password-reset?token=raw-token");
+        verify(users, never()).findByEmail(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void signedInResetWithoutEmailDoesNotSend() {
+        PasswordResetService service = service(true);
+        UserEntity account = UserEntity.builder().id(USER_ID).email(null).build();
+
+        assertThatThrownBy(() -> service.requestForAccount(account, IP))
+                .isInstanceOf(InvalidPasswordResetException.class);
+        verifyNoInteractions(limits, tokens, mail);
+    }
+
+    @Test
+    void signedInResetOverLimitDoesNotSend() {
+        PasswordResetService service = service(true);
+        when(limits.allow("resident-a@test.com", IP)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.requestForAccount(account(), IP))
+                .isInstanceOf(TooManyRequestsException.class);
+        verifyNoInteractions(tokens, mail);
+    }
+
+    @Test
+    void signedInResetScheduleFailureRevokesAndThrows() {
+        PasswordResetService service = service(true);
+        when(limits.allow("resident-a@test.com", IP)).thenReturn(true);
+        when(tokens.issue(USER_ID)).thenReturn("raw-token");
+        doThrow(new RejectedExecutionException("full"))
+                .when(mail)
+                .send(USER_ID, "resident-a@test.com", "http://localhost:5173/password-reset?token=raw-token");
+
+        assertThatThrownBy(() -> service.requestForAccount(account(), IP))
+                .isInstanceOf(MailSendException.class);
         verify(tokens).revoke(USER_ID);
     }
 

@@ -39,6 +39,13 @@ spring:
                 - StripPrefix=1
               uri: lb://payroll-service
 
+            - id: hr-service
+              predicates:
+                - Path=/hr-service/**
+              filters:
+                - StripPrefix=1
+              uri: lb://hr-service
+
             - id: approval-service
               predicates:
                 - Path=/approval-service/**

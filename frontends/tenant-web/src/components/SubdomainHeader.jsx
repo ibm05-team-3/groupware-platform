@@ -31,7 +31,7 @@ function TenantProfile() {
 
     async function loadName() {
       try {
-        const response = await fetch(`${BACKEND_API_BASE_URL}/hr-service/employees/me/name`, {
+        const response = await fetch(`${BACKEND_API_BASE_URL}/hr-service/hr/employees/me/name`, {
           credentials: 'include',
           signal: controller.signal,
         })
@@ -88,6 +88,17 @@ function TenantProfile() {
           id="tenant-my-menu"
           className="absolute top-full right-0 z-20 mt-2 grid min-w-max gap-1 rounded-lg border border-line bg-white p-2"
         >
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              window.location.assign(appUrl('/my/settings', window.location))
+            }}
+            className="rounded-lg px-3 py-2 text-left text-sm font-medium whitespace-nowrap text-ink hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
+          >
+            계정 설정
+          </button>
           <button
             type="button"
             disabled={busy}
