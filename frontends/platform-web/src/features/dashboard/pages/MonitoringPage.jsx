@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react'
 import {CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts'
+import AdminScreen from '../../../pages/AdminScreen.jsx'
 import {fetchMonitoringCharts, fetchMonitoringSummary} from '../api/dashboardApi.js'
 
 // Grafana 주소. 다른 주소를 쓰려면 .env에 VITE_GRAFANA_URL을 지정한다.
@@ -36,24 +37,24 @@ function toRows(series) {
 
 function Card({title, value, note}) {
     return (
-        <div className="rounded-lg border border-main/20 bg-white p-5 text-center">
-            <p className="text-xs text-text/70">{title}</p>
-            <p className="mt-1 text-2xl font-bold text-text sm:text-3xl">{value}</p>
-            <p className="mt-1 text-xs text-text/50">{note}</p>
+        <div className="rounded-lg border border-line bg-white p-4 text-center">
+            <p className="text-[13px] text-tool">{title}</p>
+            <p className="mt-1 text-xl font-bold text-ink">{value}</p>
+            <p className="mt-1 text-[13px] text-tool">{note}</p>
         </div>
     )
 }
 
 function ServiceRow({service}) {
     return (
-        <div className="flex items-center justify-between rounded-lg border border-main/20 bg-white px-4 py-3">
+        <div className="flex items-center justify-between rounded-lg border border-line bg-white px-4 py-3">
             <div>
-                <p className="text-sm font-medium text-text">{service.name}</p>
-                <p className="text-xs text-text/50">{service.instance}</p>
+                <p className="text-[13px] font-medium text-ink">{service.name}</p>
+                <p className="text-[13px] text-tool">{service.instance}</p>
             </div>
             <span
-                className={`rounded-md px-2 py-0.5 text-xs ${
-                    service.up ? 'bg-main/10 text-main' : 'bg-red-50 text-red-600'
+                className={`rounded-md px-2 py-0.5 text-[13px] ${
+                    service.up ? 'bg-brand/10 text-brand' : 'bg-red-50 text-red-600'
                 }`}
             >
                 {service.up ? '정상' : '중지'}
@@ -68,16 +69,16 @@ function ChartPanel({title, note, unit, panel}) {
     const hasData = rows.some((row) => Object.keys(row).some((key) => key !== 't' && row[key] != null))
 
     return (
-        <section className="rounded-lg border border-main/20 bg-white p-5">
-            <div className="mb-3 flex items-baseline justify-between">
-                <h2 className="text-base font-semibold text-text">{title}</h2>
-                <span className="text-xs text-text/50">{note}</span>
+        <section className="rounded-lg border border-line bg-white p-4">
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+                <h2 className="text-[13px] font-bold text-ink">{title}</h2>
+                <span className="text-[13px] text-tool">{note}</span>
             </div>
             <div className="h-64">
                 {hasData ? (
                     <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={rows} margin={{top: 10, right: 20, left: 0, bottom: 0}}>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false}/>
+                            <CartesianGrid stroke="#d7dce5" strokeDasharray="3 3" vertical={false}/>
                             <XAxis
                                 dataKey="t"
                                 type="number"
@@ -110,7 +111,7 @@ function ChartPanel({title, note, unit, panel}) {
                         </LineChart>
                     </ResponsiveContainer>
                 ) : (
-                    <div className="flex h-full items-center justify-center text-sm text-text/50">
+                    <div className="flex h-full items-center justify-center text-[13px] text-tool">
                         표시할 데이터가 없습니다.
                     </div>
                 )}
@@ -119,7 +120,7 @@ function ChartPanel({title, note, unit, panel}) {
     )
 }
 
-function MonitoringPage({title}) {
+function MonitoringPage({title, sections = []}) {
     const [summary, setSummary] = useState(null)
     const [charts, setCharts] = useState(null)
     const [error, setError] = useState(null)
@@ -151,26 +152,26 @@ function MonitoringPage({title}) {
     const cards = summary?.cards
 
     return (
-        <div className="w-full max-w-[68rem]">
-            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <AdminScreen sections={sections}>
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <h1 className="text-2xl font-semibold text-main sm:text-3xl">{title}</h1>
-                    <p className="mt-1 text-sm text-text/70">서비스 상태와 요청 지표 요약</p>
+                    <h1 className="text-base font-bold text-ink">{title}</h1>
+                    <p className="mt-1 text-[13px] text-tool">서비스 상태와 요청 지표 요약</p>
                 </div>
                 <a
                     href={GRAFANA_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-lg border border-main/30 bg-white px-3 py-2 text-sm text-main hover:bg-main/5"
+                    className="rounded-lg border border-line bg-white px-3 py-1.5 text-[13px] font-semibold text-brand no-underline hover:bg-label"
                 >
-                    Grafana에서 자세히 보기 ↗
+                    Grafana에서 자세히 보기
                 </a>
             </div>
 
-            {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
+            {error && <p className="mb-4 text-[13px] text-red-600">{error}</p>}
 
             {summary && !summary.prometheusAvailable && (
-                <div className="rounded-lg border border-dashed border-main/30 bg-white p-8 text-center text-sm text-text/50">
+                <div className="rounded-lg border border-dashed border-line bg-label p-8 text-center text-[13px] text-tool">
                     Prometheus에 연결할 수 없습니다. prometheus 컨테이너가 실행 중인지 확인하세요.
                 </div>
             )}
@@ -203,12 +204,12 @@ function MonitoringPage({title}) {
                         </div>
                     )}
 
-                    <p className="text-xs text-text/50">
+                    <p className="text-[13px] text-tool">
                         마지막 조회 {new Date(summary.checkedAt).toLocaleTimeString('ko-KR')} · 15초마다 자동 갱신
                     </p>
                 </div>
             )}
-        </div>
+        </AdminScreen>
     )
 }
 

@@ -1,5 +1,5 @@
-// 대시보드 서비스 API 호출.
-const BASE = `${import.meta.env.VITE_BACKEND_API_BASE_URL}/dashboard-service/admin`
+// user-service 본사 모니터링 API 호출.
+const BASE = `${import.meta.env.VITE_BACKEND_API_BASE_URL}/user-service/platform`
 
 async function get(path, params) {
     const query = new URLSearchParams(params).toString()
