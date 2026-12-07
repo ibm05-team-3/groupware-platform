@@ -36,6 +36,7 @@ import AdminCalendarPage from './pages/attendance/AdminCalendarPage'
 import HolidayPage from './pages/attendance/HolidayPage'
 
 import PrivacyPolicyPage from './pages/user/PrivacyPolicyPage'
+import TermsPage from './pages/user/TermsPage'
 import AccountSettingsPage from './pages/user/AccountSettingsPage'
 
 /** 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
@@ -152,6 +153,11 @@ function App() {
          * 작성일: 2026-11-24
          */}
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
+        {/**
+         * @author 김정호
+         * 작성일: 2026-12-07
+         */}
+        <Route path="/terms" element={<TermsPage />} />
         {/**
          * @author 조휘재
          * 작성일: 2026-12-04

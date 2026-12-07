@@ -23,12 +23,12 @@ function MembershipLayout() {
             </NavLink>
           </div>
           <div className="menu-section">
-            <div className="menu-group">조직</div>
+            <div className="menu-group">테넌트</div>
             <NavLink
               to="/iam/organization"
               className={({ isActive }) => (isActive ? 'menu-item active' : 'menu-item')}
             >
-              조직 설정
+              테넌트 설정
             </NavLink>
           </div>
         </nav>
