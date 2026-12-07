@@ -8,18 +8,6 @@ import AdminScreen from './AdminScreen.jsx'
 
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
-const ROLE_LABELS = {
-  USER: '회원',
-  CANDIDATE: '후보자',
-  RESIDENT: '입주자',
-  ADMIN: '관리자',
-}
-
-const PROVIDER_LABELS = {
-  GOOGLE: '구글',
-  NAVER: '네이버',
-}
-
 /** 테스트 계정 폼의 필수 입력 칸. */
 function TextField({ id, label, type, value, onChange, autoComplete }) {
   return (
@@ -59,13 +47,6 @@ function formatCreatedAt(value) {
   return new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
-/** 이메일이 있으면 이메일, 없으면 소셜 제공자 이름. */
-function accountLabel(member) {
-  if (member.email) return member.email
-  const providers = (member.providers ?? []).map((provider) => PROVIDER_LABELS[provider] ?? provider)
-  return providers.length > 0 ? providers.join(', ') : '-'
-}
-
 /** 회원 목록과 개발 테스트 계정 추가. 제목을 문서 제목으로 쓴다. */
 function MembersPage({ title, sections = [] }) {
   const [members, setMembers] = useState([])
@@ -89,17 +70,17 @@ function MembersPage({ title, sections = [] }) {
       setLoading(true)
       setLoadError('')
       try {
-        const response = await fetch(`${BACKEND_API_BASE_URL}/user-service/admin/members`, {
+        const response = await fetch(`${BACKEND_API_BASE_URL}/user-service/platform/users`, {
           credentials: 'include',
         })
         if (!response.ok) {
-          if (!cancelled) setLoadError('회원 목록을 불러오지 못했습니다.')
+          if (!cancelled) setLoadError('사용자 목록을 불러오지 못했습니다.')
           return
         }
         const body = await response.json()
         if (!cancelled) setMembers(Array.isArray(body) ? body : [])
       } catch {
-        if (!cancelled) setLoadError('회원 목록을 불러오지 못했습니다.')
+        if (!cancelled) setLoadError('사용자 목록을 불러오지 못했습니다.')
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -127,7 +108,7 @@ function MembersPage({ title, sections = [] }) {
     }
     setSubmitting(true)
     try {
-      const response = await fetch(`${BACKEND_API_BASE_URL}/user-service/admin/test-accounts`, {
+      const response = await fetch(`${BACKEND_API_BASE_URL}/user-service/platform/test-accounts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -176,14 +157,13 @@ function MembersPage({ title, sections = [] }) {
       {!loading && loadError === '' && members.length === 0 && (
         <p className="mt-4 text-[13px] text-tool">등록된 회원이 없습니다.</p>
       )}
-      {!loading && members.length > 0 && (
+      {!loading && loadError === '' && members.length > 0 && (
         <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-white">
           <table className="w-full min-w-[40rem] text-left text-[13px]">
             <thead className="border-b border-line bg-label text-tool">
               <tr>
-                <th className="px-4 py-2 font-medium">계정</th>
-                <th className="px-4 py-2 font-medium">이름</th>
-                <th className="px-4 py-2 font-medium">역할</th>
+                <th className="px-4 py-2 font-medium">회원id</th>
+                <th className="px-4 py-2 font-medium">로그인 이메일</th>
                 <th className="px-4 py-2 font-medium">상태</th>
                 <th className="px-4 py-2 font-medium">가입</th>
               </tr>
@@ -191,9 +171,8 @@ function MembersPage({ title, sections = [] }) {
             <tbody>
               {members.map((member) => (
                 <tr key={member.id} className="border-b border-line last:border-b-0">
-                  <td className="px-4 py-3 break-all">{accountLabel(member)}</td>
-                  <td className="px-4 py-3">{member.nickname || '-'}</td>
-                  <td className="px-4 py-3">{(member.roles ?? []).map((role) => ROLE_LABELS[role] ?? role).join(', ') || '-'}</td>
+                  <td className="px-4 py-3 break-all">{member.id}</td>
+                  <td className="px-4 py-3 break-all">{member.email || '소셜 로그인'}</td>
                   <td className="px-4 py-3">{member.enabled ? '활성' : '비활성'}</td>
                   <td className="px-4 py-3 whitespace-nowrap">{formatCreatedAt(member.createdAt)}</td>
                 </tr>

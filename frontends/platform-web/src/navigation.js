@@ -24,7 +24,7 @@ export const navigation = [
     items: [
       {
         label: '회원 관리',
-        to: '/operations/members',
+        to: '/operations/users',
         page: MembersPage,
       },
     ],
