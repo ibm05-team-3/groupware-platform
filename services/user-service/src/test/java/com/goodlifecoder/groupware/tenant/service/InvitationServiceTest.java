@@ -238,7 +238,7 @@ class InvitationServiceTest {
         assertThatThrownBy(() -> service(true).accept(ACCEPTOR_ID, RAW_TOKEN))
                 .isInstanceOf(EmployeeLinkException.class);
 
-        verify(memberships, never()).saveAndFlush(any());
+        verify(memberships).saveAndFlush(any());
         verify(invitations, never()).delete(any());
         verify(invitations, never()).clearEmployeeId(any(), any());
     }

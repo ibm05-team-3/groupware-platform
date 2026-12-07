@@ -142,21 +142,47 @@ function normalizeMembers(body) {
   return rows
 }
 
-/** 직원, 초대 중, 가입자 목록을 한 번에 받는다. admin 테넌트에서 직원 API가 막히면 Mock을 쓴다. */
-export async function loadInvitationScreen() {
+export const EMPLOYEE_PAGE_SIZE = 200
+
+function pageNumber(value, fallback) {
+  const number = Number(value)
+  return Number.isFinite(number) && number >= 0 ? number : fallback
+}
+
+/** 직원 한 페이지, 초대 중, 가입자 목록을 받는다. 직원은 200명씩이다. admin 테넌트에서 직원 API가 막히면 Mock을 쓴다. */
+export async function loadInvitationScreen(page = 0) {
   const [invitationsBody, membersBody] = await Promise.all([
     request('/user-service/user/invitations'),
     request('/user-service/user/memberships'),
   ])
   const invitations = normalizeInvitations(invitationsBody)
   const members = normalizeMembers(membersBody)
+  const safePage = pageNumber(page, 0)
   try {
-    const employeesBody = await request('/hr-service/hr/employees')
+    const employeesBody = await request(`/user-service/user/employees?page=${safePage}`)
     const { employees, missingUserLink } = normalizeEmployees(employeesBody)
-    return { employees, invitations, members, missingUserLink }
+    const totalElements = pageNumber(employeesBody?.totalElements, employees.length)
+    const totalPages = pageNumber(employeesBody?.totalPages, totalElements === 0 ? 0 : 1)
+    return {
+      employees,
+      invitations,
+      members,
+      missingUserLink,
+      page: pageNumber(employeesBody?.page, safePage),
+      totalElements,
+      totalPages,
+    }
   } catch (error) {
     if (error instanceof MembershipApiError && error.status === 403 && isAdminTenantHost()) {
-      return { employees: MOCK_ADMIN_EMPLOYEES, invitations, members, missingUserLink: false }
+      return {
+        employees: MOCK_ADMIN_EMPLOYEES,
+        invitations,
+        members,
+        missingUserLink: false,
+        page: 0,
+        totalElements: MOCK_ADMIN_EMPLOYEES.length,
+        totalPages: 1,
+      }
     }
     throw error
   }

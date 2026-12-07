@@ -13,7 +13,7 @@ import org.springframework.web.client.RestClient;
 @Configuration
 public class HrServiceClientConfig {
 
-    /** PUT http://hr-service/internal/hr/employees/{id}/user-id 에 쓴다. 로드밸런서는 이 클라이언트에만 붙인다. */
+    /** 직원 목록 GET 과 계정 연결 PUT 에 쓴다. 로드밸런서는 이 클라이언트에만 붙인다. */
     @Bean
     RestClient hrServiceRestClient(RestClientBuilderConfigurer configurer, LoadBalancerInterceptor interceptor) {
         return configurer.configure(RestClient.builder())

@@ -1,6 +1,6 @@
 /*
  * 날짜: 2026-12-03
- * 버전: 1.0.5
+ * 버전: 1.0.6
  * 작성자: 조휘재
  */
 -- 루트 표시는 user_tenant_memberships.is_root 다. 역할 코드는 root 가 아니다.
@@ -18,6 +18,7 @@ VALUES (
         'user:listInvitations',
         'user:deleteInvitation',
         'user:listTenantMemberships',
+        'user:listEmployees',
         'user:getTenantMembership',
         'user:deleteTenantMembership'
     ],

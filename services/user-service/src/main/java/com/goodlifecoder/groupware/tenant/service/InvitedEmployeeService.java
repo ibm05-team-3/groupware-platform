@@ -2,12 +2,15 @@ package com.goodlifecoder.groupware.tenant.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.goodlifecoder.groupware.iam.entity.RoleScope;
+import com.goodlifecoder.groupware.iam.entity.UserTenantRoleEntity;
+import com.goodlifecoder.groupware.iam.entity.UserTenantRoleId;
+import com.goodlifecoder.groupware.iam.repository.UserTenantRoleRepository;
 import com.goodlifecoder.groupware.security.jwt.AccessTokenClaims;
 import com.goodlifecoder.groupware.security.jwt.AccessTokenProvider;
-import com.goodlifecoder.groupware.security.jwt.TokenContext;
 import com.goodlifecoder.groupware.tenant.repository.InvitationRepository;
+import jakarta.persistence.EntityManager;
 import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
@@ -27,8 +30,8 @@ import org.springframework.web.client.RestClientException;
 @Service
 public class InvitedEmployeeService {
 
+    static final String INVITED_MEMBER = "invited_member";
     static final String REGISTER_PERMISSION = "user:registerInvitedEmployee";
-    static final String HR_LINK_PERMISSION = "hr:registerInvitedEmployee";
     static final String HR_UNAVAILABLE = "HR_UNAVAILABLE";
     static final String EMPLOYEE_LINK_FAILED = "EMPLOYEE_LINK_FAILED";
     private static final String SERVICE_WILDCARD = "user:*";
@@ -37,27 +40,39 @@ public class InvitedEmployeeService {
 
     private final RestClient hrServiceRestClient;
     private final InvitationRepository invitations;
+    private final UserTenantRoleRepository tenantRoles;
     private final AccessTokenProvider accessTokenProvider;
+    private final EntityManager entityManager;
 
     public InvitedEmployeeService(
             RestClient hrServiceRestClient,
             InvitationRepository invitations,
-            AccessTokenProvider accessTokenProvider
+            UserTenantRoleRepository tenantRoles,
+            AccessTokenProvider accessTokenProvider,
+            EntityManager entityManager
     ) {
         this.hrServiceRestClient = hrServiceRestClient;
         this.invitations = invitations;
+        this.tenantRoles = tenantRoles;
         this.accessTokenProvider = accessTokenProvider;
+        this.entityManager = entityManager;
     }
 
     /**
      * 수락한 계정을 초대에 지정한 직원에 연결한다.
-     * 인사 서비스는 회사 토큰의 hr:registerInvitedEmployee 만 받는다.
-     * 수락 세션에는 그 토큰이 없어서, 이 계정으로 연결용 토큰을 만들어 넘긴다.
+     * 이 계정에 invited_member 를 붙이고, 그 역할의 권한으로 회사 토큰을 만들어 넘긴다.
+     * 수락 세션에는 회사 권한이 없다.
      */
     public void linkAcceptedAccount(UUID tenantId, long employeeId, UUID userId) {
+        UserTenantRoleEntity saved = tenantRoles.saveAndFlush(UserTenantRoleEntity.builder()
+                .id(new UserTenantRoleId(userId, tenantId, INVITED_MEMBER))
+                .scope(RoleScope.TENANT)
+                .build());
+        // 방금 저장한 행은 role 이 비어 있다. 이 세션에 그대로 두면 다음 조회가 권한을 채우지 않는다.
+        entityManager.detach(saved);
         String token = accessTokenProvider.issueAccessToken(
                 userId.toString(),
-                new AccessTokenClaims(TokenContext.TENANT, List.of(HR_LINK_PERMISSION), tenantId));
+                AccessTokenClaims.tenant(tenantId, tenantRoles.findAllWithRoleByUserIdAndTenantId(userId, tenantId)));
         ResponseEntity<byte[]> response;
         try {
             response = forward(employeeId, userId.toString(), BEARER_PREFIX + token);

@@ -115,8 +115,8 @@ public class InvitationService {
     /**
      * 로그인된 계정으로 초대를 수락한다.
      * 테넌트는 초대 행에 있다.
-     * 직원이 지정되어 있으면 그 직원에 이 계정을 연결한 뒤에 소속을 만든다.
-     * 연결이 실패하면 소속을 만들지 않고 초대를 남긴다. 세션 토큰은 바꾸지 않는다.
+     * 직원이 지정되어 있으면 소속을 만든 뒤 그 직원에 이 계정을 연결한다.
+     * 연결이 실패하면 이 트랜잭션이 소속을 되돌리고 초대를 남긴다. 세션 토큰은 바꾸지 않는다.
      */
     @Transactional
     public TenantResponse accept(UUID userId, String rawToken) {
@@ -133,10 +133,6 @@ public class InvitationService {
         if (memberships.findByIdUserIdAndIdTenantId(user.getId(), tenant.getId()).isPresent()) {
             throw new AlreadyMemberException();
         }
-        Long employeeId = invitation.getEmployeeId();
-        if (employeeId != null) {
-            invitedEmployees.linkAcceptedAccount(tenant.getId(), employeeId, user.getId());
-        }
         try {
             memberships.saveAndFlush(UserTenantMembershipEntity.builder()
                     .id(new UserTenantMembershipId(user.getId(), tenant.getId()))
@@ -147,6 +143,10 @@ public class InvitationService {
                     .build());
         } catch (DataIntegrityViolationException ex) {
             throw new AlreadyMemberException();
+        }
+        Long employeeId = invitation.getEmployeeId();
+        if (employeeId != null) {
+            invitedEmployees.linkAcceptedAccount(tenant.getId(), employeeId, user.getId());
         }
         invitations.delete(invitation);
         if (employeeId != null) {
@@ -242,9 +242,5 @@ public class InvitationService {
 
     /** 세션의 회원 행이 없다. */
     public static class MissingAccountException extends RuntimeException {
-    }
-
-    /** 로그인 이메일이 초대 메일과 다르다. 초대는 그대로 둔다. */
-    public static class EmailMismatchException extends RuntimeException {
     }
 }

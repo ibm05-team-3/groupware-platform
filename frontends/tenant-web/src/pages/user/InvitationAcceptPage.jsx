@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import '../../assets/auth/google-sign-in.css'
-import { logout, refreshSession } from '../../session'
+import { refreshSession } from '../../session'
 import { GoogleLogo, NaverLogo } from './SocialLogos'
 import { socialErrorText } from './socialError'
 
@@ -42,7 +42,6 @@ async function readTenantName(response) {
 /** 수락 실패 코드를 화면 문장으로 바꾼다. 이미 소속이면 already 를 돌려준다. */
 function acceptMessage(code, status) {
   if (code === 'INVALID_TOKEN' || code === 'INVALID_REQUEST') return '초대 링크가 유효하지 않습니다.'
-  if (code === 'EMAIL_MISMATCH') return '로그인한 계정이 초대 메일과 다릅니다.'
   if (code === 'TENANT_SUSPENDED') return '지금은 이 회사에 들어갈 수 없습니다.'
   if (code === 'ALREADY_MEMBER' || status === 409) return 'already'
   if (code === 'HR_UNAVAILABLE' || code === 'EMPLOYEE_LINK_FAILED') return '직원에 계정을 연결하지 못했습니다.'
@@ -125,18 +124,6 @@ function InvitationAcceptPage() {
           if (session?.authenticated === true) {
             const accepted = await acceptInvitation(token, controller.signal)
             if (accepted === 'done' || accepted === 'already') return
-            if (accepted === '로그인한 계정이 초대 메일과 다릅니다.') {
-              try {
-                await logout()
-              } catch {
-                if (!controller.signal.aborted) setPhase('error')
-                return
-              }
-              if (controller.signal.aborted) return
-              setResult(socialFailure || accepted)
-              setPhase('form')
-              return
-            }
             if (accepted !== 'session') {
               setPhase('error')
               return

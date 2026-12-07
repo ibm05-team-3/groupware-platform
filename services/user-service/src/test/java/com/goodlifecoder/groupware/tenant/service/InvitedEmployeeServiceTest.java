@@ -16,13 +16,18 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.goodlifecoder.groupware.iam.entity.RoleEntity;
+import com.goodlifecoder.groupware.iam.entity.RoleScope;
+import com.goodlifecoder.groupware.iam.entity.UserTenantRoleEntity;
+import com.goodlifecoder.groupware.iam.entity.UserTenantRoleId;
+import com.goodlifecoder.groupware.iam.repository.UserTenantRoleRepository;
 import com.goodlifecoder.groupware.security.jwt.AccessTokenClaims;
 import com.goodlifecoder.groupware.security.jwt.AccessTokenProvider;
-import com.goodlifecoder.groupware.security.jwt.TokenContext;
 import com.goodlifecoder.groupware.tenant.repository.InvitationRepository;
 import com.goodlifecoder.groupware.tenant.service.InvitedEmployeeService.EmployeeLinkException;
 import com.goodlifecoder.groupware.tenant.service.InvitedEmployeeService.ForbiddenException;
 import com.goodlifecoder.groupware.tenant.service.InvitedEmployeeService.InvalidUserIdException;
+import jakarta.persistence.EntityManager;
 import java.net.ConnectException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -49,9 +54,11 @@ class InvitedEmployeeServiceTest {
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer hr = MockRestServiceServer.bindTo(builder).build();
     private final InvitationRepository invitations = org.mockito.Mockito.mock(InvitationRepository.class);
+    private final UserTenantRoleRepository tenantRoles = org.mockito.Mockito.mock(UserTenantRoleRepository.class);
     private final AccessTokenProvider tokens = org.mockito.Mockito.mock(AccessTokenProvider.class);
-    private final InvitedEmployeeService service =
-            new InvitedEmployeeService(builder.baseUrl("http://hr-service").build(), invitations, tokens);
+    private final EntityManager entityManager = org.mockito.Mockito.mock(EntityManager.class);
+    private final InvitedEmployeeService service = new InvitedEmployeeService(
+            builder.baseUrl("http://hr-service").build(), invitations, tenantRoles, tokens, entityManager);
 
     @Test
     void forwardsTheAuthorizationAndUserId() {
@@ -148,8 +155,14 @@ class InvitedEmployeeServiceTest {
 
     @Test
     void linkAcceptedAccountSendsATenantTokenForThatUser() {
-        when(tokens.issueAccessToken(eq(USER_ID), eq(new AccessTokenClaims(
-                TokenContext.TENANT, List.of(InvitedEmployeeService.HR_LINK_PERMISSION), TENANT_ID))))
+        UserTenantRoleEntity invitedMember = invitedMember(new String[] {
+                "user:registerInvitedEmployee",
+                "hr:registerInvitedEmployee"
+        });
+        when(tenantRoles.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(tenantRoles.findAllWithRoleByUserIdAndTenantId(UUID.fromString(USER_ID), TENANT_ID))
+                .thenReturn(List.of(invitedMember));
+        when(tokens.issueAccessToken(eq(USER_ID), eq(AccessTokenClaims.tenant(TENANT_ID, List.of(invitedMember)))))
                 .thenReturn("minted");
         hr.expect(requestTo(HR_URL))
                 .andExpect(method(HttpMethod.PUT))
@@ -160,6 +173,12 @@ class InvitedEmployeeServiceTest {
 
         service.linkAcceptedAccount(TENANT_ID, 15L, UUID.fromString(USER_ID));
 
+        verify(tenantRoles).saveAndFlush(org.mockito.ArgumentMatchers.argThat(assignment ->
+                InvitedEmployeeService.INVITED_MEMBER.equals(assignment.getId().getRole())
+                        && USER_ID.equals(assignment.getId().getUserId().toString())
+                        && TENANT_ID.equals(assignment.getId().getTenantId())));
+        verify(entityManager).detach(org.mockito.ArgumentMatchers.<UserTenantRoleEntity>argThat(assignment ->
+                InvitedEmployeeService.INVITED_MEMBER.equals(assignment.getId().getRole())));
         verify(invitations, never()).clearEmployeeId(any(), any());
         hr.verify();
     }
@@ -186,6 +205,18 @@ class InvitedEmployeeServiceTest {
                         assertThat(ex.code()).isEqualTo(InvitedEmployeeService.HR_UNAVAILABLE));
 
         hr.verify();
+    }
+
+    private static UserTenantRoleEntity invitedMember(String[] permissions) {
+        return UserTenantRoleEntity.builder()
+                .id(new UserTenantRoleId(UUID.fromString(USER_ID), TENANT_ID, InvitedEmployeeService.INVITED_MEMBER))
+                .role(RoleEntity.builder()
+                        .code(InvitedEmployeeService.INVITED_MEMBER)
+                        .scope(RoleScope.TENANT)
+                        .permissions(permissions)
+                        .build())
+                .scope(RoleScope.TENANT)
+                .build();
     }
 
     private ResponseEntity<?> register(UUID tenantId, List<String> permissions, String userId) {

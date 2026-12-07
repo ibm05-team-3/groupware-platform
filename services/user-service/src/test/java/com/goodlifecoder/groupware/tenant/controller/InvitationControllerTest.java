@@ -17,7 +17,6 @@ import com.goodlifecoder.groupware.tenant.dto.PendingInvitationResponse;
 import com.goodlifecoder.groupware.tenant.dto.TenantResponse;
 import com.goodlifecoder.groupware.tenant.service.InvitationService;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.AlreadyMemberException;
-import com.goodlifecoder.groupware.tenant.service.InvitationService.EmailMismatchException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InactiveTenantException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvalidInvitationTokenException;
 import com.goodlifecoder.groupware.tenant.service.InvitationService.InvitationMailException;
@@ -164,16 +163,6 @@ class InvitationControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isEqualTo(Map.of("code", "INVALID_TOKEN"));
-    }
-
-    @Test
-    void acceptMapsADifferentEmailToForbidden() {
-        when(invitationService.accept(USER_ID, "raw-token")).thenThrow(new EmailMismatchException());
-
-        ResponseEntity<?> response = controller.accept(signedIn(), new InvitationAcceptRequest("raw-token"));
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        assertThat(response.getBody()).isEqualTo(Map.of("code", "EMAIL_MISMATCH"));
     }
 
     @Test
