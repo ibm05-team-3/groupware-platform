@@ -28,7 +28,7 @@ class PayslipRepository {
     Run result = jdbc.query("""
         SELECT * FROM payroll_runs WHERE tenant_id = :tenant AND id = :id FOR UPDATE
         """, id(tenant, run), rs -> rs.next() ? new Run(rs.getLong("id"), rs.getString("status"),
-        rs.getString("run_type"), rs.getString("extra_kind"), YearMonth.parse(rs.getString("pay_month")),
+        rs.getString("run_type"), rs.getString("extra_kind"), rs.getString("name"), YearMonth.parse(rs.getString("pay_month")),
         rs.getObject("pay_date", LocalDate.class), rs.getObject("period_from", LocalDate.class),
         rs.getObject("period_to", LocalDate.class), rs.getInt("version")) : null);
     if (result == null) throw PayslipProblem.notFound();
@@ -77,6 +77,9 @@ class PayslipRepository {
 
   /** 잠근 정산의 회사·귀속월·종류 안에서 가장 큰 발급번호를 읽는다. */
   int lastNumber(UUID tenant, String prefix) {
+    // 같은 달의 여러 추가 정산이 동시에 발급되어도 번호 순번을 공유한다.
+    jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))",
+        Map.of("key", "payroll-slip-number:" + tenant + ":" + prefix), rs -> {});
     return jdbc.queryForObject("""
         SELECT coalesce(max(CAST(right(slip_no, 6) AS integer)), 0) FROM payroll_payslips
         WHERE tenant_id = :tenant AND slip_no ~ :pattern
