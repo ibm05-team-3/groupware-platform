@@ -11,17 +11,19 @@ import { CheckField, InputField, SelectField, ValidationFields } from './FormFie
 import ItemPicker from './ItemPicker'
 import { elementKinds, inputModes, moneyValue } from './options'
 import { exportRows } from './exportRows'
+import { availableAssignmentItems, reconcileAssignmentItems } from './assignmentItems'
 
 const statuses = { ASSIGNED: '배정', UNASSIGNED: '미배정', MISSING_INFO: '정보 누락' }
-const initial = { structureId: '', inputMode: 'MONTHLY', baseAmount: '', startDate: '',
+const seoulDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' })
+const initial = () => ({ structureId: '', inputMode: 'MONTHLY', baseAmount: '', startDate: seoulDate.format(new Date()),
   taxFamilyCount: 1, taxChildCount: 0, withholdingRate: 100, pension: true, health: true, employment: true,
-  insuranceAcquiredDate: '', insuranceLostDate: '', remark: '', items: [] }
+  insuranceAcquiredDate: '', insuranceLostDate: '', remark: '', items: [] })
 const initialQuery = { page: 0, size: 20 }
 const tabs = [['items', '개인 항목'], ['history', '배정 이력']]
 const labels = { structureId: '급여 체계', inputMode: '입력 방식', baseAmount: '금액', startDate: '적용 시작일',
   taxFamilyCount: '공제대상가족 수', taxChildCount: '자녀 수', insuranceAcquiredDate: '보험 취득일', insuranceLostDate: '보험 상실일' }
-const listFields = [['empNo', '사번', 91], ['name', '이름', 100], ['departmentName', '부서', 110], ['gradeName', '직급', 78],
-  ['structureName', '급여 체계', 132], ['baseAmount', '기본 금액', 114]]
+const listFields = [['empNo', '사번', 74], ['name', '이름', 80], ['departmentName', '부서', 84], ['gradeName', '직급', 65],
+  ['structureName', '급여 체계', 105], ['baseAmount', '기본 금액', 87]]
 const historyColumns = [['structureName', '급여 체계'], ['inputMode', '입력 방식'], ['baseAmount', '금액'],
   ['startDate', '시작일'], ['endDate', '종료일']].map(([field, headerName]) => ({
   field, headerName, minWidth: 105, flex: 1, valueFormatter: ({ value }) =>
@@ -202,12 +204,18 @@ export default function Assignments() {
     if (!structureId) return undefined
     const controller = new AbortController()
     payrollApi.structure(structureId, controller.signal).then((value) => {
-      if (!controller.signal.aborted) setStructure({ id: structureId, value })
-    }).catch((error) => { if (!controller.signal.aborted) setStructure({ id: structureId, error }) })
+      if (controller.signal.aborted) return
+      setStructure({ id: structureId, detail, value })
+      setDraft((form) => {
+        if (Number(form?.structureId) !== structureId) return form
+        const items = reconcileAssignmentItems(form.items, value)
+        return items.length === form.items.length ? form : { ...form, items }
+      })
+    }).catch((error) => { if (!controller.signal.aborted) setStructure({ id: structureId, detail, error }) })
     return () => controller.abort()
-  }, [structureId])
+  }, [structureId, detail])
 
-  const scheme = structure?.id === structureId ? structure.value : null
+  const scheme = structure?.id === structureId && structure.detail === detail ? structure.value : null
   const preview = draft && scheme && draft.startDate &&
     [draft.inputMode, draft.baseAmount, draft.taxFamilyCount, draft.taxChildCount, draft.withholdingRate]
       .every((value) => value != null && value !== '') &&
@@ -216,7 +224,7 @@ export default function Assignments() {
   const [previewMonth] = useState(currentMonth)
 
   function install(data) {
-    const form = data.current ?? { ...initial, startDate: data.employee.hireDate ?? '' }
+    const form = data.current ?? initial()
     setDetail(data)
     setDraft(form)
     setBase(form)
@@ -307,8 +315,9 @@ export default function Assignments() {
     cellRenderer: ({ data }) => <input type="checkbox" className="accent-check" aria-label={data.name + ' 선택'}
       checked={checked.has(data.employeeId)} onChange={(event) => toggle(data.employeeId, event.target.checked)} /> },
   ...listFields.map(([field, headerName, width]) => ({ field, headerName, width,
+    type: field === 'baseAmount' ? 'number' : field === 'gradeName' ? 'center' : undefined,
     valueFormatter: ({ value }) => field === 'baseAmount' ? number(value) : value ?? '—' })),
-  { field: 'status', headerName: '상태', width: 108, cellRenderer: ({ value }) =>
+  { field: 'status', headerName: '상태', width: 85, cellRenderer: ({ value }) =>
     <Badge tone={value === 'UNASSIGNED' ? 'warning' : value === 'MISSING_INFO' ? 'error' : 'progress'}>{statuses[value]}</Badge> }]
   const emp = detail?.employee
   return <>
@@ -326,7 +335,7 @@ export default function Assignments() {
     </form>
     <ErrorNotice error={employeeError(result?.error)} />
     <Toast onClose={() => setMessage('')}>{message}</Toast>
-    <MasterDetail master={<>
+    <MasterDetail balanced master={<>
       <p className="text-xs text-tool">총 {number(result?.value?.totalElements ?? 0)}명</p>
       <Grid label="직원별 급여 목록" loading={!result} rows={rows.map((row) => ({ ...row, current: row.employeeId === selected }))} columns={columns}
         getRowId={employeeKey} rowClassRules={{ 'row-current': ({ data }) => data.current }}
@@ -358,8 +367,7 @@ export default function Assignments() {
     {modal === 'bulk' && <BulkDialog count={checked.size} structures={lookups.structures.filter(({ use }) => use)}
       onClose={() => { setModal(null); setError(null) }} onSubmit={bulk} busy={busy} error={employeeError(error)} />}
     {modal === 'items' && <ItemPicker title="개인 항목 추가"
-      items={lookups.elements.filter((item) => !scheme?.items.some((row) => row.elementId === item.id)
-        && !draft.items.some((row) => row.elementId === item.id) && !item.system)}
+      items={scheme ? availableAssignmentItems(lookups.elements, scheme, draft.items) : []}
       onClose={() => setModal(null)} onSelect={(items) => {
         change('items', [...draft.items, ...items.map(({ id, name }) => ({ elementId: id, elementName: name, amount: 0, action: 'ADD' }))])
         setModal(null)

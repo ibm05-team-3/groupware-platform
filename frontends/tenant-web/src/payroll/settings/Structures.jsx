@@ -124,7 +124,7 @@ export default function Structures() {
   async function open(id) {
     if (busy || !permitMove()) return
     setSelected(id)
-    setMessage(null)
+    setMessage((previous) => previous?.persistent ? previous : null)
     setError(null)
     setTab('base')
     if (id == null) {
@@ -160,15 +160,17 @@ export default function Structures() {
     if (busy) return
     setBusy(true)
     setError(null)
-    setMessage(null)
+    setMessage((previous) => previous?.persistent ? previous : null)
     try {
       const saved = await action()
       if (saved) { setSelected(saved.id); install(saved) }
       else { setSelected(null); setDraft(null); editor.reset() }
       setModal(null)
       setQuery((last) => ({ ...last }))
-      setMessage({ text: typeof announcement === 'function' ? announcement(saved) : announcement,
-        persistent: typeof announcement === 'function' && saved?.draftRunExists })
+      const persistent = typeof announcement === 'function' && saved?.draftRunExists
+      setMessage((previous) => previous?.persistent && !persistent ? previous : {
+        text: typeof announcement === 'function' ? announcement(saved) : announcement, persistent,
+      })
     } catch (failure) {
       setError(failure.status === 403 ? { ...failure, code: 'POLICY_SAVE_FORBIDDEN' } : failure)
       if (!(modal === 'copy' && failure.code === 'DUPLICATE_NAME')) {
@@ -224,7 +226,7 @@ export default function Structures() {
       <Button primary disabled={busy || !listLoaded || !dirty} type="submit" form="structure-edit">저장</Button>
     </>} />
     <form id="structures-search" className="grid gap-1 sm:grid-cols-3" onSubmit={search}>
-      <SelectField label="급여 형태" name="payType" options={payTypes} blank="전체" />
+      <SelectField label="급여 형태" labelClass="w-20" name="payType" options={payTypes} blank="전체" />
       <SelectField label="사용 여부" name="use" options={{ true: '사용', false: '미사용' }} blank="전체" />
       <InputField label="체계명" name="q" />
     </form>
@@ -244,10 +246,11 @@ export default function Structures() {
           <span className="text-xs text-tool">변경 {editor.changes.length + Number(draft !== base)}건</span>
         </div>
         {draft.draftRunExists && <p className="border border-check bg-check/10 p-2">작성 중인 정산이 있어요. 저장하면 다음 정산부터 반영돼요.</p>}
-        <form id="structure-edit" onSubmit={save}>
-          <div hidden={tab !== 'base'}><StructureFields draft={draft} onChange={change} duplicate={error?.code === 'DUPLICATE_NAME'} /></div>
-        </form>
         <Tabs label="급여 체계 설정" tabs={tabs} active={tab} onSelect={(next) => { setTab(next); setChecked(new Set()) }}>
+          <div className="min-h-64">
+          <form id="structure-edit" onSubmit={save}>
+            <div hidden={tab !== 'base'}><StructureFields draft={draft} onChange={change} duplicate={error?.code === 'DUPLICATE_NAME'} /></div>
+          </form>
           {tab !== 'base' && <>
             <div className="flex justify-end gap-1.5">
               <Button disabled={busy} onClick={() => setModal('items')}>항목 추가</Button>
@@ -258,6 +261,7 @@ export default function Structures() {
               checked={checked} onCheck={setChecked} errors={editor.errors} busy={busy}
               onEdit={(row, field, value) => editor.update(row.key, { [field]: field === 'sortOrder' ? value ?? 0 : moneyValue(value) })} />
           </>}
+          </div>
         </Tabs>
       </>}
     </MasterDetail>

@@ -71,9 +71,9 @@ function Preview() {
     <h2 className="border-l-4 border-brand pl-2.5 font-bold">계산 미리보기</h2>
     <form className="space-y-1.5" onSubmit={calculate}>
       <InputField label="과세 급여" name="taxableAmount" type="number" min={0} required />
-      <InputField label="공제대상가족 수" name="taxFamilyCount" type="number" min={1} required defaultValue={1} />
-      <InputField label="8~20세 자녀 수" name="taxChildCount" type="number" min={0} required defaultValue={0} />
-      <SelectField label="원천징수 비율" name="withholdingRate" options={{ 80: '80%', 100: '100%', 120: '120%' }} defaultValue={100} />
+      <InputField label="공제대상가족 수" labelClass="w-32 whitespace-nowrap" name="taxFamilyCount" type="number" min={1} required defaultValue={1} />
+      <InputField label="8~20세 자녀 수" labelClass="w-32 whitespace-nowrap" name="taxChildCount" type="number" min={0} required defaultValue={0} />
+      <SelectField label="원천징수 비율" labelClass="w-32 whitespace-nowrap" name="withholdingRate" options={{ 80: '80%', 100: '100%', 120: '120%' }} defaultValue={100} />
       <InputField label="지급일" name="payDate" type="date" defaultValue={month + '-25'} required />
       <Button primary disabled={busy} type="submit">계산</Button>
     </form>
