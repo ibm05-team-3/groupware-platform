@@ -1,6 +1,7 @@
 
 /** 급여 화면의 Gateway 요청, ProblemDetail, 파일 전송을 한곳에서 처리한다. */
-const base = (import.meta.env.VITE_BACKEND_API_BASE_URL || '').replace(/\/+$/, '') + '/payroll-service/payroll'
+const gateway = (import.meta.env.VITE_BACKEND_API_BASE_URL || '').replace(/\/+$/, '')
+const base = gateway + '/payroll-service/payroll'
 
 /** @typedef {{ status: number, code: string, detail?: string, errors: Array<{rowIndex?: number, field?: string, code?: string}> }} PayrollError */
 
@@ -9,14 +10,14 @@ const base = (import.meta.env.VITE_BACKEND_API_BASE_URL || '').replace(/\/+$/, '
  * @param {string} path
  * @param {{method?: string, body?: object|FormData, query?: object, signal?: AbortSignal, file?: boolean}} options
  */
-async function request(path, { method = 'GET', body, query, signal, file = false } = {}) {
+async function request(path, { method = 'GET', body, query, signal, file = false, serviceBase = base } = {}) {
   const params = new URLSearchParams(Object.entries(query ?? {}).filter(([, value]) => value != null && value !== ''))
   const headers = { Accept: file ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/json' }
   const multipart = body instanceof FormData
   if (body && !multipart) headers['Content-Type'] = 'application/json'
   let response
   try {
-    response = await fetch(base + path + (params.size ? '?' + params : ''), {
+    response = await fetch(serviceBase + path + (params.size ? '?' + params : ''), {
       method, credentials: 'include', headers, signal,
       body: body && (multipart ? body : JSON.stringify(body)),
     })
@@ -57,6 +58,13 @@ function downloadName(disposition) {
 export const payrollApi = {
   runs: (query, signal) => request('/runs', { query, signal }),
   structures: (signal) => request('/structures', { query: { use: true }, signal }),
+  structureList: (query, signal) => request('/structures', { query, signal }),
+  structure: (id, signal) => request('/structures/' + id, { signal }),
+  saveStructure: (id, body) => id == null ? request('/structures', { method: 'POST', body })
+    : request('/structures/' + id, { method: 'PUT', body }),
+  copyStructure: (id, name) => request('/structures/' + id + '/copy', { method: 'POST', body: { name } }),
+  deleteStructure: (id, version) => request('/structures/' + id, { method: 'DELETE', query: { version } }),
+  elements: (query, signal) => request('/elements', { query, signal }),
   paymentElements: (signal) => request('/elements', { query: { kind: 'PAYMENT', use: true }, signal }),
   createRun: (body) => request('/runs', { method: 'POST', body }),
   deleteRun: (id, version) => request(runPath(id), { method: 'DELETE', query: { version } }),

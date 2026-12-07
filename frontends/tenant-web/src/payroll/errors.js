@@ -18,6 +18,8 @@ const messages = {
   UNRESOLVED_WARNINGS: '확인 필요 건이 있어요. 계속하려면 사유를 입력해 주세요.',
   VALIDATION_FAILED: '입력값을 확인해 주세요.',
   RESULT_TOO_LARGE: '기간을 좁혀 다시 조회해 주세요.',
+  STRUCTURE_IN_USE: '사용 중인 체계예요. 사용 안 함으로 바꾸세요.',
+  DUPLICATE_NAME: '이미 같은 이름의 체계가 있어요.',
 }
 
 export function errorText(error) {
