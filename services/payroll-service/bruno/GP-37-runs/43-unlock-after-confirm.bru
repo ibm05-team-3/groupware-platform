@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 확정 후 이전 단계로
+  type: http
+  seq: 43
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/steps/ATTENDANCE/unlock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "reason": "확정 후 되돌리기", "version": 99 }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq RUN_ALREADY_CONFIRMED
+}

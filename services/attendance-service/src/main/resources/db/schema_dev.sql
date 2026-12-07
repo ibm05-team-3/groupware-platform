@@ -166,12 +166,21 @@ CREATE INDEX idx_ar_tenant_date_status
 
 -- 휴가 기록 테이블
 CREATE TABLE leave_record (
-    id                   BIGSERIAL PRIMARY KEY,
-    tenant_id            UUID        NOT NULL,
-    emp_id               BIGINT      NOT NULL,
-    leave_type           VARCHAR(20) NOT NULL,
-    start_date           DATE        NOT NULL,
-    end_date             DATE        NOT NULL,
-    approval_document_id BIGINT      NOT NULL,
-    UNIQUE (tenant_id, approval_document_id)
+      id                   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      tenant_id            UUID        NOT NULL,
+      emp_id               BIGINT      NOT NULL,
+      leave_type           VARCHAR(20) NOT NULL,
+      start_date           DATE        NOT NULL,
+      end_date             DATE        NOT NULL,
+      days                 NUMERIC(3,1) NOT NULL, -- 사용일수( 결제 승인값, 0.5 허용)
+      approval_document_id BIGINT      NOT NULL,
+
+      UNIQUE (tenant_id, approval_document_id),
+      CONSTRAINT ck_lr_type   CHECK (leave_type IN ('ANNUAL', 'HALF_AM', 'HALF_PM', 'SICK', 'FAMILY_EVENT')),
+      CONSTRAINT ck_lr_period CHECK (end_date >= start_date),
+      CONSTRAINT ck_lr_days   CHECK (days > 0)
 );
+-- 직원의 기간 내 휴가 조회 (월간 달력, 연차 사용 일수)
+CREATE INDEX idx_lr_tenant_emp_date
+    ON leave_record (tenant_id, emp_id, start_date);
+

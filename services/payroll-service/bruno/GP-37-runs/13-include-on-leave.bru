@@ -1,0 +1,24 @@
+meta {
+  name: ① 휴직자 1005 포함으로
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "U", "id": {{line5Id}}, "version": {{line5Version}}, "included": true, "excludeReason": null } ] }
+}
+
+assert {
+  res.status: eq 200
+  res.body.updated: eq 1
+}
+
+docs {
+  ① 그리드의 포함 체크. 제외로 바꿀 때는 사유가 필수.
+}

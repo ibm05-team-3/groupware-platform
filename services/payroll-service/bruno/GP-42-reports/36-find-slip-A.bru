@@ -1,0 +1,19 @@
+meta {
+  name: A월 명세서 ID
+  type: http
+  seq: 36
+}
+
+get {
+  url: {{baseUrl}}/payroll/payslips?payMonth={{rpMonthA}}&status=NOT_SENT
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  bru.setVar('rpSlipA', res.body.content.find(r => r.employeeId === 1005).payslipId);
+}

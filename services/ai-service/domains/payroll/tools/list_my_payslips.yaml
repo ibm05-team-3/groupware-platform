@@ -1,0 +1,12 @@
+
+name: payroll.list_my_payslips
+description: 내 급여명세서 목록 또는 귀속월을 지정해 공개된 내 명세서와 실지급액을 조회한다
+kind: python
+handler: app.domains.payroll.tools:list_my_payslips
+permission: payroll:getMyPayslips
+requires_confirmation: false
+routes: ["/payroll/my-payslips", "/payroll/my-payslips/**"]
+examples: ["내 급여명세서 보여줘", "내 11월 명세서 보여줘"]
+input_schema:
+  year: "integer?: 전체 목록을 좁힐 연도"
+  month: "string?: 특정 명세서의 귀속월 YYYY-MM. 11월처럼 월만 말하면 올해를 사용"

@@ -5,6 +5,7 @@
 
 import re
 from typing import Annotated, Any, Literal
+from urllib.parse import unquote
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
 
@@ -122,17 +123,54 @@ class McpRequest(BaseModel):
     tool: str = Field(pattern=r'^[A-Za-z0-9_\-.]{1,64}$')
 
 
-class ToolDefinition(Definition):
-    """http/mcp/python 도구 등록. kind에 필요한 실행 정의 누락은 기동 실패다."""
+class Shortcut(BaseModel):
+    """등록한 고정 화면 경로를 패널의 내부 탐색 카드에 전달한다."""
 
-    kind: Literal["http", "mcp", "python"]
+    model_config = ConfigDict(extra="forbid", strict=True)
+    title: str = Field(min_length=1)
+    route: str
+
+    @field_validator("route")
+    @classmethod
+    def internal_route(cls, value: str) -> str:
+        """패널과 같이 URL 인코딩을 풀어 외부 경로와 자리표시자를 검사한다."""
+        decoded = unquote(value, errors="strict")
+        if (not value.startswith("/") or decoded.startswith("//")
+                or re.search(r"[\\:%{}\s\x00-\x1f\x7f]", decoded)
+                or re.search(r"/\.{1,2}(?:[/#?]|$)", decoded)):
+            raise ValueError("바로가기에는 고정된 앱 내부 경로를 지정하세요.")
+        return value
+
+
+class ToolDefinition(Definition):
+    """도구 종류별 실행 방식과 등록 필드를 검증한다."""
+
+    kind: Literal["http", "mcp", "python", "shortcut"]
     request: dict[str, Any] | None = None
     handler: str | None = None
     output_schema: dict[str, Any] | None = None
+    shortcut: Shortcut | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def shortcut_defaults(cls, value: Any) -> Any:
+        """바로가기 YAML에는 입력이 없으며 Dispatcher에는 빈 스키마를 전달한다."""
+        if isinstance(value, dict) and value.get("kind") == "shortcut":
+            if "input_schema" in value:
+                raise ValueError("바로가기에는 input_schema를 지정할 수 없습니다.")
+            return {"requires_confirmation": False, **value, "input_schema": {}}
+        return value
 
     @model_validator(mode="after")
     def validate_execution(self) -> "ToolDefinition":
         """로더 → 실행 방식별 필수값 검사. YAML 등록만으로 어떤 도구도 실행하지 않는다."""
+        if self.kind == "shortcut":
+            if (self.shortcut is None or self.requires_confirmation or self.permission is None
+                    or self.handler is not None or self.request is not None or self.output_schema is not None):
+                raise ValueError("바로가기에는 화면과 조회 권한만 지정하세요.")
+            return self
+        if self.shortcut is not None:
+            raise ValueError("shortcut 필드는 바로가기 도구에서만 사용하세요.")
         if self.kind == "python":
             if not self.handler or self.request is not None:
                 raise ValueError("python 도구에는 handler만 지정하세요.")

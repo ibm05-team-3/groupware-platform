@@ -126,6 +126,10 @@ class ToolRunner:
                     result = ToolResult(status=sub.status, output=sub.output, cards=sub.cards,
                                         citations=sub.citations,
                                         reason=sub.reason, need_info=sub.status == "NEED_INFO")
+                elif definition.kind == "shortcut":
+                    shortcut = definition.shortcut
+                    result = ToolResult(status="OK", output=shortcut.model_dump(),
+                                        cards=[{"type": "shortcut", "title": shortcut.title, "path": shortcut.route}])
                 elif isinstance(definition, ToolDefinition) and definition.kind == "http":
                     marker = _private_http.set(True)
                     try:

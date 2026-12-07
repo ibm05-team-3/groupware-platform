@@ -1,0 +1,16 @@
+meta {
+  name: 실패 — 확정 전 발급
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{psRunId}}/payslips
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq RUN_NOT_CONFIRMED
+}

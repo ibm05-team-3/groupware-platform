@@ -8,6 +8,18 @@ from typing import Any
 from app.auth.context import RunContext
 
 
+def output_table(result: dict[str, Any]) -> dict[str, Any] | None:
+    """명시적인 표가 없는 성공 결과만 기존 범용 표로 변환한다."""
+    if result["status"] != "OK" or any(card["type"] == "table" for card in result.get("cards") or []):
+        return None
+    rows = next((value for value in result.get("output", {}).values()
+                 if isinstance(value, list) and value and all(isinstance(row, dict) for row in value)), None)
+    if not rows:
+        return None
+    columns = list(dict.fromkeys(key for row in rows[:20] for key in row))[:10]
+    return {"type": "table", "columns": columns, "rows": [{k: row.get(k) for k in columns} for row in rows[:20]]}
+
+
 def execution_answer(results: list[dict[str, Any]]) -> tuple[str, str, list[dict[str, Any]]]:
     """마스킹 results → 후속 입력 누락/기존 상태별 안내·카드. SKIPPED는 실패 집계에서 제외한다."""
     cards = [card for result in results for card in result.get("cards", [])]
@@ -23,14 +35,8 @@ def execution_answer(results: list[dict[str, Any]]) -> tuple[str, str, list[dict
         return ' '.join(part for part in (answer, notices) if part)
     # 1) HTTP 응답의 cards 필드는 읽지 않는다. 엔진이 성공 output에서 객체 배열 하나만 표로 만든다.
     for result in results:
-        if result["status"] != "OK":
-            continue
-        rows = next((v for v in result.get("output", {}).values()
-                     if isinstance(v, list) and v and all(isinstance(row, dict) for row in v)), None)
-        if rows:
-            columns = list(dict.fromkeys(key for row in rows[:20] for key in row))[:10]
-            cards.append({"type": "table", "columns": columns,
-                          "rows": [{k: row.get(k) for k in columns} for row in rows[:20]]})
+        if generated := output_table(result):
+            cards.append(generated)
             break
     # 1) 다음 wave 인자 누락은 앞 성공/확인 카드를 보존하면서 되묻는다. 일반 agent의 기존 우선순위는 유지한다.
     missing = next((r for r in results if r.get('argument_missing')), None)
@@ -63,10 +69,8 @@ def ordered_cards(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     cards = []
     for result in results:
         cards.extend(result.get('cards') or [])
-        if result['status'] == 'OK':
-            # 1) GP-73과 같은 표 변환/크기 제한을 작업마다 적용해 작업 순서를 유지한다.
-            _, _, generated = execution_answer([{**result, 'cards': []}])
-            cards.extend(generated)
+        if generated := output_table(result):
+            cards.append(generated)
         cards.extend({**citation, 'type': 'citation'} for citation in result.get('citations') or [])
     return cards
 

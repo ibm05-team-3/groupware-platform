@@ -41,7 +41,7 @@ def test_valid_registry_and_sample_ignored(tmp_path):
     (tmp_path / "knowledge").mkdir()
     (tmp_path / "knowledge/list.yaml").write_text(
         "name: list\ndescription: 지식\nentries: [{route: /example}]", encoding="utf-8")
-    registry = load_registry([tmp_path])
+    registry = load_registry(service_root=tmp_path)
     assert list(registry.agents) == ["echo"]
     assert list(registry.tools) == ["echo.http"]
     assert list(registry.knowledge) == ["list"]

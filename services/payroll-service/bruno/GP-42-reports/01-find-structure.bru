@@ -1,0 +1,30 @@
+meta {
+  name: 'BRU 정산 체계' 찾기 (GP-37이 만든 것)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/payroll/structures
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const s = res.body.content.find(r => r.name === 'BRU 정산 체계');
+  test("GP-37 체계 있음 (없으면 GP-37 폴더를 먼저 실행)", () => expect(s).to.exist);
+  bru.setVar('rpStructureId', s ? s.id : '');
+  // 9000년대의 연속 두 달 (GP-37·GP-34의 3000~8999년과 겹치지 않음, 실행마다 다름)
+  const j = Math.floor(Date.now() / 60000) % 6000;
+  const idx = 2 * j;
+  const year = 9000 + Math.floor(idx / 12);
+  const mA = String((idx % 12) + 1).padStart(2, '0');
+  const mB = String((idx % 12) + 2).padStart(2, '0');
+  bru.setVar('rpYear', String(year));
+  bru.setVar('rpMonthA', year + '-' + mA);
+  bru.setVar('rpMonthB', year + '-' + mB);
+}

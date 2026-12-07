@@ -1,0 +1,19 @@
+meta {
+  name: 최신 version 읽기
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{runId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  bru.setVar('runVersion', res.body.version);
+}

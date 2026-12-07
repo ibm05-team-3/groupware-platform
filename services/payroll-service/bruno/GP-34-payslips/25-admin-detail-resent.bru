@@ -1,0 +1,24 @@
+meta {
+  name: 관리자 상세 — 시도 2번, READ 유지, 첫 열람 시각 그대로
+  type: http
+  seq: 25
+}
+
+get {
+  url: {{baseUrl}}/payroll/payslips/{{mySlipId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq READ
+}
+
+tests {
+  test("발송 기록 2줄, 두 번째 attemptNo 2", () => {
+    expect(res.body.deliveries).to.have.length(2);
+    expect(res.body.deliveries.map(d => d.attemptNo)).to.include(2);
+  });
+  test("첫 열람 시각 유지", () => expect(res.body.readAt).to.equal(bru.getVar('firstReadAt')));
+}

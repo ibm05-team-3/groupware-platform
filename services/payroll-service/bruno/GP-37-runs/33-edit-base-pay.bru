@@ -1,0 +1,21 @@
+meta {
+  name: ③ 기본급 수기 수정
+  type: http
+  seq: 33
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "U", "id": {{line5Id}}, "version": {{line5Version}},
+                "items": [ { "elementId": {{basePayId}}, "amount": 3100000, "editReason": "지급액 확인" } ] } ] }
+}
+
+assert {
+  res.status: eq 200
+  res.body.updated: eq 1
+}

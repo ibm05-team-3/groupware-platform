@@ -1,0 +1,21 @@
+meta {
+  name: 'BRU 배정 체계' 찾기 (GP-38이 만든 것)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/payroll/structures
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const s = res.body.content.find(r => r.name === 'BRU 배정 체계');
+  test("GP-38 체계 있음 (없으면 GP-38 폴더를 먼저 실행)", () => expect(s).to.exist);
+  bru.setVar('psStructureId', s ? s.id : '');
+}

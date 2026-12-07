@@ -1,0 +1,23 @@
+meta {
+  name: [B] 정산 만들기
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs
+  body: json
+  auth: none
+}
+
+body:json {
+  { "runType": "REGULAR", "payMonth": "{{rpMonthB}}", "structureId": {{rpStructureId}} }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  bru.setVar('rpRunB', res.body.runId);
+}

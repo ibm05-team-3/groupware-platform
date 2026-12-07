@@ -1,0 +1,21 @@
+meta {
+  name: 실패 — 금액 수정에 사유 없음
+  type: http
+  seq: 32
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "U", "id": {{line5Id}}, "version": {{line5Version}},
+                "items": [ { "elementId": {{basePayId}}, "amount": 3100000 } ] } ] }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq EDIT_REASON_REQUIRED
+}

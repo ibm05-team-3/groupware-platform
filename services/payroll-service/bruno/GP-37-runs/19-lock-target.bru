@@ -1,0 +1,25 @@
+meta {
+  name: ① 단계 확정 → ② 근태
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/steps/TARGET/lock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{runVersion}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq ATTENDANCE
+}
+
+tests {
+  bru.setVar('staleRunVersion', bru.getVar('runVersion'));
+  bru.setVar('runVersion', res.body.version);
+}

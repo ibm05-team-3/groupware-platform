@@ -1,0 +1,20 @@
+meta {
+  name: [A] ① 잠금
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{rpRunA}}/steps/TARGET/lock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{rpVerA}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq ATTENDANCE
+}

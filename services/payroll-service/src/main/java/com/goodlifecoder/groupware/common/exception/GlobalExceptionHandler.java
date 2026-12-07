@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -29,6 +31,19 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** 서블릿이 먼저 차단한 근태 파일에도 엑셀 API의 400과 같은 오류 형식을 적용한다. */
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException exception,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (request instanceof ServletWebRequest servlet && servlet.getRequest().getRequestURI()
+                .matches(".*/payroll/runs/[^/]+/attendance/upload")) {
+            var body = problem(HttpStatus.BAD_REQUEST, "근태 엑셀은 최대 5MB입니다.", "INVALID_EXCEL");
+            body.setProperty("errors", List.of(Map.of("rowIndex", 1, "field", "file", "code", "FILE_TOO_LARGE")));
+            return handleExceptionInternal(exception, body, headers, HttpStatus.BAD_REQUEST, request);
+        }
+        return super.handleMaxUploadSizeExceededException(exception, headers, status, request);
+    }
 
     /** @Valid 요청 → 필드별 오류 코드 목록 → 400 VALIDATION_FAILED. 거절된 실제 값은 내보내지 않는다. */
     @Override
@@ -82,7 +97,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     /** 예상하지 못한 예외 → 서버 로그에 원인 기록 → 500 INTERNAL_ERROR. 내부 정보는 응답하지 않는다. */
     @ExceptionHandler(Exception.class)
     ResponseEntity<Object> handleUnexpected(Exception exception, WebRequest request) {
-        log.error("급여 요청 처리 중 오류", exception);
+        if (request instanceof ServletWebRequest servlet
+                && servlet.getRequest().getRequestURI().matches(".*/payroll/(runs|payslips|my-payslips|reports|dashboard)(?:/.*)?")) {
+            // JDBC·JSON 예외 상세에는 급여 원문이 포함될 수 있어 예외 종류만 기록한다.
+            log.error("급여 자료 요청 처리 중 오류 ({})", exception.getClass().getSimpleName());
+        } else {
+            log.error("급여 요청 처리 중 오류", exception);
+        }
         return handleExceptionInternal(exception,
                 problem(HttpStatus.INTERNAL_SERVER_ERROR, "요청 처리 중 오류가 발생했습니다.", "INTERNAL_ERROR"),
                 new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
