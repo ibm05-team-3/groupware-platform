@@ -1,6 +1,6 @@
 /*
- * 날짜: 2026-11-30
- * 버전: 1.5.0
+ * 날짜: 2026-12-07
+ * 버전: 1.8.0
  * 작성자: 한성현
  */
 -- attendance-service 배포용 스키마
@@ -13,6 +13,8 @@
 --   - 유니크와 외래키는 (tenant_id, …) 복합으로 둔다.
 --   - 인덱스는 tenant_id 를 앞에 둔다.
 --   - created_by, corrected_by 는 user-service 회원 id(토큰 sub, UUID)다.
+-- 1.7.0 수정사항  => leave_record id 타입수정, 제약조건, 인덱스추가
+-- 1.8.0 수정사항  => leave_record.days 컬럼·ck_lr_days 추가(연차 계산), ck_ar_status 쉼표 중복 수정
 CREATE DATABASE attendance_service;
 -- 배정 기간 겹침 제약(EXCLUDE)에 필요
 CREATE EXTENSION btree_gist;
