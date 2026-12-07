@@ -138,6 +138,7 @@ export default function Withholding() {
       <Button disabled={!rows.length} onClick={exportTable}>엑셀</Button>
       <Button primary type="submit" form="withholding-search">조회</Button>
     </>} />
+    <p className="text-xs text-tool">법정 기준표는 본사가 관리하고 모든 회사에 똑같이 적용돼요.</p>
     <Tabs label="원천징수·4대보험 기준" tabs={tabs} active={tab} onSelect={setTab}>
       <form key={tab} id="withholding-search" onSubmit={search} className="grid gap-1 sm:grid-cols-3">
         {tab === 'insurance' ? <InputField label="연도" name="year" type="number" min={1} max={9999} defaultValue={query.year} required /> :

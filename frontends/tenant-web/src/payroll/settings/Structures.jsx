@@ -29,17 +29,23 @@ const listColumns = [
 const getId = ({ data }) => String(data.id)
 
 /** [기본 설정] 체계 DTO의 기본값을 표시하고 폼 키를 변경한다. */
-function StructureFields({ draft, onChange }) {
+function StructureFields({ draft, onChange, duplicate }) {
   const text = (name) => ({ value: draft[name] ?? '', onChange: (event) => onChange(name, event.target.value) })
   const check = (name) => ({ checked: draft[name], onChange: (event) => onChange(name, event.target.checked) })
   return <div className="grid gap-1 sm:grid-cols-2">
-    <InputField label="체계명 *" required maxLength={100} {...text('name')} />
+    <div>
+      <InputField label="체계명 *" required maxLength={100} aria-invalid={duplicate || undefined} {...text('name')} />
+      {duplicate && <p role="alert" className="mt-1 text-xs text-check">이미 같은 이름의 체계가 있어요.</p>}
+    </div>
     <SelectField label="급여 형태 *" options={payTypes} value={draft.payType} onChange={(event) => onChange('payType', event.target.value)} />
     <CheckField label="연봉 허용" disabled={draft.payType !== 'MONTHLY'} {...check('annualInput')} />
     <SelectField label="지급일 *" options={payDays} {...text('payDayRule')} />
     <InputField label="정산 시작일" type="number" min={1} max={28} required value={draft.periodStartDay}
       onChange={(event) => onChange('periodStartDay', event.target.value)} />
-    <SelectField label="근태 반영" options={{ LINKED: '근태 연동', MANUAL: '직접 입력' }} {...text('attendanceMode')} />
+    <Field label="근태 반영"><select className={inputClass} {...text('attendanceMode')}>
+      <option value="MANUAL">직접 입력</option>
+      <option value="LINKED" disabled>근태 연동 (근태 서비스 연동 후)</option>
+    </select></Field>
     <InputField label="명세서 문구" maxLength={500} {...text('payslipFooter')} />
     <CheckField label="사용 여부" {...check('use')} />
     <div className="sm:col-span-2"><InputField label="비고" maxLength={500} {...text('remark')} /></div>
@@ -50,6 +56,8 @@ function StructureFields({ draft, onChange }) {
 export default function Structures() {
   const [query, setQuery] = useState({ use: '', payType: '', q: '' })
   const [list, setList] = useState([])
+  const [listLoaded, setListLoaded] = useState(false)
+  const [companyEmpty, setCompanyEmpty] = useState(false)
   const [listingError, setListingError] = useState(null)
   const [catalog, setCatalog] = useState([])
   const [catalogError, setCatalogError] = useState(null)
@@ -63,6 +71,7 @@ export default function Structures() {
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
   const editor = useEditableRows()
+  const resetItems = editor.reset
   const dirty = !!draft && (draft !== base || !!editor.changes.length)
   const permitMove = useUnsaved(dirty)
   const visible = list.filter((row) => (!query.payType || row.payType === query.payType)
@@ -72,11 +81,28 @@ export default function Structures() {
 
   useEffect(() => {
     const controller = new AbortController()
-    payrollApi.structureList({ use: query.use }, controller.signal).then(({ content }) => {
-      if (!controller.signal.aborted) { setList(content); setListingError(null) }
-    }).catch((error) => { if (!controller.signal.aborted) setListingError(error) })
+    const signal = controller.signal
+    payrollApi.structureList({ use: query.use }, signal).then(async ({ content }) => {
+      if (signal.aborted) return
+      const empty = !query.use && content.length === 0
+      setList(content)
+      setCompanyEmpty(empty)
+      setListingError(null)
+      if (empty) {
+        const { content: options } = await payrollApi.elements({ kind: 'PAYMENT', use: true }, signal)
+        if (signal.aborted) return
+        setSelected(null)
+        setDraft(newStructure)
+        setBase(null)
+        setTab('base')
+        const basic = options.find(({ code }) => code === 'BASE_PAY')
+        resetItems(basic ? [{ elementId: basic.id, elementName: basic.name, elementUse: basic.use,
+          kind: basic.kind, defaultAmount: null, defaultRate: null, required: true, sortOrder: basic.sortOrder }] : [])
+      }
+    }).catch((error) => { if (!signal.aborted) setListingError(error) })
+      .finally(() => { if (!signal.aborted) setListLoaded(true) })
     return () => controller.abort()
-  }, [query])
+  }, [query, resetItems])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -122,6 +148,7 @@ export default function Structures() {
   }
 
   function change(name, value) {
+    if (name === 'name' && error?.code === 'DUPLICATE_NAME') setError(null)
     const next = { ...draft, [name]: value }
     if (name === 'payType' && value === 'HOURLY') next.annualInput = false
     setDraft(base && Object.keys(next).every((field) => next[field] === base[field]) ? base : next)
@@ -141,8 +168,11 @@ export default function Structures() {
       setQuery((last) => ({ ...last }))
       setMessage(typeof announcement === 'function' ? announcement(saved) : announcement)
     } catch (failure) {
-      setError(failure)
-      setModal(null)
+      setError(failure.status === 403 ? { ...failure, code: 'POLICY_SAVE_FORBIDDEN' } : failure)
+      if (!(modal === 'copy' && failure.code === 'DUPLICATE_NAME')) {
+        setModal(null)
+        if (failure.code === 'DUPLICATE_NAME') setTab('base')
+      }
       if (failure.code === 'VERSION_CONFLICT' && selected != null) {
         try { install(await payrollApi.structure(selected)); setQuery((last) => ({ ...last })) } catch (reloadError) { setError(reloadError) }
       }
@@ -166,7 +196,7 @@ export default function Structures() {
         editor.mapErrors(failure.errors, values, ({ field }) => /items\[(\d+)\]/.exec(field)?.[1])
         throw failure
       }
-    }, (saved) => saved.draftRunExists ? '저장했습니다. 다음 정산부터 반영돼요. 작성 중 정산은 대상을 다시 불러와 주세요.' : '저장했습니다.')
+    }, (saved) => saved.draftRunExists ? '저장했습니다. 작성 중인 정산은 [대상 다시 불러오기]를 해야 반영돼요.' : '저장했습니다.')
   }
 
   const columns = [
@@ -185,11 +215,11 @@ export default function Structures() {
 
   return <>
     <PageHeading path="급여 > 급여 설정 > 급여 체계" title="급여 체계" actions={<>
-      <Button disabled={busy} onClick={() => open(null)}>신규</Button>
-      <Button disabled={busy || draft?.id == null} onClick={() => { if (permitMove()) setModal('copy') }}>복사</Button>
+      <Button disabled={busy || !listLoaded} onClick={() => open(null)}>신규</Button>
+      <Button disabled={busy || draft?.id == null} onClick={() => { if (permitMove()) { setError(null); setModal('copy') } }}>복사</Button>
       <Button disabled={busy || draft?.id == null} onClick={() => setModal('delete')}>삭제</Button>
       <Button primary disabled={busy} type="submit" form="structures-search">조회</Button>
-      <Button primary disabled={busy || !dirty} type="submit" form="structure-edit">저장</Button>
+      <Button primary disabled={busy || !listLoaded || !dirty} type="submit" form="structure-edit">저장</Button>
     </>} />
     <form id="structures-search" className="grid gap-1 sm:grid-cols-3" onSubmit={search}>
       <SelectField label="급여 형태" name="payType" options={payTypes} blank="전체" />
@@ -200,10 +230,11 @@ export default function Structures() {
     {message && <p role="status" className="border border-line bg-label p-2.5">{message}</p>}
     <MasterDetail master={<>
       <p className="text-xs text-tool">총 {number(visible.length)}건</p>
+      {companyEmpty && <p role="status" className="border border-line bg-label p-3">급여 체계가 없어요.</p>}
       <Grid label="급여 체계 목록" rows={visible.map((row) => ({ ...row, current: row.id === selected }))} columns={listColumns}
         getRowId={getId} rowClassRules={{ 'row-current': ({ data }) => data.current }} onRowClicked={({ data }) => open(data.id)} />
     </>}>
-      <ErrorNotice error={error} />
+      <ErrorNotice error={error?.code === 'DUPLICATE_NAME' ? null : error} />
       <ValidationFields error={error} fields={labels} />
       {!draft ? <p className="text-tool">{busy ? '체계를 불러오는 중…' : '급여 체계를 선택하거나 신규로 만드세요.'}</p> : <>
         <div className="flex items-center gap-2"><h2 className="text-lg font-bold">{draft.id ? draft.name : '새 급여 체계'}</h2>
@@ -212,7 +243,7 @@ export default function Structures() {
         </div>
         {draft.draftRunExists && <p className="border border-check bg-check/10 p-2">작성 중인 정산이 있어요. 저장하면 다음 정산부터 반영돼요.</p>}
         <form id="structure-edit" onSubmit={save}>
-          <div hidden={tab !== 'base'}><StructureFields draft={draft} onChange={change} /></div>
+          <div hidden={tab !== 'base'}><StructureFields draft={draft} onChange={change} duplicate={error?.code === 'DUPLICATE_NAME'} /></div>
         </form>
         <Tabs label="급여 체계 설정" tabs={tabs} active={tab} onSelect={(next) => { setTab(next); setChecked(new Set()) }}>
           {tab !== 'base' && <>
@@ -237,7 +268,9 @@ export default function Structures() {
       }} />}
     {modal === 'copy' && <Dialog title="급여 체계 복사" submit="복사" busy={busy} onClose={() => setModal(null)}
       onSubmit={(form) => mutate(() => payrollApi.copyStructure(draft.id, String(form.get('name')).trim()), '복사했습니다.')}>
-      <Field label="새 체계명"><input name="name" className={inputClass} required maxLength={100} defaultValue={draft.name + ' 복사'} /></Field>
+      <Field label="새 체계명"><input name="name" className={inputClass} required maxLength={100} defaultValue={draft.name + ' 복사'}
+        aria-invalid={error?.code === 'DUPLICATE_NAME' || undefined} /></Field>
+      {error?.code === 'DUPLICATE_NAME' && <p role="alert" className="text-xs text-check">이미 같은 이름의 체계가 있어요.</p>}
     </Dialog>}
     {modal === 'delete' && <Dialog title="급여 체계 삭제" submit="삭제" busy={busy} onClose={() => setModal(null)}
       onSubmit={() => mutate(() => payrollApi.deleteStructure(draft.id, draft.version), '삭제했습니다.')}>

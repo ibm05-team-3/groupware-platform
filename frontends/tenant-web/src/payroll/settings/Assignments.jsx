@@ -28,6 +28,7 @@ const historyColumns = [['structureName', '급여 체계'], ['inputMode', '입�
 }))
 const employeeKey = ({ data }) => String(data.employeeId)
 const assignmentKey = ({ data }) => String(data.assignmentId)
+const employeeError = (error) => error?.status === 503 ? { ...error, code: 'ASSIGNMENT_HR_UNAVAILABLE' } : error
 
 function modeOptions(structure) {
   if (structure?.payType === 'HOURLY') return { HOURLY: inputModes.HOURLY }
@@ -122,7 +123,7 @@ function PersonalItems({ structure, catalog, draft, onChange, busy, openPicker }
   </>
 }
 
-/** [고정 지급 예상] 300ms 동안 입력을 모아 미리보기만 호출하고 이전 조건의 응답은 무시한다. */
+/** [고정 지급 예상] 400ms 동안 입력을 모으고 조건이 바뀌면 이전 계산 요청을 취소한다. */
 function AssignmentPreview({ payload }) {
   const [response, setResponse] = useState(null)
   useEffect(() => {
@@ -130,7 +131,7 @@ function AssignmentPreview({ payload }) {
     const controller = new AbortController()
     const timer = setTimeout(() => payrollApi.previewAssignment(JSON.parse(payload), controller.signal)
       .then((value) => { if (!controller.signal.aborted) setResponse({ payload, value }) })
-      .catch((error) => { if (!controller.signal.aborted) setResponse({ payload, error }) }), 300)
+      .catch((error) => { if (!controller.signal.aborted) setResponse({ payload, error }) }), 400)
     return () => { clearTimeout(timer); controller.abort() }
   }, [payload])
   const result = response?.payload === payload ? response : null
@@ -140,7 +141,7 @@ function AssignmentPreview({ payload }) {
     {result?.value ? <div className="grid gap-1 sm:grid-cols-3">
       <Metric label="지급 합계" value={won(result.value.totalPayment)} /><Metric label="공제 합계" value={won(result.value.totalDeduction)} />
       <Metric label="실지급" value={won(result.value.netPay)} emphasis />
-    </div> : !result?.error && <p className="text-xs text-tool">{payload ? '계산 중…' : '체계, 금액과 적용 시작일을 입력해 주세요.'}</p>}
+    </div> : !result?.error && <p className="text-xs text-tool">{payload ? '계산 중…' : '값을 채우면 계산돼요.'}</p>}
   </section>
 }
 
@@ -206,7 +207,9 @@ export default function Assignments() {
   }, [structureId])
 
   const scheme = structure?.id === structureId ? structure.value : null
-  const preview = draft && scheme && draft.startDate && draft.baseAmount !== '' && draft.baseAmount != null &&
+  const preview = draft && scheme && draft.startDate &&
+    [draft.inputMode, draft.baseAmount, draft.taxFamilyCount, draft.taxChildCount, draft.withholdingRate]
+      .every((value) => value != null && value !== '') &&
     draft.items.every((item) => item.action !== 'ADD' || item.amount != null && item.amount !== '') ? draft : null
   // 입력 객체를 기준으로 미리보기를 캐시한다. 조회나 그리드 선택은 계산 조건을 바꾸지 않는다.
   const [previewMonth] = useState(currentMonth)
@@ -320,7 +323,7 @@ export default function Assignments() {
       <SelectField label="배정 상태" name="status" blank="전체" options={statuses} />
       <InputField label="이름·사번" name="q" />
     </form>
-    <ErrorNotice error={result?.error} />
+    <ErrorNotice error={employeeError(result?.error)} />
     {message && <p role="status" className="border border-line bg-label p-2.5">{message}</p>}
     <MasterDetail master={<>
       <p className="text-xs text-tool">총 {number(result?.value?.totalElements ?? 0)}명</p>
@@ -333,7 +336,7 @@ export default function Assignments() {
         <Button disabled={busy || query.page + 1 >= result.value.totalPages} onClick={() => pageTo(query.page + 1)}>다음</Button>
       </div>}
     </>}>
-      {modal !== 'bulk' && <><ErrorNotice error={error} /><ValidationFields error={error} fields={labels} /></>}
+      {modal !== 'bulk' && <><ErrorNotice error={employeeError(error)} /><ValidationFields error={error} fields={labels} /></>}
       <ErrorNotice error={lookups.structureError ?? lookups.elementError ?? (structure?.id === structureId ? structure.error : null)} />
       {!draft ? <p className="text-tool">{busy ? '직원 정보를 불러오는 중…' : '직원을 선택해 주세요.'}</p> : <>
         <h2 className="text-lg font-bold">{emp.empNo} {emp.name}</h2>
@@ -352,7 +355,7 @@ export default function Assignments() {
       </>}
     </MasterDetail>
     {modal === 'bulk' && <BulkDialog count={checked.size} structures={lookups.structures.filter(({ use }) => use)}
-      onClose={() => { setModal(null); setError(null) }} onSubmit={bulk} busy={busy} error={error} />}
+      onClose={() => { setModal(null); setError(null) }} onSubmit={bulk} busy={busy} error={employeeError(error)} />}
     {modal === 'items' && <ItemPicker title="개인 항목 추가"
       items={lookups.elements.filter((item) => !scheme?.items.some((row) => row.elementId === item.id)
         && !draft.items.some((row) => row.elementId === item.id) && !item.system)}

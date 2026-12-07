@@ -97,7 +97,7 @@ export default function Elements() {
       setQuery((previous) => ({ ...previous }))
       setMessage('저장했습니다.')
     } catch (failure) {
-      setError(failure)
+      setError(failure.status === 403 ? { ...failure, code: 'POLICY_SAVE_FORBIDDEN' } : failure)
       if (failure.code === 'VERSION_CONFLICT') setQuery((previous) => ({ ...previous }))
       else editor.mapErrors(failure.errors, editor.changes)
     } finally { setBusy(false) }

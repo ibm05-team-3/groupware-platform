@@ -21,12 +21,14 @@ const messages = {
   STRUCTURE_IN_USE: '사용 중인 체계예요. 사용 안 함으로 바꾸세요.',
   DUPLICATE_NAME: '이미 같은 이름의 체계가 있어요.',
   DUPLICATE_CODE: '이미 같은 코드의 급여 항목이 있어요.',
-  ELEMENT_IN_USE: '사용 중인 항목이에요. 사용 안 함으로 바꾸세요.',
+  ELEMENT_IN_USE: '정산·체계에 쓰인 항목이에요. 사용 안 함으로 바꾸세요.',
   SYSTEM_ELEMENT_LOCKED: '기본 항목의 고정된 설정은 변경할 수 없어요.',
 }
 
 export function errorText(error) {
   const code = error?.errors?.some((field) => field.code === 'ASSIGNMENT_REQUIRED') ? 'ASSIGNMENT_REQUIRED' : error?.code
+  if (code === 'POLICY_SAVE_FORBIDDEN') return '급여 정책은 승인 담당자만 바꿀 수 있어요.'
+  if (code === 'ASSIGNMENT_HR_UNAVAILABLE') return '인사 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'
   if (error?.status === 401) return '로그인이 필요해요.'
   if (error?.status === 403) return '권한이 없어요.'
   if (error?.status === 404) return '찾을 수 없어요.'
