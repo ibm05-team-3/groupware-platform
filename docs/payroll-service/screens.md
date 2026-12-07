@@ -169,7 +169,12 @@ GP-106 화면은 `/payroll/runs`의 [RunList.jsx](../../frontends/tenant-web/src
 - API: `GET/POST /payroll-service/payroll/runs`, `GET /payroll-service/payroll/runs/{id}`, `POST …/{id}/steps/{step}/lock|unlock`, `GET …/{id}/lines?step=`, `POST …/{id}/lines/batch`(근태·금액 수정), `POST …/{id}/calculate`, `POST …/{id}/confirm`, `POST …/{id}/payslips`
 
 ### 3-6. 추가 급여 — `/payroll/extra-runs` · GP-40 · 유형 C (단계 축소)
-① 대상·항목 선택(정산 종류: 상여/성과급/소급, 지급 항목 선택) → ② 금액 입력(그리드 편집·엑셀 업로드) → ③ 검토 → ④ 확정 → ⑤ 발송. 화면 컴포넌트는 3-5를 재사용, API는 같은 `/payroll-service/payroll/runs`에 `runType=EXTRA`.
+
+[RunList.jsx](../../frontends/tenant-web/src/payroll/runs/RunList.jsx)가 `/payroll/extra-runs` 목록을, [RunDetail.jsx](../../frontends/tenant-web/src/payroll/runs/RunDetail.jsx)가 `/payroll/extra-runs/:runId` 상세를 표시한다. 목록은 귀속 연도·종류·상태로 조회한다. 만들기 팝업에서 상여·성과급·소급, 귀속월, 지급일, 사용 중인 지급 항목을 고른다.
+
+- 단계 막대는 대상 확인 → 금액 입력 → 확정 → 명세서 발송의 네 단계다. 대상 확인에서 단계 확정하면 서버가 REVIEW로 이동한다.
+- 금액 입력에서 지급 셀은 사유 없이 저장한다. 고용보험·소득세·지방소득세는 서버에서 간이 계산하며 공제를 직접 고치면 사유를 남긴다. 확정 전 확인 목록에는 지급 합계 0원인 포함 직원이 표시된다.
+- 대상 확인·금액 입력 단계에서 삭제할 수 있다. 확정 후에는 명세서를 발급하거나 같은 달의 추가 급여 명세서 목록으로 이동한다.
 
 ### 3-7. 급여 명세서 (관리자) — `/payroll/payslips` · GP-34 · 유형 B
 
