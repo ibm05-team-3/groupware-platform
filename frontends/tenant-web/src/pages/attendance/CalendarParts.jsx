@@ -24,12 +24,15 @@ function shift(month, n) {
 
 export function PageHead({ title, desc, children }) {
   return (
-    <div className="mb-4 flex items-end justify-between gap-4">
+    <div className="-mx-4 mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
       <div>
-        <h1 className="text-xl font-bold">{title}</h1>
-        <p className="mt-1 text-tool">{desc}</p>
+        <h1 className="text-base font-bold">{title}</h1>
+        {desc && <p className="mt-0.5 text-[11px] text-tool">{desc}</p>}
       </div>
-      {children}
+      <div className="grid justify-items-end gap-2">
+        <p className="text-[11px] text-tool">근태 관리 &gt; {title}</p>
+        {children}
+      </div>
     </div>
   )
 }
