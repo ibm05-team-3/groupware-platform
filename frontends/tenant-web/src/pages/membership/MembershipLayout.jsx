@@ -22,6 +22,15 @@ function MembershipLayout() {
               역할 배정
             </NavLink>
           </div>
+          <div className="menu-section">
+            <div className="menu-group">조직</div>
+            <NavLink
+              to="/iam/organization"
+              className={({ isActive }) => (isActive ? 'menu-item active' : 'menu-item')}
+            >
+              조직 설정
+            </NavLink>
+          </div>
         </nav>
       </aside>
       <div className="min-w-0 flex-1">

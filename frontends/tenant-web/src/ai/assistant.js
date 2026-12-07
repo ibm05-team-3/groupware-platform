@@ -34,7 +34,7 @@ export const SCREEN_NAMES = {
   '/payroll': '급여 관리',
   '/attendance': '근태 관리',
   '/approvals': '전자결재',
-  '/members': '조직원 관리',
+  '/members': '인사정보관리',
   '/iam': '멤버쉽',
 }
 export function screenName(route) {

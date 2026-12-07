@@ -10,6 +10,7 @@ import HelloPage from './pages/HelloPage'
 import MembershipLayout from './pages/membership/MembershipLayout'
 import InvitePage from './pages/membership/InvitePage'
 import PermissionAssignPage from './pages/membership/PermissionAssignPage'
+import OrganizationSettingsPage from './pages/membership/OrganizationSettingsPage'
 import { tenantSlug } from './tenantHost'
 import LoginPage from './pages/user/LoginPage'
 import SignupPage from './pages/user/SignupPage'
@@ -45,7 +46,7 @@ function SubdomainApp() {
       <AiDock>
       <main className="flex min-h-full flex-col">
         <Routes>
-          <Route path="/members" element={<HelloPage title="조직원 관리" />} />
+          <Route path="/members" element={<HelloPage title="인사정보관리" />} />
           <Route path="/payroll" element={<HelloPage title="급여 관리" />} />
           <Route path="/attendance" element={<AttendanceLayout />}>
             <Route index element={<Navigate to="/attendance/me" replace />} />
@@ -66,6 +67,7 @@ function SubdomainApp() {
           <Route path="/iam" element={<MembershipLayout />}>
             <Route index element={<InvitePage />} />
             <Route path="permissions" element={<PermissionAssignPage />} />
+            <Route path="organization" element={<OrganizationSettingsPage />} />
           </Route>
           <Route path="*" element={<SubdomainPage />} />
         </Routes>
