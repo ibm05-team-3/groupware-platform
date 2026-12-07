@@ -1,0 +1,30 @@
+meta {
+  name: 간이 공제 확인 (1001)
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/lines?step=REVIEW
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const l = res.body.content.find(x => x.employeeId === 1001);
+  const amt = (v) => { const i = l.items.find(x => x.elementId === Number(bru.getVar(v))); return i ? i.amount : undefined; };
+  test("입력 금액 저장", () => { expect(amt('xPosId')).to.equal(1000000); expect(amt('xMealId')).to.equal(100000); });
+  test("국민연금·건강보험 공제 없음", () => { expect(amt('xPensionId')).to.equal(undefined); expect(amt('xHealthId')).to.equal(undefined); });
+  test("고용보험은 과세분(1,000,000)에만 — 가입이면 9,000, 미가입이면 0", () => expect([0, 9000]).to.include(amt('xEmpInsId')));
+  test("소득세 0 이상", () => expect(amt('xIncomeTaxId')).to.be.at.least(0));
+  test("지방소득세 = 소득세 10% (10원 미만 버림)", () => expect(amt('xLocalTaxId')).to.equal(Math.floor(amt('xIncomeTaxId') * 0.1 / 10) * 10));
+  bru.setVar('xIncomeTax1001', amt('xIncomeTaxId'));
+}
+
+docs {
+  2026 고용보험 근로자 0.9% 기준. 소득세는 간이세액표 차액(같은 달 확정 정기가 없으면 배정 예상 급여가 기준).
+}

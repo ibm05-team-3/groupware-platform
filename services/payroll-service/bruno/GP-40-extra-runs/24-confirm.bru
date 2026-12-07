@@ -1,0 +1,24 @@
+meta {
+  name: 확정 (경고 없음)
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/confirm
+  body: json
+  auth: none
+}
+
+body:json {
+  { "force": false, "reason": null, "version": {{xVer}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq CONFIRMED
+}
+
+tests {
+  bru.setVar('xVer', res.body.version);
+}

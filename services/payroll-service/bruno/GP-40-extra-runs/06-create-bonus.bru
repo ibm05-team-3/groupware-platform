@@ -1,0 +1,28 @@
+meta {
+  name: 상여 만들기 (직책수당 + 식대)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs
+  body: json
+  auth: none
+}
+
+body:json {
+  { "runType": "EXTRA", "extraKind": "BONUS", "payMonth": "{{xMonth}}", "payDate": "{{xPayDate}}", "structureId": {{xStructureId}}, "elementIds": [{{xPosId}}, {{xMealId}}] }
+}
+
+assert {
+  res.status: eq 201
+  res.body.status: eq TARGET
+  res.body.runType: eq EXTRA
+  res.body.extraKind: eq BONUS
+}
+
+tests {
+  test("이름 기본값 '{귀속월} 상여'", () => expect(res.body.name).to.equal(bru.getVar('xMonth') + ' 상여'));
+  test("기간 = 귀속월 1일부터", () => expect(res.body.periodFrom).to.equal(bru.getVar('xMonth') + '-01'));
+  bru.setVar('xRunId', res.body.runId);
+}
