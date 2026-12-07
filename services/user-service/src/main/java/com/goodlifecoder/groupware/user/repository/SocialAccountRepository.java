@@ -33,8 +33,4 @@ public interface SocialAccountRepository extends JpaRepository<UserSocialAccount
     @Modifying(flushAutomatically = true)
     @Query("delete from UserSocialAccountEntity account where account.user.id = :userId and account.id.providerType = :provider")
     int deleteByUserIdAndProvider(@Param("userId") UUID userId, @Param("provider") SocialProviderType provider);
-
-    /** 회원 번호와 소셜 제공자. 관리자 목록에서 제공자 이름을 붙인다. */
-    @Query("select account.user.id, account.id.providerType from UserSocialAccountEntity account")
-    List<Object[]> findUserIdsAndProviders();
 }

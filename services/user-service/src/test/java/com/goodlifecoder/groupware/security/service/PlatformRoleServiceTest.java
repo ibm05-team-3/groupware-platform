@@ -56,7 +56,7 @@ class PlatformRoleServiceTest {
 
     @Test
     void rejectsACallerWithoutPermission() {
-        assertThatThrownBy(() -> service.grant(CALLER_ID, List.of("user:listMembers"), MEMBER_ID.toString(), "platform_reader"))
+        assertThatThrownBy(() -> service.grant(CALLER_ID, List.of("user:listUsers"), MEMBER_ID.toString(), "platform_reader"))
                 .isInstanceOf(ForbiddenException.class);
     }
 
