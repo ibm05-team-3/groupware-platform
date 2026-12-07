@@ -1,0 +1,19 @@
+meta {
+  name: [B] 근태 (연장·야간 0)
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{rpRunB}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "U", "id": {{rpLineB}}, "version": {{rpLineVerB}}, "workDays": 21, "workHours": 160, "overtimeHours": 0, "nightHours": 0, "holidayHours": 0 } ] }
+}
+
+assert {
+  res.status: eq 200
+}

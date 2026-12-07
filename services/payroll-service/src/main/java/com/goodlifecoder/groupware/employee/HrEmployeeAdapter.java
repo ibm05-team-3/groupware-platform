@@ -54,6 +54,16 @@ public class HrEmployeeAdapter implements EmployeeQueryPort {
     return Optional.ofNullable(call(() -> client.detail(id), true));
   }
 
+  /** HR은 전달받은 사용자 토큰에서 회사·sub를 읽는다. 404는 미연결, 나머지 HR 실패는 503이다. */
+  @Override
+  public Optional<Employee> findMe(UUID tenant, String subject) {
+    try {
+      return Optional.ofNullable(call(client::me, true));
+    } catch (ErrorResponseException failure) {
+      throw unavailable();
+    }
+  }
+
   /** 날짜 조회는 상태 필터 없이 첫 페이지부터 끝까지 읽어 정산 대상 선정에 전달한다. */
   @Override
   public List<Employee> findOnDate(UUID tenant, LocalDate date) {
@@ -123,6 +133,9 @@ public class HrEmployeeAdapter implements EmployeeQueryPort {
 
     @GetExchange("/{id}")
     Employee detail(@PathVariable long id);
+
+    @GetExchange("/me")
+    Employee me();
 
     @GetExchange
     Page byIds(@RequestParam String ids);

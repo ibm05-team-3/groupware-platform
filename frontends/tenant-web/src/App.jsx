@@ -27,6 +27,12 @@ import ApprovalDocumentDetailPage from './pages/approval/ApprovalDocumentDetailP
 import ApprovalLineManagePage from './pages/approval/ApprovalLineManagePage'
 import ApprovalFormManagePage from './pages/approval/ApprovalFormManagePage'
 
+import AttendanceLayout from './pages/attendance/AttendanceLayout'
+import MyCalendarPage from './pages/attendance/MyCalendarPage'
+import LeavePage from './pages/attendance/LeavePage'
+import AdminCalendarPage from './pages/attendance/AdminCalendarPage'
+import HolidayPage from './pages/attendance/HolidayPage'
+
 import PrivacyPolicyPage from './pages/user/PrivacyPolicyPage'
 import AccountSettingsPage from './pages/user/AccountSettingsPage'
 
@@ -40,7 +46,13 @@ function SubdomainApp() {
         <Routes>
           <Route path="/members" element={<HelloPage title="조직원 관리" />} />
           <Route path="/payroll" element={<HelloPage title="급여 관리" />} />
-          <Route path="/attendance" element={<HelloPage title="근태 관리" />} />
+          <Route path="/attendance" element={<AttendanceLayout />}>
+            <Route index element={<Navigate to="/attendance/me" replace />} />
+            <Route path="me" element={<MyCalendarPage />} />
+            <Route path="leaves" element={<LeavePage />} />
+            <Route path="calendar" element={<AdminCalendarPage />} />
+            <Route path="holidays" element={<HolidayPage />} />
+          </Route>
           <Route path="/approvals" element={<ApprovalLayout />}>
             <Route index element={<Navigate to="/approvals/inbox" replace />} />
             <Route path="inbox" element={<ApprovalInboxPage />} />

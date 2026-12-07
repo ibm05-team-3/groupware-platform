@@ -1,0 +1,25 @@
+meta {
+  name: 관리자 상세 — READ + 열람 시각
+  type: http
+  seq: 22
+}
+
+get {
+  url: {{baseUrl}}/payroll/payslips/{{mySlipId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq READ
+  res.body.readAt: isString
+}
+
+tests {
+  bru.setVar('firstReadAt', res.body.readAt);
+}
+
+docs {
+  read_at = 직원이 처음 연 시각 → 명세서를 교부했다는 증거.
+}

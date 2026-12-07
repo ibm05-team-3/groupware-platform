@@ -1,0 +1,16 @@
+
+name: payroll.get_runs
+description: 급여 담당자가 귀속월이나 연도로 급여 정산 목록과 현재 진행 단계를 조회한다
+kind: python
+handler: app.domains.payroll.tools:get_runs
+permission: payroll:getRuns
+requires_confirmation: false
+routes: ["/payroll/runs", "/payroll/runs/**"]
+examples: ["12월 정산 어디까지 했어?", "올해 확정된 급여 정산 목록 알려줘"]
+input_schema:
+  year: "integer?: 조회 연도"
+  month: "string?: 특정 귀속월 YYYY-MM. 12월처럼 월만 말하면 올해를 사용"
+  run_type: "string?: REGULAR 또는 EXTRA"
+  status: "string?: TARGET, ATTENDANCE, REVIEW, CONFIRMED, SENT 중 한 상태"
+  page: "integer?: 연도 목록 페이지. 귀속월을 지정하면 생략"
+  size: "integer?: 연도 목록 페이지 크기, 최대 100. 귀속월을 지정하면 생략"

@@ -1,0 +1,19 @@
+meta {
+  name: 직원 — 다시 열기
+  type: http
+  seq: 24
+}
+
+get {
+  url: {{baseUrl}}/payroll/my-payslips/{{mySlipId}}
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getMyPayslips"]
+}
+
+assert {
+  res.status: eq 200
+}

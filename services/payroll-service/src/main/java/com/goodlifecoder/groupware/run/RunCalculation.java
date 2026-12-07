@@ -2,12 +2,12 @@ package com.goodlifecoder.groupware.run;
 
 import static com.goodlifecoder.groupware.run.RunData.*;
 
+import com.goodlifecoder.groupware.common.PayrollChangeRate;
 import com.goodlifecoder.groupware.rule.PayrollAmounts;
 import com.goodlifecoder.groupware.rule.PayrollAmounts.Amount;
 import com.goodlifecoder.groupware.rule.RuleRepository;
 import com.goodlifecoder.groupware.rule.RuleSnapshot;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -129,10 +129,8 @@ class RunCalculation {
 
   /** 직전 실지급이 없거나 0이면 변동률 비교를 하지 않는다. */
   static BigDecimal change(long net, Long previous) {
-    if (previous == null || previous == 0) return null;
-    var change = BigDecimal.valueOf(net).subtract(BigDecimal.valueOf(previous)).movePointRight(2)
-        .divide(BigDecimal.valueOf(previous), 2, RoundingMode.HALF_UP);
-    if (change.abs().compareTo(new BigDecimal("99999.99")) > 0) {
+    var change = PayrollChangeRate.between(BigDecimal.valueOf(net), previous == null ? null : BigDecimal.valueOf(previous));
+    if (change != null && change.abs().compareTo(new BigDecimal("99999.99")) > 0) {
       throw RunProblem.invalid("changeRate", "INVALID_VALUE");
     }
     return change;

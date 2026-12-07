@@ -1,0 +1,28 @@
+meta {
+  name: 실패 — 초안 담당자의 발송
+  type: http
+  seq: 31
+}
+
+post {
+  url: {{baseUrl}}/payroll/payslips/send
+  body: json
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:issuePayslips","payroll:getPayslips"]
+}
+
+body:json {
+  { "payslipIds": [{{mySlipId}}], "channels": ["APP"] }
+}
+
+assert {
+  res.status: eq 403
+  res.body.code: eq ACCESS_DENIED
+}
+
+docs {
+  발송은 payroll_approver만 (payroll:sendPayslips).
+}

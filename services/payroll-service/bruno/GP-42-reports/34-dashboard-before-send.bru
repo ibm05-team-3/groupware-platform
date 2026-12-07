@@ -1,0 +1,38 @@
+meta {
+  name: 8-1 대시보드 (B월) — 발송 전
+  type: http
+  seq: 34
+}
+
+get {
+  url: {{baseUrl}}/payroll/dashboard?month={{rpMonthB}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.kpi.totalLaborCost: eq 3100000
+  res.body.kpi.headcount: eq 1
+  res.body.kpi.averagePay: eq 3100000
+  res.body.kpi.changeRate: eq 3.33
+  res.body.currentRun.status: eq CONFIRMED
+}
+
+tests {
+  const t = res.body.trend;
+  test("추이 12개월, 마지막 두 달 3,000,000 → 3,100,000", () => { expect(t).to.have.length(12); expect(t[10].totalLaborCost).to.equal(3000000); expect(t[11].totalLaborCost).to.equal(3100000); });
+  test("부서 1개 100.0%", () => expect(res.body.byDepartment[0].ratio).to.equal(100));
+  const open = res.body.todo.openRuns;
+  test("A·B 정산 모두 할 일에 있음 (미발송 1)", () => {
+    [bru.getVar('rpRunA'), bru.getVar('rpRunB')].forEach(id => {
+      const r = open.find(o => o.runId === Number(id));
+      expect(r).to.exist; expect(r.payslipNotSent).to.equal(1);
+    });
+  });
+  test("미배정·정보 누락: 숫자 또는 HR 경고", () => {
+    const w = res.body.todo.warnings || [];
+    if (w.includes('HR_UNAVAILABLE')) expect(res.body.todo.unassigned).to.equal(null);
+    else { expect(res.body.todo.unassigned).to.be.a('number'); expect(res.body.todo.missingInfo).to.be.a('number'); }
+  });
+}

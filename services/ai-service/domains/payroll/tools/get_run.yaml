@@ -1,0 +1,11 @@
+
+name: payroll.get_run
+description: 정산 목록이나 현재 화면에서 확인한 정산 ID로 단계와 정산 인원·경고·합계를 조회한다
+kind: http
+request: {service: payroll, method: GET, path: "/payroll/runs/{run_id}"}
+permission: payroll:getRuns
+requires_confirmation: false
+routes: ["/payroll/runs/**"]
+examples: ["지금 선택한 정산의 단계와 경고 보여줘", "목록의 첫 정산 상세 조회해줘"]
+input_schema:
+  run_id: "integer: 목록이나 화면에서 확인한 정산 ID. 귀속월로 추측하지 않는다"

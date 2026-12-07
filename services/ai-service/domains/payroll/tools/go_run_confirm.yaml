@@ -1,0 +1,7 @@
+name: payroll.go_run_confirm
+description: 급여 정산 확정·단계 잠금·해제
+kind: shortcut
+permission: payroll:getRuns
+shortcut: {title: "급여 정산 화면", route: "/payroll/runs"}
+routes: ["/payroll/runs", "/payroll/runs/**"]
+examples: ["11월 정산 확정해줘","정산 잠금 풀어줘"]

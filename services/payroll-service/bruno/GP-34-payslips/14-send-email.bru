@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 이메일 발송 (보류)
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/payroll/payslips/send
+  body: json
+  auth: none
+}
+
+body:json {
+  { "payslipIds": [{{mySlipId}}], "channels": ["APP", "EMAIL"] }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}

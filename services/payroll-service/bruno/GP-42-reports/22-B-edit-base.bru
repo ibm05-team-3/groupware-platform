@@ -1,0 +1,19 @@
+meta {
+  name: [B] 기본급 3,100,000으로 수정
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{rpRunB}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "U", "id": {{rpLineB}}, "version": {{rpLineVerB}}, "items": [ { "elementId": {{rpBasePayId}}, "amount": 3100000, "editReason": "Bruno 조회용 인상" } ] } ] }
+}
+
+assert {
+  res.status: eq 200
+}

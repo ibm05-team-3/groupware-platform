@@ -1,0 +1,16 @@
+
+name: payroll.find_employees
+description: 급여 담당자가 이름·사번 또는 현재 급여 배정 상태로 재직·휴직 직원과 배정 정보를 찾는다
+kind: python
+handler: app.domains.payroll.tools:find_employees
+permission: payroll:getAssignments
+requires_confirmation: false
+routes: ["/payroll/assignments", "/payroll/assignments/**"]
+examples: ["급여가 아직 미배정인 직원 보여줘", "직원별 급여에서 김하늘 찾아줘"]
+input_schema:
+  q: "string?: 직원 이름 또는 사번"
+  department_id: "integer?: 확인된 부서 ID"
+  employment_type: "string?: 회사의 고용형태 코드"
+  status: "string?: 배정 상태 UNASSIGNED, MISSING_INFO, ASSIGNED"
+  page: "integer?: 페이지 번호. 기본 0"
+  size: "integer?: 페이지 크기. 기본 20, 최대 100"

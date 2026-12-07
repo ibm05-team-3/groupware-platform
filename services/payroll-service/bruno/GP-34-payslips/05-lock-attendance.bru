@@ -1,0 +1,24 @@
+meta {
+  name: ② 확정 → ③ (근태 없이, 월급제)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{psRunId}}/steps/ATTENDANCE/lock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{psRunVersion}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq REVIEW
+}
+
+tests {
+  bru.setVar('psRunVersion', res.body.version);
+}

@@ -1,0 +1,18 @@
+
+name: payroll.bulk_assign
+description: 직원 ID가 모두 확인된 미배정 직원들의 첫 급여 배정을 확인 카드에 올린다
+kind: python
+handler: app.domains.payroll.tools:bulk_assign
+permission: payroll:saveAssignments
+requires_confirmation: true
+routes: ["/payroll/assignments", "/payroll/assignments/**"]
+examples: ["확인된 미배정 직원 ID 여러 명을 같은 체계로 일괄 저장 요청"]
+input_schema:
+  employee_ids: "integer[]: 미배정 직원 ID 목록의 첫 1~50개"
+  employee_ids_2: "integer[]?: 51~100번째 미배정 직원 ID"
+  employee_ids_3: "integer[]?: 101~150번째 미배정 직원 ID"
+  employee_ids_4: "integer[]?: 151~200번째 미배정 직원 ID"
+  structure_id: "integer: 확인한 급여 체계 ID"
+  input_mode: "string: 급여 입력 방식 MONTHLY, ANNUAL, HOURLY"
+  base_amount: "integer: 입력 금액(원)"
+  start_date: "string: 적용 시작일 YYYY-MM-DD"

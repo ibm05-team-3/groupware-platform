@@ -1,0 +1,19 @@
+meta {
+  name: 최신 version
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{psRunId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  bru.setVar('psRunVersion', res.body.version);
+}
