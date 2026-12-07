@@ -35,6 +35,7 @@ function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [result, setResult] = useState('')
+  const [noPlatform, setNoPlatform] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -45,7 +46,7 @@ function LoginPage() {
     event.preventDefault()
     setSubmitting(true)
     try {
-      const response = await fetch(`${BACKEND_API_BASE_URL}/user-service/user/login`, {
+      const response = await fetch(`${BACKEND_API_BASE_URL}/user-service/platform/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -56,6 +57,13 @@ function LoginPage() {
         navigate('/', { replace: true })
         return
       }
+      // 본사 역할이 없으면 세션을 열지 않고 빈 401 을 돌려준다.
+      if (response.status === 401 && body.trim() === '') {
+        setNoPlatform(true)
+        setResult('')
+        return
+      }
+      setNoPlatform(false)
       setResult(body ? `${response.status}\n${body}` : String(response.status))
     } catch (error) {
       setResult(error instanceof Error ? error.message : String(error))
@@ -72,7 +80,7 @@ function LoginPage() {
         </p>
         <form onSubmit={handleSubmit} className="grid w-full gap-4 rounded-lg border border-line bg-label p-6 shadow-sm sm:gap-5 sm:p-8">
           <h2 className="text-xl font-semibold text-brand sm:text-2xl">로그인</h2>
-          {adminRequired && <p className="text-sm text-ink">관리자 권한이 없습니다.</p>}
+          {(adminRequired || noPlatform) && <p className="text-sm text-ink">관리자 권한이 없습니다.</p>}
           <TextField
             id="email"
             label="이메일"
