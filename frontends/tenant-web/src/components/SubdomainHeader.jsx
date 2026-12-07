@@ -5,7 +5,7 @@ import { appUrl } from '../tenantHost'
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
 const MENUS = [
-  { to: '/members', label: '조직원 관리' },
+  { to: '/members', label: '인사정보관리' },
   { to: '/payroll', label: '급여 관리' },
   { to: '/attendance', label: '근태 관리' },
   { to: '/approvals', label: '전자결재' },

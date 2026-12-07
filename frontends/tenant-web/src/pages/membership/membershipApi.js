@@ -28,6 +28,8 @@ function messageFor(status, code) {
   if (code === 'INVITATION_NOT_FOUND') return '초대를 찾지 못했습니다.'
   if (code === 'EMPLOYEE_NOT_FOUND') return '직원을 찾지 못했습니다.'
   if (code === 'ROOT_MEMBER') return '테넌트를 만든 가입자는 제거할 수 없습니다.'
+  if (code === 'NOT_ROOT') return '테넌트를 만든 가입자만 삭제할 수 있습니다.'
+  if (code === 'SLUG_MISMATCH') return '주소 이름이 이 테넌트와 다릅니다.'
   if (code === 'ROOT_ADMIN') return '테넌트를 만든 가입자의 관리자 역할은 뺄 수 없습니다.'
   if (code === 'INVALID_ROLE') return '부여할 수 없는 역할입니다.'
   if (code === 'MAIL_DISABLED') return '지금은 초대 메일을 보낼 수 없습니다.'
@@ -223,6 +225,19 @@ export async function loadRoleAssignments() {
     page += 1
   } while (page < totalPages && page < 20)
   return { members, employees, missingUserLink }
+}
+
+/** 로그인한 회원이 들어갈 수 있는 테넌트. */
+export function listTenants() {
+  return request('/user-service/user/tenants')
+}
+
+/** 현재 테넌트의 입장을 막는다. 주소 이름이 같아야 하고, 만든 가입자만 할 수 있다. */
+export function deleteTenant(slug) {
+  return request('/user-service/user/tenant-deletion', {
+    method: 'POST',
+    body: { slug },
+  })
 }
 
 /** 가입자에게 테넌트 역할을 붙인다. 이미 있으면 그대로 둔다. */

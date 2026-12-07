@@ -146,6 +146,14 @@ CREATE TABLE invitations (
     CONSTRAINT uk_invitations_tenant_email UNIQUE (tenant_id, email)
 );
 
+-- 처리한 퇴사 멤버십 해제 요청. 같은 event_id 는 한 번만 처리한다.
+CREATE TABLE employee_resigned_events (
+    event_id      UUID PRIMARY KEY,
+    tenant_id     UUID NOT NULL,
+    user_id       UUID NOT NULL,
+    processed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- 확인용
 SELECT * FROM tenants;
 SELECT * FROM users;
@@ -155,3 +163,4 @@ SELECT * FROM roles;
 SELECT * FROM user_platform_roles;
 SELECT * FROM user_tenant_roles;
 SELECT * FROM invitations;
+SELECT * FROM employee_resigned_events;
