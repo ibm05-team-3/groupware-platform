@@ -3,9 +3,11 @@ import { useEffect, useState } from 'react'
 import { downloadBlob, payrollApi } from '../api'
 import { Button, ErrorNotice, Field, inputClass, PageHeading } from '../components/Controls'
 import { currentMonth } from '../format'
+import Tabs from '../components/Tabs'
 import { AnnualTable, ComparisonTable, LedgerTable } from './ReportTables'
 
 const tabs = [['ledger', '급여대장'], ['compare', '월별 비교'], ['annual', '연간 누계']]
+const panelFor = (key) => ({ tabId: 'report-tab-' + key, panelId: 'report-panel-' + key })
 const views = { ledger: LedgerTable, compare: ComparisonTable, annual: AnnualTable }
 const initialQueries = {
   ledger: (month) => ({ fromMonth: month.slice(0, 4) + '-01', toMonth: month, runType: '' }),
@@ -78,7 +80,9 @@ function ReportPanel({ tab, label, selected, month }) {
         <ReportFilters tab={tab} query={query} />
       </div>
       <Button primary type="submit" disabled={exporting}>조회</Button>
-      {tab === 'ledger' && <Button disabled={!visible?.data || exporting} onClick={exportLedger}>{exporting ? '받는 중…' : '엑셀'}</Button>}
+      {tab === 'ledger' && <span title={!visible?.data ? '조회한 뒤 받을 수 있어요' : undefined}>
+        <Button disabled={!visible?.data || exporting} onClick={exportLedger}>{exporting ? '받는 중…' : '엑셀'}</Button>
+      </span>}
     </form>
     <p className="mb-3 text-xs text-tool">확정된 정산만 집계합니다.</p>
     <ErrorNotice error={visible?.error} />
@@ -100,27 +104,13 @@ export default function Reports() {
     setOpened((previous) => previous.has(tab) ? previous : new Set([...previous, tab]))
   }
 
-  /** [탭 키보드 이동] 방향키나 처음·끝 키로 탭을 열고 선택한 탭으로 초점을 옮긴다. */
-  function handleTabKey(event, index) {
-    const destinations = { ArrowLeft: (index + tabs.length - 1) % tabs.length,
-      ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }
-    const next = destinations[event.key]
-    if (typeof next !== 'number') return
-    event.preventDefault()
-    event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[next].focus()
-    select(tabs[next][0])
-  }
-
   return <>
     <PageHeading path="급여 > 급여 조회" title="급여 조회" />
-    <div role="tablist" aria-label="급여 조회" className="flex flex-wrap border-b border-line">
-      {tabs.map(([tab, label], index) => <button key={tab} id={'report-tab-' + tab} type="button" role="tab"
-        aria-controls={'report-panel-' + tab} aria-selected={active === tab} tabIndex={active === tab ? 0 : -1}
-        className={'border-b-2 px-4 py-2 ' + (active === tab ? 'border-brand font-semibold text-brand' : 'border-transparent text-tool')}
-        onClick={() => select(tab)} onKeyDown={(event) => handleTabKey(event, index)}>{label}</button>)}
-    </div>
-    {tabs.map(([tab, label]) => opened.has(tab) ?
-      <ReportPanel key={tab} tab={tab} label={label} selected={active === tab} month={month} /> :
-      <section key={tab} id={'report-panel-' + tab} role="tabpanel" aria-labelledby={'report-tab-' + tab} hidden />)}
+    <p className="text-sm text-tool">급여대장 · 월별 비교 · 연간 누계 탭에서 확정된 정산을 조회해요.</p>
+    <Tabs label="급여 조회" tabs={tabs} active={active} onSelect={select} panelFor={panelFor}>
+      {tabs.map(([tab, label]) => opened.has(tab) ?
+        <ReportPanel key={tab} tab={tab} label={label} selected={active === tab} month={month} /> :
+        <section key={tab} id={panelFor(tab).panelId} role="tabpanel" aria-labelledby={panelFor(tab).tabId} hidden />)}
+    </Tabs>
   </>
 }
