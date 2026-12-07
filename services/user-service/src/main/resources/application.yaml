@@ -96,6 +96,11 @@ app:
     session-cookie-name: session
     oauth-transaction-name: oauth_tx
     oauth-transaction-max-age: 10m
+
+# 본사 모니터링이 읽는 Prometheus. 쿠버네티스는 PROMETHEUS_URL 로 덮는다.
+monitoring:
+  prometheus-url: ${PROMETHEUS_URL:http://localhost:9090}
+  job: ${MONITORING_PROMETHEUS_JOB:spring-services}
 auth:
 
   access-token-key-id: es256-2026
