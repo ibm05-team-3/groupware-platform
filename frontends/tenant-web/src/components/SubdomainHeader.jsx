@@ -93,6 +93,17 @@ function TenantProfile() {
             disabled={busy}
             onClick={() => {
               setBusy(true)
+              window.location.assign(appUrl('/my/settings', window.location))
+            }}
+            className="rounded-lg px-3 py-2 text-left text-sm font-medium whitespace-nowrap text-ink hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
+          >
+            계정 설정
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
               // 서브도메인에서 바로 회사를 해제하면 세션 쿠키가 빠지고 401 이 된다.
               window.location.assign(appUrl('/tenants', window.location))
             }}

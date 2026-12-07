@@ -87,6 +87,7 @@ public class RedisOAuth2AuthorizationRequestRepository
                     SocialReturnPath.remember(request, saved);
                     RootSignupOAuth.remember(request, saved);
                     InvitationOAuth.remember(request, saved);
+                    AccountLinkOAuth.remember(request, saved);
                     LoginEntranceOAuth.remember(request, saved);
                     return saved;
                 })

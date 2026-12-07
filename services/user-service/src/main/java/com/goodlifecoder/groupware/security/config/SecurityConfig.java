@@ -104,15 +104,22 @@ public class SecurityConfig {
 
     /** 소셜 인가 요청. PKCE 와 return_to 를 붙인다. 본사 시작 주소는 본사 입구로 표시한다. */
     @Bean
-    OAuth2AuthorizationRequestResolver authorizationRequestResolver(ClientRegistrationRepository registrations) {
+    OAuth2AuthorizationRequestResolver authorizationRequestResolver(
+            ClientRegistrationRepository registrations,
+            CurrentSessionUser currentSessionUser) {
         return new DoorAuthorizationRequestResolver(
-                memberAuthorizationResolver(registrations),
+                memberAuthorizationResolver(registrations, currentSessionUser),
                 platformAuthorizationResolver(registrations));
     }
 
-    /** 회원 소셜. 루트 가입 토큰과 초대 수락 토큰을 인가 요청에 실을 수 있다. */
-    private static OAuth2AuthorizationRequestResolver memberAuthorizationResolver(ClientRegistrationRepository registrations) {
-        return new ReturnToAuthorizationRequestResolver(pkceResolver(registrations, OAUTH_AUTHORIZATION_BASE_URI));
+    /** 회원 소셜. 루트 가입 토큰, 초대 수락 토큰, 계정 연결을 인가 요청에 실을 수 있다. */
+    private static OAuth2AuthorizationRequestResolver memberAuthorizationResolver(
+            ClientRegistrationRepository registrations,
+            CurrentSessionUser currentSessionUser) {
+        return new ReturnToAuthorizationRequestResolver(
+                pkceResolver(registrations, OAUTH_AUTHORIZATION_BASE_URI),
+                true,
+                currentSessionUser);
     }
 
     /** 본사 소셜. 루트 가입 토큰과 초대 수락 토큰은 싣지 않는다. */
