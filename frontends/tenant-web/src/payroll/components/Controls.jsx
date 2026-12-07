@@ -45,11 +45,11 @@ export function Badge({ status, tone, children }) {
 }
 
 /** [단계 막대] 서버의 완료 상태와 현재 보기를 표시하고, 열 수 있는 단계만 화면에 요청한다. */
-export function StepBar({ actual, view, onSelect, payslipsPath, runPath }) {
-  const actualIndex = steps.findIndex(([key]) => key === actual)
+export function StepBar({ actual, view, onSelect, payslipsPath, runPath, stages = steps }) {
+  const actualIndex = stages.findIndex(([key]) => key === actual)
   const current = actualIndex + Number(actual === 'CONFIRMED' || actual === 'SENT')
   return <ol className="flex flex-wrap items-center gap-x-4 gap-y-2 border border-line bg-white px-4 py-3">
-    {steps.map(([key, label], index) => {
+    {stages.map(([key, label], index) => {
       const selected = actual === 'SENT' ? false : actual === 'CONFIRMED' ? index === current : view === key
       const available = index <= actualIndex || (key === 'CONFIRMED' && actual === 'REVIEW')
       const destination = (key === 'SENT' && payslipsPath) || (index <= current && runPath)

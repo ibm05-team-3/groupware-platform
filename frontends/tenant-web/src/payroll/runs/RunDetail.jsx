@@ -5,11 +5,11 @@ import { downloadBlob, payrollApi } from '../api'
 import { Badge, Button, Dialog, ErrorNotice, Metric, PageHeading, ReasonDialog, StepBar } from '../components/Controls'
 import { Grid } from '../components/Grid'
 import { mustRefresh } from '../errors'
-import { labels, number, percent, steps, won } from '../format'
-import { attendanceFields, basisColumns, exportReview, hasWarning, reviewTotal, runColumns } from './runGrid'
+import { number, percent, won } from '../format'
+import { attendanceFields, basisColumns, exportReview, reviewTotal, runColumns } from './runGrid'
+import { runTypeConfig, stageIndex } from './runTypeConfig'
 
 const final = (status) => ['CONFIRMED', 'SENT'].includes(status)
-const stageIndex = (status) => steps.findIndex(([key]) => key === status)
 // ③과 ④는 같은 검토 데이터를 표시한다. 두 화면 사이에서는 조회 조건을 바꾸지 않는다.
 const requestedLines = (stage) => ['REVIEW', 'CONFIRMED'].includes(stage) ? null : stage
 const excelFields = Object.fromEntries(attendanceFields)
@@ -19,14 +19,14 @@ const issueFields = {
   calcDetail: '계산 근거', totalPayment: '지급 합계', totalDeduction: '공제 합계', netPay: '실지급 합계',
 }
 
-function viewFor(status, requested) {
-  if (requested && requested !== 'SENT' && stageIndex(requested) >= 0
-    && (stageIndex(requested) <= stageIndex(status) || (status === 'REVIEW' && requested === 'CONFIRMED'))) return requested
+function viewFor(config, status, requested) {
+  if (requested && requested !== 'SENT' && stageIndex(config, requested) >= 0
+    && (stageIndex(config, requested) <= stageIndex(config, status) || (status === 'REVIEW' && requested === 'CONFIRMED'))) return requested
   return final(status) ? 'CONFIRMED' : status
 }
 
 /** [요약] 정산의 저장된 합계와 이전 확정 정기 정산의 실지급으로 지표를 표시한다. */
-function RunSummary({ status, summary, warnings }) {
+function RunSummary({ status, summary, warnings, config }) {
   const calculated = !['TARGET', 'ATTENDANCE'].includes(status)
   const prior = summary.prevTotalNet
   const difference = prior == null || prior === 0 ? null : (summary.totalNet - prior) * 100 / prior
@@ -36,27 +36,30 @@ function RunSummary({ status, summary, warnings }) {
     <Metric label="지급 총액" value={calculated ? won(summary.totalPayment) : '계산 전'} />
     <Metric label="공제 총액" value={calculated ? won(summary.totalDeduction) : '계산 전'} />
     <Metric label="실지급 총액" value={calculated ? won(summary.totalNet) : '계산 전'} emphasis={calculated} note={
-      calculated && [difference != null && '전월 대비 ' + percent(difference), '확인 필요 ' + warnings + '건'].filter(Boolean).join(' · ')
+      calculated && [config.variance && difference != null && '전월 대비 ' + percent(difference), '확인 필요 ' + warnings + '건'].filter(Boolean).join(' · ')
     } />
   </div>
 }
 
 /** [확정 보기] 확정 대상의 경고를 확인하고 포함 직원과 정산 상태를 표시한다. */
-function ConfirmOverview({ run, lines }) {
+function ConfirmOverview({ run, lines, config }) {
+  const details = {
+    attendanceMissing: { field: 'attendanceMissing', headerName: '근태', width: 120,
+      cellRenderer: ({ value }) => value ? <Badge tone="warning">근태 누락</Badge> : '—' },
+    changeRate: { field: 'changeRate', headerName: '전월 대비', width: 130, valueFormatter: ({ value }) => percent(value) },
+  }
   const warningColumns = [
     { field: 'empNo', headerName: '사번', width: 100 },
     { field: 'employeeName', headerName: '이름', width: 118 },
     { field: 'departmentName', headerName: '부서', minWidth: 120, flex: 1 },
-    { field: 'attendanceMissing', headerName: '근태', width: 120,
-      cellRenderer: ({ value }) => value ? <Badge tone="warning">근태 누락</Badge> : '—' },
-    { field: 'changeRate', headerName: '전월 대비', width: 130, valueFormatter: ({ value }) => percent(value) },
+    ...config.warningFields.map((field) => details[field]),
   ]
   return <section className="space-y-2">
     <h2 className="border-l-4 border-brand pl-2.5 text-base font-bold">확인 필요 목록</h2>
-    <p className="text-tool">{final(run.status) ? '확정된 정산입니다.' : '근태 누락 또는 전월 대비 5% 이상 변동한 직원을 확인해 주세요.'}</p>
+    <p className="text-tool">{final(run.status) ? '확정된 정산입니다.' : config.warningPrompt}</p>
     <p className="text-xs text-tool">총 {number(lines.length)}건</p>
-    <Grid label="확인 필요 직원" rows={lines.filter(hasWarning)} columns={warningColumns}
-      rowClassRules={{ 'row-warning': ({ data }) => hasWarning(data) }} />
+    <Grid label="확인 필요 직원" rows={lines.filter(config.hasWarning)} columns={warningColumns}
+      rowClassRules={{ 'row-warning': ({ data }) => config.hasWarning(data) }} />
   </section>
 }
 
@@ -83,13 +86,13 @@ function IssueErrors({ error, lines }) {
 }
 
 /** [정산 상세] 다른 정산 ID의 편집 상태를 공유하지 않도록 화면을 분리한다. */
-export default function RunDetailRoute() {
+export default function RunDetailRoute({ runType = 'REGULAR' }) {
   const { runId } = useParams()
-  return <RunDetail key={runId} runId={runId} />
+  return <RunDetail key={runType + ':' + runId} runId={runId} runType={runType} />
 }
 
 /** [정산 상세] 5-3 상태와 5-4 직원 줄 → 단계별 그리드, 변경·엑셀·단계 작업 → 5-5~5-10. */
-function RunDetail({ runId }) {
+function RunDetail({ runId, runType }) {
   const [query, setQuery] = useSearchParams()
   const requested = query.get('stage')
   const lineStage = requestedLines(requested)
@@ -109,7 +112,9 @@ function RunDetail({ runId }) {
   const fileInput = useRef(null)
   const grid = useRef(null)
   const changedCount = Object.keys(changes).length
-  const view = viewFor(run?.status, requested)
+  const config = runTypeConfig(run?.runType ?? runType)
+  const labels = Object.fromEntries(config.steps)
+  const view = viewFor(config, run?.status, requested)
   const locked = final(run?.status)
   const editable = Boolean(run) && !locked && run.status === view && !loading && !busy
 
@@ -130,7 +135,7 @@ function RunDetail({ runId }) {
       setLoading(true)
       try {
         const detail = await payrollApi.run(runId, controller.signal)
-        const stage = viewFor(detail.status, lineStage)
+        const stage = viewFor(runTypeConfig(detail.runType ?? runType), detail.status, lineStage)
         const result = await payrollApi.lines(runId, stage === 'CONFIRMED' ? 'REVIEW' : stage, controller.signal)
         if (!controller.signal.aborted) {
           setChanges({})
@@ -151,7 +156,7 @@ function RunDetail({ runId }) {
     }
     load()
     return () => controller.abort()
-  }, [runId, lineStage, revision])
+  }, [runId, runType, lineStage, revision])
 
   function refresh() {
     setChanges({})
@@ -193,7 +198,7 @@ function RunDetail({ runId }) {
 
   /** [단계 이동] 미저장 입력을 확인한 뒤 읽을 단계를 URL과 5-4에 반영한다. */
   function showStage(stage) {
-    if (busy || loading || stage === viewFor(run.status, requested)) return
+    if (busy || loading || stage === viewFor(config, run.status, requested)) return
     if (changedCount && !window.confirm('저장하지 않은 변경이 있어요. 이동할까요?')) return
     setError(null)
     setNotice('')
@@ -224,15 +229,15 @@ function RunDetail({ runId }) {
     update(row.lineId, 'included', included)
   }, [editable, update])
   const elements = run?.elements ?? noElements
-  const columns = useMemo(() => runColumns({ step: view, elements, editable, errors: errorCells, onToggle: toggle }),
-    [view, elements, editable, errorCells, toggle])
+  const columns = useMemo(() => runColumns({ step: view, elements, editable, errors: errorCells, onToggle: toggle, config }),
+    [view, elements, editable, errorCells, toggle, config])
   const visibleLines = useMemo(() => view === 'TARGET' ? lines : lines.filter((line) => line.included), [view, lines])
   const rowData = useMemo(() => visibleLines.map((row) => {
     const patch = changes[row.lineId]
     if (!patch) return row
     return { ...row, ...patch, items: row.items?.map((item) => {
       const changed = patch.items?.find((entry) => entry.elementId === item.elementId)
-      return changed ? { ...item, ...changed, edited: true } : item
+      return changed ? { ...item, ...changed, edited: !!changed.editReason } : item
     }) }
   }), [visibleLines, changes])
 
@@ -243,7 +248,9 @@ function RunDetail({ runId }) {
     if (field.startsWith('item-')) {
       if (Number.isSafeInteger(newValue) && newValue >= 0) {
         const elementId = Number(field.slice(5))
-        open('amount', { lineId: data.lineId, elementId, amount: newValue, item: data.items.find((item) => item.elementId === elementId) })
+        const item = data.items.find((item) => item.elementId === elementId)
+        if (config.requiresAmountReason(item)) open('amount', { lineId: data.lineId, elementId, amount: newValue, item })
+        else stageAmount(data.lineId, elementId, newValue)
       }
     } else update(data.lineId, field, field === 'excludeReason' ? (newValue ?? '') : (newValue ?? null))
   }
@@ -251,12 +258,17 @@ function RunDetail({ runId }) {
   function acceptAmount(form) {
     const reason = String(form.get('reason')).trim()
     if (!reason) return
-    const { lineId, elementId, amount } = modal
+    stageAmount(modal.lineId, modal.elementId, modal.amount, reason)
+    setModal(null)
+  }
+
+  function stageAmount(lineId, elementId, amount, editReason) {
     const previous = lines.find((line) => line.lineId === lineId)?.items.find((item) => item.elementId === elementId)
     const items = (changes[lineId]?.items ?? []).filter((item) => item.elementId !== elementId)
-    if (previous?.amount !== amount || previous?.editReason !== reason) items.push({ elementId, amount, editReason: reason })
+    if (previous?.amount !== amount || (editReason != null && previous?.editReason !== editReason)) {
+      items.push(editReason == null ? { elementId, amount } : { elementId, amount, editReason })
+    }
     update(lineId, 'items', items)
-    setModal(null)
   }
 
   function finishEditing() {
@@ -320,23 +332,23 @@ function RunDetail({ runId }) {
   }
 
   if (!run) return <>
-    <PageHeading path="급여 > 급여 정산" title="급여 정산" />
+    <PageHeading path={'급여 > ' + config.title} title={config.title} />
     <ErrorNotice error={error} />
     {loading && <p role="status" className="text-tool">정산을 불러오는 중…</p>}
     {!loading && <Button onClick={() => { setError(null); refresh() }}>다시 조회</Button>}
   </>
 
   const stageDisabled = loading || busy
-  const warnings = lines.filter(hasWarning).length
+  const warnings = lines.filter(config.hasWarning).length
   const selectedRow = rowData.find((row) => row.lineId === selected) ?? rowData[0]
-  const earlierStep = run.status === view && ['ATTENDANCE', 'REVIEW'].includes(view) ? steps[stageIndex(view) - 1][0] : null
+  const earlierStep = run.status === view && ['ATTENDANCE', 'REVIEW'].includes(view) ? config.steps[stageIndex(config, view) - 1][0] : null
   const exportButton = <Button disabled={stageDisabled} onClick={() => operate(async () => {
     const rows = ['REVIEW', 'CONFIRMED'].includes(view) ? lines : (await payrollApi.lines(runId, 'REVIEW')).content
     exportReview(run, rows.filter((line) => line.included))
   }, null, { reload: false })}>엑셀</Button>
   const payslipsPath = '/payroll/payslips?payMonth=' + encodeURIComponent(run.payMonth)
   return <>
-    <PageHeading path={<>급여 &gt; <Link className="hover:underline" to="/payroll/runs">급여 정산</Link> &gt; {run.name}</>}
+    <PageHeading path={<>급여 &gt; <Link className="hover:underline" to={config.path}>{config.title}</Link> &gt; {run.name}</>}
       title={run.name} meta={<>
         <span className="text-tool">지급일 {run.payDate} · 정산 기간 {run.periodFrom} ~ {run.periodTo}</span>
         <Badge status={run.status} />
@@ -358,22 +370,22 @@ function RunDetail({ runId }) {
         {editable && view === 'REVIEW' && <Button primary onClick={() => requireSaved(() => showStage('CONFIRMED'))}>확정</Button>}
         {view === 'CONFIRMED' && <Button primary disabled={stageDisabled} onClick={() => confirmRun(false)}>확정</Button>}
       </>} />
-    <StepBar actual={run.status} view={view} onSelect={showStage} payslipsPath={locked ? payslipsPath : undefined} />
-    <RunSummary status={run.status} summary={run.summary} warnings={view === 'REVIEW' || view === 'CONFIRMED'
-      ? warnings : (run.summary.warnings?.attendanceMissing ?? 0) + (run.summary.warnings?.largeChange ?? 0)} />
+    <StepBar actual={run.status} view={view} stages={config.steps} onSelect={showStage} payslipsPath={locked ? payslipsPath : undefined} />
+    <RunSummary status={run.status} summary={run.summary} config={config} warnings={view === 'REVIEW' || view === 'CONFIRMED'
+      ? warnings : config.warningCount(run.summary.warnings)} />
     <ErrorNotice error={error} />
     <ImportErrors error={error} />
     {notice && <p role="status" className="border border-line bg-label px-3 py-2">{notice}</p>}
-    {view === 'CONFIRMED' ? <ConfirmOverview run={run} lines={visibleLines} /> : <>
+    {view === 'CONFIRMED' ? <ConfirmOverview run={run} lines={visibleLines} config={config} /> : <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="status" className="text-xs text-tool">
           {loading ? '조회 중…' : '총 ' + number(visibleLines.length) + '건'}
           {changedCount > 0 && ' · 변경 ' + changedCount + '건'}
         </div>
         {editable && <div className="no-print flex gap-1.5">
-          {view === 'TARGET' && <Button onClick={() => requireSaved(() => operate(
+          {view === 'TARGET' && config.toolbar.reloadTargets && <Button onClick={() => requireSaved(() => operate(
             () => payrollApi.reloadTargets(runId), (result) => '추가 ' + result.added + '건 · 제외 ' + result.removed + '건'))}>대상 다시 불러오기</Button>}
-          {view === 'ATTENDANCE' && <>
+          {view === 'ATTENDANCE' && config.toolbar.attendanceExcel && <>
             <Button onClick={() => operate(async () => {
               downloadBlob(await payrollApi.template(runId), 'attendance-' + run.payMonth + '.xlsx')
             }, null, { reload: false })}>양식 받기</Button>
@@ -395,7 +407,7 @@ function RunDetail({ runId }) {
         rowClassRules={{
           'row-excluded': ({ data, node }) => !node.rowPinned && !data?.included,
           'row-current': ({ data }) => view === 'REVIEW' && data?.lineId === selected,
-          'row-warning': ({ data }) => view === 'ATTENDANCE' ? data?.included && data.attendanceMissing : view === 'REVIEW' && hasWarning(data),
+          'row-warning': ({ data }) => view === 'ATTENDANCE' ? data?.included && data.attendanceMissing : view === 'REVIEW' && config.hasWarning(data),
         }} />
       {view === 'REVIEW' && <>
         <p className="text-xs text-tool">주황 행은 확인 필요 · 굵은 글자와 점은 수기 수정 · 행을 선택하면 계산 근거를 볼 수 있어요.</p>

@@ -2,6 +2,7 @@
 import { downloadBlob } from '../api'
 import { Badge } from '../components/Controls'
 import { number, percent, quantity } from '../format'
+import { runTypeConfig } from './runTypeConfig'
 
 const person = [
   { field: 'empNo', headerName: '사번', width: 91 },
@@ -13,7 +14,6 @@ export const attendanceFields = [
   ['nightHours', '야간'], ['holidayHours', '휴일'],
 ]
 const findItem = (row, id) => row?.items?.find((item) => item.elementId === id)
-export const hasWarning = (row) => row?.included && (row.attendanceMissing || Math.abs(row.changeRate ?? 0) >= 5)
 
 function amountColumn(field, headerName, width = 110) {
   return { field, headerName, width, type: 'numericColumn', valueFormatter: ({ value }) => number(value) }
@@ -28,7 +28,7 @@ function editClass(editable, errors, field, edited = () => false) {
 }
 
 /** [단계별 열] 5-4 응답 → 단계별 그리드. 편집 가능 여부와 오류 칸은 현재 보기와 변경 상태를 반영한다. */
-export function runColumns({ step, elements, editable, errors, onToggle }) {
+export function runColumns({ step, elements, editable, errors, onToggle, config }) {
   if (step === 'TARGET') return [
     { field: 'included', headerName: '포함', width: 72, cellClass: editClass(editable, errors, 'included'),
       cellRenderer: ({ data, value }) => <input type="checkbox" className="accent-check"
@@ -76,9 +76,9 @@ export function runColumns({ step, elements, editable, errors, onToggle }) {
     group('DEDUCTION', '공제', 'totalDeduction', '공제 합계'),
     { headerName: '합계', children: [
       amountColumn('totalNet', '실지급', 117),
-      { field: 'changeRate', headerName: '전월 대비', width: 102, type: 'numericColumn',
+      ...(config.variance ? [{ field: 'changeRate', headerName: '전월 대비', width: 102, type: 'numericColumn',
         valueFormatter: ({ value }) => percent(value),
-        cellClass: ({ value }) => ['cell-readonly', 'ag-right-aligned-cell', Math.abs(value ?? 0) >= 5 && 'font-semibold'].filter(Boolean) },
+        cellClass: ({ value }) => ['cell-readonly', 'ag-right-aligned-cell', Math.abs(value ?? 0) >= 5 && 'font-semibold'].filter(Boolean) }] : []),
     ] },
   ]
 }
@@ -103,7 +103,8 @@ export function reviewTotal(lines, summary) {
 
 /** [엑셀] 검토 그리드와 같은 열을 CSV로 내보낸다. 문자 셀의 수식 시작 문자를 이스케이프한다. */
 export function exportReview(run, lines) {
-  const columns = runColumns({ step: 'REVIEW', elements: run.elements, editable: false, errors: {} }).flatMap((group) => group.children)
+  const columns = runColumns({ step: 'REVIEW', elements: run.elements, editable: false, errors: {},
+    config: runTypeConfig(run.runType) }).flatMap((group) => group.children)
   function csv(value) {
     if (value == null) return ''
     if (typeof value === 'number') return String(value)
