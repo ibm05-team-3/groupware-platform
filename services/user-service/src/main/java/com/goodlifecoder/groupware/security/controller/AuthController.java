@@ -1,8 +1,10 @@
 package com.goodlifecoder.groupware.security.controller;
 
 import com.goodlifecoder.groupware.security.dto.AccessTokenResponse;
+import com.goodlifecoder.groupware.security.dto.SessionPermissionsResponse;
 import com.goodlifecoder.groupware.security.dto.SessionResponseDTO;
 import com.goodlifecoder.groupware.security.dto.TenantEntryRequestDTO;
+import com.goodlifecoder.groupware.security.http.CurrentSessionUser;
 import com.goodlifecoder.groupware.security.http.SessionCookieFactory;
 import com.goodlifecoder.groupware.security.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,6 +33,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final SessionCookieFactory sessionCookieFactory;
+    private final CurrentSessionUser currentSessionUser;
 
     /** 세션 쿠키가 있으면 로그인 여부와 회원 번호를 돌려준다. 없으면 401. */
     @GetMapping("/user/session")
@@ -39,6 +42,14 @@ public class AuthController {
                 .flatMap(authService::sessionSubject)
                 .map(userId -> new SessionResponseDTO(true, userId))
                 .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
+    }
+
+    /** 현재 세션 토큰의 권한. 토큰을 읽지 못하면 401. 회사 밖 세션은 빈 목록이다. */
+    @GetMapping("/user/permissions")
+    public ResponseEntity<SessionPermissionsResponse> permissions(HttpServletRequest request) {
+        return currentSessionUser.permissions(request)
+                .map(permissions -> ResponseEntity.ok(new SessionPermissionsResponse(permissions)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
     }
 
