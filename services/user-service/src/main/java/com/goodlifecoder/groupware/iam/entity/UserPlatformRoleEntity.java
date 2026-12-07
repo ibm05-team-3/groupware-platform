@@ -10,7 +10,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -31,14 +30,12 @@ public class UserPlatformRoleEntity extends BaseTimeEntity {
     @EmbeddedId
     private UserPlatformRoleId id;
 
-    @MapsId("userId")
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
+    @JoinColumn(name = "user_id", insertable = false, updatable = false)
     private UserEntity user;
 
-    @MapsId("role")
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "role", nullable = false)
+    @JoinColumn(name = "role", referencedColumnName = "code", insertable = false, updatable = false)
     private RoleEntity role;
 
     @Enumerated(EnumType.STRING)

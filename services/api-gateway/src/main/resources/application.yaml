@@ -80,7 +80,7 @@ management:
 app:
   cors:
     allowed-origins:
-      - http://localhost:3000
+      - http://lvh.me:3000
       - http://lvh.me:5173
       - http://*.lvh.me:5173
       - https://user.darkhanmarie.site
