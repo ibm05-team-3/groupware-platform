@@ -7,7 +7,6 @@ import AiDock from './ai/AiDock'
 
 import HomePage from './pages/user/HomePage'
 import SubdomainPage from './pages/SubdomainPage'
-import HelloPage from './pages/HelloPage'
 import MembershipLayout from './pages/membership/MembershipLayout'
 import InvitePage from './pages/membership/InvitePage'
 import PermissionAssignPage from './pages/membership/PermissionAssignPage'
@@ -41,6 +40,7 @@ import TermsPage from './pages/user/TermsPage'
 import AccountSettingsPage from './pages/user/AccountSettingsPage'
 
 const PayrollRoutes = lazy(() => import('./payroll/PayrollRoutes'))
+const HrRoutes = lazy(() => import('./hr/HrRoutes'))
 
 /** 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
 function SubdomainApp() {
@@ -50,7 +50,9 @@ function SubdomainApp() {
       <AiDock>
       <main className="flex min-h-full flex-col">
         <Routes>
-          <Route path="/members" element={<HelloPage title="인사정보관리" />} />
+          {/* 헤더의 인사정보관리(/members) → 인사관리 화면 */}
+          <Route path="/members" element={<Navigate to="/hr/employees" replace />} />
+          <Route path="/hr/*" element={<Suspense fallback={<p role="status" className="p-4">인사 화면을 불러오는 중…</p>}><HrRoutes /></Suspense>} />
           <Route path="/payroll/*" element={<Suspense fallback={<p role="status" className="p-4">급여 화면을 불러오는 중…</p>}><PayrollRoutes /></Suspense>} />
           <Route path="/attendance" element={<AttendanceLayout />}>
             <Route index element={<Navigate to="/attendance/me" replace />} />
