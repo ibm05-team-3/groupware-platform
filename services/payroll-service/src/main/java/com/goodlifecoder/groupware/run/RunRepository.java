@@ -167,7 +167,7 @@ class RunRepository {
         .addValue("missing", yn(!run.policy().extra() && included && line.attendance().missing())));
   }
 
-  /** 그리드와 엑셀은 같은 근태 저장 SQL을 사용한다. */
+  /** 직접 입력·엑셀·근태 가져오기가 공유한다. 누락 판정과 줄 버전을 근태 값과 함께 저장한다. */
   void updateAttendance(UUID tenant, long run, Line line, Attendance a) {
     updateLine("""
         work_days = :days, work_hours = :hours, overtime_hours = :ot, night_hours = :night,

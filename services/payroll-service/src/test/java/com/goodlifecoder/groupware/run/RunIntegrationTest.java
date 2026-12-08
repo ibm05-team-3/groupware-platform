@@ -2,12 +2,16 @@ package com.goodlifecoder.groupware.run;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.goodlifecoder.groupware.attendance.LocalAttendanceAdapter;
 import com.goodlifecoder.groupware.employee.EmployeeQueryPort.Employee;
 import com.goodlifecoder.groupware.employee.LocalEmployeeAdapter;
 import com.goodlifecoder.groupware.support.PayrollPostgresTestSupport;
@@ -20,6 +24,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.hamcrest.Matchers;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.*;
@@ -34,6 +39,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
@@ -44,7 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(properties = {
     "spring.config.location=classpath:/application.yaml", "spring.cloud.config.enabled=false",
     "spring.cloud.bus.enabled=false", "eureka.client.enabled=false",
-    "spring.cloud.compatibility-verifier.enabled=false", "payroll.employee.source=local"
+    "spring.cloud.compatibility-verifier.enabled=false", "payroll.employee.source=local", "payroll.attendance.source=local"
 })
 class RunIntegrationTest {
   private static final String PATH = "/payroll/runs";
@@ -59,6 +65,7 @@ class RunIntegrationTest {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @MockitoSpyBean LocalEmployeeAdapter employees;
+  @MockitoSpyBean LocalAttendanceAdapter attendance;
   private MockMvc mvc;
 
   @DynamicPropertySource
@@ -261,6 +268,93 @@ class RunIntegrationTest {
         .andExpect(jsonPath("$.notFound[0]").value("E9999"));
     assertThat(line(run, 1001).path("workHours").asLong()).isEqualTo(160);
     assertThat(line(run, 1001).path("overtimeHours").decimalValue()).isEqualByComparingTo("10.25");
+  }
+
+  @Test
+  void importsForTheRunPeriodAndPreservesNightMissingAndExcludedLines() throws Exception {
+    long structure = structure("MONTHLY", 16, "THIS_MONTH_25", "Attendance import", "BASE_PAY");
+    assignment(structure, 1001, "MONTHLY", 3000000);
+    assignment(structure, 1003, "MONTHLY", 3000000);
+    assignment(structure, 1004, "MONTHLY", 3000000);
+    long run = start(structure);
+    move(run, "TARGET", "lock", null).andExpect(status().isOk());
+    changeLine(run, 1001, Map.of("workDays", 7, "workHours", 14, "overtimeHours", 2,
+        "nightHours", 4, "holidayHours", 6)).andExpect(status().isOk());
+    changeLine(run, 1003, Map.of("workHours", 7, "holidayHours", 2)).andExpect(status().isOk());
+    var importedBefore = line(run, 1001);
+    var missingBefore = line(run, 1003);
+    var excludedBefore = line(run, 1002);
+    int previousVersion = version(run);
+    assertThat(line(run, 1004).path("attendanceMissing").asBoolean()).isTrue();
+
+    perform(post(path(run, "/attendance/import"))).andExpect(status().isOk())
+        .andExpect(jsonPath("$.updated").value(2)).andExpect(jsonPath("$.skipped").value(2))
+        .andExpect(jsonPath("$.missing.length()").value(1))
+        .andExpect(jsonPath("$.missing[0].employeeId").value(1003))
+        .andExpect(jsonPath("$.missing[0].empNo").value("E1003"))
+        .andExpect(jsonPath("$.missing[0].employeeName").value("박나무"));
+    verify(attendance).periodSummaries(LocalDate.of(2026, 11, 16), LocalDate.of(2026, 12, 15), List.of(1001L, 1003L, 1004L));
+    var updated = line(run, 1001);
+    assertThat(updated.path("workDays").decimalValue()).isEqualByComparingTo("21");
+    assertThat(updated.path("workHours").decimalValue()).isEqualByComparingTo("168.00");
+    assertThat(updated.path("overtimeHours").decimalValue()).isEqualByComparingTo("10.50");
+    assertThat(updated.path("holidayHours").decimalValue()).isEqualByComparingTo("0.00");
+    assertThat(updated.path("nightHours").decimalValue()).isEqualByComparingTo("4");
+    assertThat(line(run, 1004).path("attendanceMissing").asBoolean()).isFalse();
+    assertThat(updated.path("version").asInt()).isEqualTo(importedBefore.path("version").asInt() + 1);
+    assertThat(line(run, 1003)).isEqualTo(missingBefore);
+    assertThat(line(run, 1002)).isEqualTo(excludedBefore);
+    perform(get(path(run, ""))).andExpect(jsonPath("$.status").value("ATTENDANCE"))
+        .andExpect(jsonPath("$.stepLogs.length()").value(1)).andExpect(jsonPath("$.version").value(previousVersion + 1))
+        .andExpect(jsonPath("$.summary.warnings.attendanceMissing").value(0));
+  }
+
+  @Test
+  void skipsAttendanceLookupForEmptyTargetsAndRejectsInvalidStatesAndTenants() throws Exception {
+    long structure = structure("MONTHLY", 1, "THIS_MONTH_25", "Empty attendance import", "BASE_PAY");
+    assignment(structure, 1001, "MONTHLY", 3000000);
+    long run = start(structure);
+    String url = path(run, "/attendance/import");
+    code(perform(post(url)), 409, "STEP_LOCKED");
+    var outsider = DB.tokenFor(UUID.randomUUID(), "tenant", ACTOR.toString(), PERMISSIONS);
+    code(mvc.perform(post(url).header("Authorization", outsider)), 404, "RESOURCE_NOT_FOUND");
+    var noPermission = DB.tokenFor(TENANT, "tenant", ACTOR.toString(), "payroll:getRuns");
+    code(mvc.perform(post(url).header("Authorization", noPermission)), 403, "ACCESS_DENIED");
+    long extra = json(extra("2026-12", "2026-12-25", element("BASE_PAY")).andExpect(status().isCreated()))
+        .path("runId").asLong();
+    code(perform(post(path(extra, "/attendance/import"))), 409, "NOT_SUPPORTED_FOR_EXTRA");
+
+    changeLine(run, 1001, Map.of("included", false, "excludeReason", "테스트 제외")).andExpect(status().isOk());
+    move(run, "TARGET", "lock", null).andExpect(status().isOk());
+    int before = version(run);
+    perform(post(url)).andExpect(status().isOk()).andExpect(jsonPath("$.updated").value(0))
+        .andExpect(jsonPath("$.skipped").value(5)).andExpect(jsonPath("$.missing").isEmpty());
+    assertThat(version(run)).isEqualTo(before);
+    move(run, "ATTENDANCE", "lock", null).andExpect(status().isOk());
+    code(perform(post(url)), 409, "STEP_LOCKED");
+    confirm(run, true, "근태 대상 없음").andExpect(status().isOk());
+    code(perform(post(url)), 409, "RUN_ALREADY_CONFIRMED");
+    verifyNoInteractions(attendance);
+  }
+
+  @Test
+  void rejectsStaleImportWhenAnotherRequestSavesDuringAttendanceLookup() throws Exception {
+    long structure = structure("MONTHLY", 1, "THIS_MONTH_25", "Concurrent attendance import", "BASE_PAY");
+    assignment(structure, 1001, "MONTHLY", 3000000);
+    long run = start(structure);
+    move(run, "TARGET", "lock", null).andExpect(status().isOk());
+    try (var pool = Executors.newSingleThreadExecutor()) {
+      doAnswer(call -> {
+        assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+        pool.submit(() -> changeLine(run, 1001, Map.of("workHours", 7, "nightHours", 2))
+            .andExpect(status().isOk())).get(5, TimeUnit.SECONDS);
+        return call.callRealMethod();
+      }).when(attendance).periodSummaries(any(), any(), anyList());
+      code(perform(post(path(run, "/attendance/import"))), 409, "VERSION_CONFLICT");
+    }
+    var saved = line(run, 1001);
+    assertThat(saved.path("workHours").decimalValue()).isEqualByComparingTo("7");
+    assertThat(saved.path("nightHours").decimalValue()).isEqualByComparingTo("2");
   }
 
   @Test

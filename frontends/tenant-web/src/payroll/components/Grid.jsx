@@ -2,7 +2,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import {
   CellStyleModule, CheckboxEditorModule, ClientSideRowModelModule, ColumnAutoSizeModule, LocaleModule,
-  ModuleRegistry, NumberEditorModule, PinnedRowModule, RowStyleModule, SelectEditorModule, TextEditorModule,
+  ModuleRegistry, NumberEditorModule, PinnedRowModule, RowStyleModule, SelectEditorModule, TextEditorModule, TooltipModule,
 } from 'ag-grid-community'
 import { AgGridReact } from 'ag-grid-react'
 import 'ag-grid-community/styles/ag-grid.css'
@@ -11,7 +11,7 @@ import '../payroll.css'
 
 ModuleRegistry.registerModules([
   ClientSideRowModelModule, TextEditorModule, NumberEditorModule, CheckboxEditorModule,
-  CellStyleModule, RowStyleModule, PinnedRowModule, LocaleModule, SelectEditorModule, ColumnAutoSizeModule,
+  CellStyleModule, RowStyleModule, PinnedRowModule, LocaleModule, SelectEditorModule, ColumnAutoSizeModule, TooltipModule,
 ])
 
 const defaultColumn = { resizable: true, sortable: false, cellClass: 'cell-readonly' }

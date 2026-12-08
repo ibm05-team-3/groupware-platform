@@ -19,11 +19,13 @@ public class RunController {
   private final RunService reads;
   private final RunTargets targets;
   private final RunEdits edits;
+  private final RunAttendanceImport attendanceImport;
 
-  public RunController(RunService reads, RunTargets targets, RunEdits edits) {
+  public RunController(RunService reads, RunTargets targets, RunEdits edits, RunAttendanceImport attendanceImport) {
     this.reads = reads;
     this.targets = targets;
     this.edits = edits;
+    this.attendanceImport = attendanceImport;
   }
 
   /** GET /payroll-service/payroll/runs · payroll:getRuns. 연도·구분·상태·페이지 → 200 목록, 400 잘못된 필터, 401/403. */
@@ -101,6 +103,18 @@ public class RunController {
   @PreAuthorize("@perm.has('payroll:editRun')")
   public RunEdits.Uploaded upload(@PathVariable long runId, @RequestParam(required = false) MultipartFile file) {
     return edits.upload(TenantContext.current().tenantId(), runId, file);
+  }
+
+  /**
+   * 정산 근태 가져오기 — POST /payroll-service/payroll/runs/{runId}/attendance/import (내부 /payroll/runs/{runId}/attendance/import).
+   * 권한 payroll:editRun, tenant 토큰. 요청 본문 없음. 토큰 회사와 정산 ID → RunAttendanceImport → 200 updated·skipped·missing.
+   * 오류 400 VALIDATION_FAILED, 401 인증 필요, 403 ACCESS_DENIED, 404 RESOURCE_NOT_FOUND, 503 SERVICE_UNAVAILABLE.
+   * 409 STEP_LOCKED, RUN_ALREADY_CONFIRMED, NOT_SUPPORTED_FOR_EXTRA, VERSION_CONFLICT.
+   */
+  @PostMapping("/{runId}/attendance/import")
+  @PreAuthorize("@perm.has('payroll:editRun')")
+  public RunEdits.Imported importAttendance(@PathVariable long runId) {
+    return attendanceImport.importAttendance(TenantContext.current().tenantId(), runId);
   }
 
   /** POST /payroll-service/payroll/runs/{runId}/calculate · payroll:editRun. keepEdited → 200 다시 계산한 상세, 400 RULE_NOT_FOUND, 404 정산, 409 단계·확정, 401/403. */
