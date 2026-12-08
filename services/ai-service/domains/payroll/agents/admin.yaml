@@ -5,7 +5,7 @@ handler: app.domains.payroll.agents.admin:run
 permission: payroll:saveAssignments
 requires_confirmation: false
 tools: [payroll.find_employees, payroll.list_structures, payroll.preview_pay, payroll.save_assignment, payroll.bulk_assign]
-routes: ["/payroll/assignments", "/payroll/assignments/**", "/payroll/settings/structures/**"]
+routes: ["/payroll/assignments", "/payroll/structures"]
 examples: ["신입 3명 사무직 월급제로 배정해줘", "김하늘과 이바다에게 사무직 체계를 월 300만원으로 배정해줘"]
 input_schema:
   request: "string: 사용자 원문 요청 전체"

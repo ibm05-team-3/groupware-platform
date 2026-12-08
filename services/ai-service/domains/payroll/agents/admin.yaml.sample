@@ -5,7 +5,7 @@ handler: app.domains.payroll.agents.admin:run
 permission: payroll:admin
 requires_confirmation: false                    # 에이전트 자체는 false. 바꾸는 건 안에서 부르는 도구가 확인을 받음
 tools: [hr.search_employees, payroll.list_structures, payroll.batch_assignments]   # ★ 이 목록만 부를 수 있음
-routes: ["/payroll/settings/**", "/payroll/assignments/**"]
+routes: ["/payroll/structures", "/payroll/assignments"]
 examples: ["신입 3명 사무직 월급제로 배정해줘"]
 input_schema:  { request: string }
 output_schema: { summary: string }

@@ -9,8 +9,9 @@ from app.auth.context import RunContext
 
 
 def output_table(result: dict[str, Any]) -> dict[str, Any] | None:
-    """명시적인 표가 없는 성공 결과만 기존 범용 표로 변환한다."""
-    if result["status"] != "OK" or any(card["type"] == "table" for card in result.get("cards") or []):
+    """직접 안내나 표를 만든 결과는 그대로 두고 나머지 성공 결과의 배열만 표로 변환한다."""
+    if (result["status"] != "OK" or result.get("answer")
+            or any(card["type"] == "table" for card in result.get("cards") or [])):
         return None
     rows = next((value for value in result.get("output", {}).values()
                  if isinstance(value, list) and value and all(isinstance(row, dict) for row in value)), None)

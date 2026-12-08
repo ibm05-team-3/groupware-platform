@@ -5,7 +5,7 @@ kind: python
 handler: app.domains.payroll.tools:find_employees
 permission: payroll:getAssignments
 requires_confirmation: false
-routes: ["/payroll/assignments", "/payroll/assignments/**"]
+routes: ["/payroll/assignments"]
 examples: ["급여가 아직 미배정인 직원 보여줘", "직원별 급여에서 김하늘 찾아줘"]
 input_schema:
   q: "string?: 직원 이름 또는 사번"

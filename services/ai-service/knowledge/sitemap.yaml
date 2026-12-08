@@ -1,0 +1,139 @@
+# tenant-web의 왼쪽 메뉴 이름과 고정 경로를 등록하고 대표 조회 API의 IAM 권한을 사용한다.
+name: sitemap
+description: 회사 화면에서 사용할 수 있는 메뉴 이름, 경로, 할 일과 조회 권한
+entries:
+  # payroll/PayrollRoutes.jsx
+  - title: 급여 대시보드
+    path: /payroll
+    breadcrumb: 급여 관리 > 급여 대시보드
+    synonyms: [급여 현황, 월별 급여 요약, 급여 홈]
+    tasks: [귀속월별 급여 현황과 남은 업무 확인]
+    permissions: ["payroll:getDashboard"]
+  - title: 급여 정산
+    path: /payroll/runs
+    breadcrumb: 급여 관리 > 급여 정산
+    synonyms: [월 정산, 정기 급여, 정산 확정, 급여 계산]
+    tasks: [정기 급여를 계산하고 정산 단계와 확정 결과 확인]
+    permissions: ["payroll:getRuns"]
+  - title: 추가 급여
+    path: /payroll/extra-runs
+    breadcrumb: 급여 관리 > 추가 급여
+    synonyms: [비정기 급여, 추가 정산, 상여 정산, 상여금, 소급분, 상여]
+    tasks: [상여·소급분의 추가 정산 목록 조회와 생성]
+    permissions: ["payroll:getRuns"]
+  - title: 급여 명세서
+    path: /payroll/payslips
+    breadcrumb: 급여 관리 > 급여 명세서
+    synonyms: [명세서 발송, 급여명세서 보내기, 명세서 보내, 명세서 발급, 발송 기록, 월급 명세서]
+    tasks:
+      - 확정된 정산의 명세서를 직원에게 공개
+      - 발송 기록 확인
+    permissions: ["payroll:getPayslips"]
+  - title: 급여 조회
+    path: /payroll/reports
+    breadcrumb: 급여 관리 > 급여 조회
+    synonyms: [급여대장, 월별 급여 비교, 연간 급여, 급여 리포트]
+    tasks: [확정 급여대장 조회와 내려받기, 월별 급여 비교와 연간 실지급 내역 조회]
+    permissions: ["payroll:getReports"]
+  - title: 직원별 급여
+    path: /payroll/assignments
+    breadcrumb: 급여 관리 > 직원별 급여
+    synonyms: [급여 배정, 급여 체계 배정, 직원 기본급, 급여 일괄 배정]
+    tasks: [직원별 급여 체계와 기본급 조회, 직원별 또는 여러 명의 급여 체계 배정]
+    permissions: ["payroll:getAssignments"]
+  - title: 급여 항목
+    path: /payroll/elements
+    breadcrumb: 급여 관리 > 급여 설정 > 급여 항목
+    synonyms: [식대 항목, 지급 항목, 공제 항목, 수당 항목, 급여 요소]
+    tasks: [식대·수당·공제 등 지급과 공제 항목 조회 및 등록]
+    permissions: ["payroll:getElements"]
+  - title: 급여 체계
+    path: /payroll/structures
+    breadcrumb: 급여 관리 > 급여 설정 > 급여 체계
+    synonyms: [월급제 설정, 급여 구조, 급여 정책, 급여 기준, 급여 체계 등록]
+    tasks: [정기 급여의 기본 설정과 지급·공제 항목 조합 조회 및 등록]
+    permissions: ["payroll:getStructures"]
+  - title: 원천징수·4대보험
+    path: /payroll/withholding
+    breadcrumb: 급여 관리 > 급여 설정 > 원천징수·4대보험
+    synonyms: [원천징수, 4대보험, 사대보험, 간이세액표, 국민연금 요율, 보험료율]
+    tasks: [간이세액표와 자녀 공제 기준 조회, 4대보험 요율과 원천징수 계산 확인]
+    permissions: ["payroll:getTaxTables"]
+  - title: 내 급여명세서
+    path: /payroll/my-payslips
+    breadcrumb: 급여 관리 > 내 급여명세서
+    synonyms: [내 명세서, 내 월급 명세서, 본인 명세서, 급여명세서 열람]
+    tasks: [공개된 본인 급여명세서의 월별 내역과 상세 금액 확인]
+    permissions: ["payroll:getMyPayslips"]
+
+  # pages/attendance/AttendanceLayout.jsx
+  - title: 내 근태 달력
+    path: /attendance/me
+    breadcrumb: 근태 관리 > 내 근태 > 내 근태 달력
+    synonyms: [내 출퇴근, 출근 기록, 퇴근 기록, 내 근태]
+    tasks: [본인의 출퇴근·근무시간을 월별 달력에서 조회]
+    permissions: []
+  - title: 내 연차
+    path: /attendance/leaves
+    breadcrumb: 근태 관리 > 내 근태 > 내 연차
+    synonyms: [연차 잔여, 연차 잔액, 남은 연차, 휴가 내역, 연차 조회]
+    tasks: [본인의 연차 발생·사용·잔여 일수와 휴가 사용 내역 확인]
+    permissions: []
+  - title: 근태 달력
+    path: /attendance/calendar
+    breadcrumb: 근태 관리 > 관리 > 근태 달력
+    synonyms: [직원 근태, 전사 출퇴근, 부서 근태, 직원 근무시간, 출퇴근 정정]
+    tasks: [직원의 월별 근태 기록을 조회하고 출퇴근 시각 정정]
+    permissions: ["attendance:getCalendar"]
+  - title: 휴일 관리
+    path: /attendance/holidays
+    breadcrumb: 근태 관리 > 관리 > 휴일 관리
+    synonyms: [회사 휴일, 공휴일 목록, 공휴일, 휴일 추가, 휴일 등록]
+    tasks: [연도별 휴일 조회와 회사 휴일 등록]
+    permissions: []
+
+  # pages/approval/ApprovalLayout.jsx. 휴가 신청 위치는 attendance/LeavePage.jsx 안내를 따른다.
+  - title: 결재함
+    path: /approvals/inbox
+    breadcrumb: 전자결재 > 결재함
+    synonyms: [받은 결재, 보낸 결재, 결재 문서, 결재 대기, 승인할 문서]
+    tasks: [받은 결재와 작성한 결재 문서 목록 및 진행 상태 확인]
+    permissions: ["approval:readDocument"]
+  - title: 새 결재 작성
+    path: /approvals/new
+    breadcrumb: 전자결재 > 새 결재 작성
+    synonyms: [연차 신청, 휴가 신청, 연차신청서, 결재 올리기, 기안 작성, 전자결재 작성]
+    tasks: [결재 양식을 골라 휴가 등 새 결재 문서 작성]
+    permissions: ["approval:readForm"]
+  - title: 결재선 관리
+    path: /approvals/lines
+    breadcrumb: 전자결재 > 결재선 관리
+    synonyms: [결재선 설정, 결재선 등록, 공용 결재선, 개인 결재선, 결재 경로]
+    tasks: [저장한 개인·공용 결재선을 조회하고 결재선 관리]
+    permissions: ["approval:readLine"]
+  - title: 양식 관리
+    path: /approvals/forms
+    breadcrumb: 전자결재 > 양식 관리
+    synonyms: [결재 양식, 결재 양식 설정, 문서 양식 관리, 전자결재 템플릿]
+    tasks: [결재 양식 목록과 사용 상태를 조회하고 양식 관리]
+    permissions: ["approval:readForm"]
+
+  # pages/membership/MembershipLayout.jsx와 tenantMenu.js
+  - title: 초대하기
+    path: /iam
+    breadcrumb: 멤버쉽 > 초대하기
+    synonyms: [직원 초대, 구성원 초대, 팀원 초대, 회사 초대, 초대 메일]
+    tasks: [직원 계정을 이메일로 초대하고 초대 상태 확인]
+    permissions: ["user:*", "user:assignTenantRole"]
+  - title: 역할 배정
+    path: /iam/permissions
+    breadcrumb: 멤버쉽 > 역할 배정
+    synonyms: [권한 부여, 역할 설정, 권한 배정, 권한 변경, 관리자 역할]
+    tasks: [직원에게 배정된 역할을 조회하고 역할 배정 또는 해제]
+    permissions: ["user:*", "user:assignTenantRole"]
+  - title: 테넌트 설정
+    path: /iam/organization
+    breadcrumb: 멤버쉽 > 테넌트 > 테넌트 설정
+    synonyms: [회사 설정, 회사 정보, 조직 설정, 테넌트 정보, 회사 삭제]
+    tasks: [현재 테넌트의 기본 정보 조회와 삭제 신청]
+    permissions: ["user:*", "user:assignTenantRole"]

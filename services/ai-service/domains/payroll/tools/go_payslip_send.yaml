@@ -1,10 +1,10 @@
 name: payroll.go_payslip_send
-description: 급여 명세서 발급·발송
+description: 직접 요청한 급여 명세서 발급·발송
 kind: shortcut
 permission: payroll:getPayslips
 shortcut: {title: "급여 명세서 화면", route: "/payroll/payslips"}
-routes: ["/payroll/payslips", "/payroll/payslips/**"]
+routes: ["/payroll/payslips"]
 examples:
   - "명세서 발송해줘"
   - "명세서 다시 보내줘"
-  - "직원이나 귀속월을 고르지 않고 명세서 발송 화면 열어줘"
+  - "확정된 명세서를 직원에게 공개해줘"
