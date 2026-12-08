@@ -259,6 +259,8 @@ data: {"type":"shortcut","title":"급여 관리 > 급여 명세서","path":"/pay
 ### 3-1. 상태 확인
 `GET /ai-service/health` → `{ "status": "ok" }` (인증 없음, DB 상태는 보지 않음, Eureka 상태 확인에 사용)
 
+`GET /actuator/prometheus` → Prometheus 텍스트 (인증 없음, DB 쿼리 없음). 모니터링은 서비스 포트의 이 경로를 긁는다. Gateway `/ai-service/**`는 인증된 요청만 통과한다.
+
 ### 3-2. 팀 뼈대 경로 (정리 대상)
 - `/tasks`, `/compliance/reports`: 기존 응답 그대로, **JWT 검증 추가** (GP-103). 새 화면은 쓰지 않는다.
 - ai-service MCP 서버 `/mcp`: 모든 요청 JWT 검증, Gateway에서 외부 차단. 옛 도구(`run_hr_task`, `create_compliance_report`)는 MCP 목록에서 제외 (GP-103).
