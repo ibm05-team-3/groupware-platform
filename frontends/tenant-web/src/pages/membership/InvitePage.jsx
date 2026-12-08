@@ -407,11 +407,11 @@ function InvitePage() {
   return (
     <div className="flex min-h-full flex-col bg-white text-ink">
       <PageHeader title="초대하기" path={['멤버쉽', '초대하기']}>
-        <button type="button" disabled={!ready || busy} onClick={() => setPanel({ kind: 'invite', employeeId: null })} className="flex h-7 shrink-0 items-center whitespace-nowrap rounded-[3px] border border-check/40 bg-orange-50 px-2.5 text-[12.5px] font-semibold text-check hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50">
-          초대 메일 보내기
-        </button>
         <button type="button" disabled={!ready || busy} onClick={() => setPanel({ kind: 'assign', employeeId: null, userId: null })} className="flex h-7 shrink-0 items-center whitespace-nowrap rounded-[3px] border border-brand/40 bg-brand/10 px-2.5 text-[12.5px] font-semibold text-brand hover:bg-brand/20 disabled:cursor-not-allowed disabled:opacity-50">
           가입자 배정
+        </button>
+        <button type="button" disabled={!ready || busy} onClick={() => setPanel({ kind: 'invite', employeeId: null })} className="flex h-7 shrink-0 items-center whitespace-nowrap rounded-[3px] border border-check/40 bg-orange-50 px-2.5 text-[12.5px] font-semibold text-check hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50">
+          초대 메일 보내기
         </button>
       </PageHeader>
 
