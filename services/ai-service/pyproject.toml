@@ -23,6 +23,7 @@ dependencies = [
   "sse-starlette>=3.0",
   "redis>=5",
   "py-eureka-client>=0.13.3,<0.14",
+  "prometheus-client>=0.21",
 ]
 
 [project.optional-dependencies]
