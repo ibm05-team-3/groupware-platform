@@ -14,7 +14,7 @@ SET permissions = (
                          'hr:listGrades', 'hr:getGrade', 'hr:listPositions', 'hr:getPosition',
                          'hr:listJobs', 'hr:getJob', 'hr:listCommonCodeGroups', 'hr:listCommonCodes',
                          'hr:listFavorites', 'hr:createFavorite', 'hr:deleteFavorite',
-                         'hr:listEmployees', 'hr:getEmployee', 'hr:listEmployeeHistories', 'hr:listEmployeeAppointments',
+                         'hr:listEmployees', 'hr:listEmployeeSummaries', 'hr:getEmployee', 'hr:listEmployeeHistories', 'hr:listEmployeeAppointments',
                          'hr:updateEmployee', 'hr:getEmployeeProfileImage', 'hr:updateEmployeeProfileImage',
                          'hr:saveGrades', 'hr:savePositions', 'hr:saveJobs', 'hr:saveDepartments',
                          'hr:saveCommonCodeGroups', 'hr:saveCommonCodes',
@@ -38,7 +38,8 @@ SET permissions = (
 WHERE code = 'invited_member';
 
 -- 고객사-직원. 내 직원 id·이름·정보(급여·근태가 부르는 me) 조회, 직원 검색(사번·이름·부서·직위·내선만).
--- 모든 회원이 갖는 역할이 아니다: 초대를 수락해 직원의 user_id 에 연결된 회원만 갖는다 (Q20 답).
+-- 모든 회원이 갖는 역할이 아니다: 직원의 user_id 에 연결된 회원만 갖는다 (Q20 답).
+-- 직원 배정과 초대 수락 연결이 이 행을 넣고, 배정 취소가 지운다.
 INSERT INTO roles (code, scope, permissions, created_at, updated_at)
 VALUES (
     'tenant_member',
@@ -101,6 +102,19 @@ VALUES (
 ON CONFLICT (code) DO UPDATE
 SET scope = EXCLUDED.scope,
     permissions = (
+        SELECT ARRAY(SELECT DISTINCT p FROM unnest(roles.permissions || EXCLUDED.permissions) AS p)
+    ),
+    updated_at = now();
+
+-- 급여·근태 권한 SQL과 겹치던 hr:listEmployeeSummaries. hr-service 권한 SQL에 둔다.
+-- 역할 행이 없으면 만들고, 있으면 이 권한만 더한다.
+INSERT INTO roles (code, scope, permissions, created_at, updated_at)
+VALUES
+    ('payroll_drafter', 'TENANT', ARRAY['hr:listEmployeeSummaries'], now(), now()),
+    ('payroll_approver', 'TENANT', ARRAY['hr:listEmployeeSummaries'], now(), now()),
+    ('attendance_manager', 'TENANT', ARRAY['hr:listEmployeeSummaries'], now(), now())
+ON CONFLICT (code) DO UPDATE
+SET permissions = (
         SELECT ARRAY(SELECT DISTINCT p FROM unnest(roles.permissions || EXCLUDED.permissions) AS p)
     ),
     updated_at = now();
