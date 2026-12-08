@@ -26,6 +26,23 @@ spring:
 server:
   port: 8084
 
+# Prometheus가 토큰 없이 긁는 주소만 연다. config-server가 없어도 같다.
+# health·prometheus 외 액추에이터는 기본값(비공개) 그대로.
+management:
+  endpoint:
+    health:
+      show-details: never
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http:
+          server:
+            requests: true
+
 
 
 auth:
