@@ -17,6 +17,21 @@ def test_health(client: TestClient) -> None:
     assert response.json() == {"status": "ok"}
 
 
+def test_prometheus_scrape(client: TestClient) -> None:
+    """토큰 없는 GET /actuator/prometheus → Prometheus 텍스트. 직전 요청이 표본으로 남는다."""
+    first = client.get("/actuator/prometheus")
+    assert first.status_code == 200
+    assert "text/plain" in first.headers["content-type"]
+    assert "python_info" in first.text
+    second = client.get(
+        "/actuator/prometheus",
+        headers={"Accept": "application/openmetrics-text; version=1.0.0,text/plain;version=0.0.4;q=0.5"},
+    )
+    assert second.status_code == 200
+    assert "http_server_requests_seconds" in second.text
+    assert 'uri="/actuator/prometheus"' in second.text
+
+
 @pytest.mark.parametrize("method,path", [
     ("POST", "/chat"),
     ("GET", "/chat/sessions"),

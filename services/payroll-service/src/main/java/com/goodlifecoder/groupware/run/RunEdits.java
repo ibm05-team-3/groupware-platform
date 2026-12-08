@@ -2,6 +2,7 @@ package com.goodlifecoder.groupware.run;
 
 import static com.goodlifecoder.groupware.run.RunData.*;
 
+import com.goodlifecoder.groupware.attendance.AttendanceQueryPort.Summary;
 import com.goodlifecoder.groupware.employee.EmployeeQueryPort;
 import com.goodlifecoder.groupware.employee.EmployeeQueryPort.Employee;
 import java.util.ArrayList;
@@ -145,6 +146,39 @@ class RunEdits {
     return new Uploaded(updated, skipped, missing);
   }
 
+  /**
+   * 근태 가져오기 저장 — RunAttendanceImport → 정산 잠금 → 기존 근태 저장·정산 갱신.
+   * 조회 당시 버전과 직원별 합계를 받아 야간을 보존하고, 이후 수정이나 단계 이동이 있었으면 409를 반환한다.
+   */
+  @Transactional
+  public Imported applyAttendanceImport(UUID tenant, long id, int version, Map<Long, Summary> summaries) {
+    // 1) 근태 호출 사이에 다른 요청이 반영됐다면 받은 합계로 덮어쓰지 않는다.
+    var run = repository.find(tenant, id, true);
+    RunValidation.attendanceImport(run);
+    RunValidation.runVersion(run, version);
+    var missing = new ArrayList<MissingAttendance>();
+    int updated = 0;
+    int skipped = 0;
+    // 2) 포함 줄의 네 값만 저장한다. 응답에 없는 줄과 제외 줄에는 쓰지 않는다.
+    for (var line : repository.lines(tenant, id)) {
+      if (!line.included()) {
+        skipped++;
+        continue;
+      }
+      var summary = summaries.get(line.employeeId());
+      if (summary == null) {
+        missing.add(new MissingAttendance(line.employeeId(), line.person().empNo(), line.person().name()));
+        continue;
+      }
+      repository.updateAttendance(tenant, id, line, new Attendance(summary.workDays(), summary.workHours(),
+          summary.overtimeHours(), line.attendance().nightHours(), summary.holidayHours()));
+      updated++;
+    }
+    // 3) 반영이 있었다면 기존 방식으로 정산 합계와 버전을 갱신한다. 단계는 그대로다.
+    if (updated > 0) repository.finish(tenant, run, run.status(), null, true);
+    return new Imported(updated, skipped, List.copyOf(missing));
+  }
+
   /** REVIEW에서만 수동 전체 재계산을 실행한다. 단계 이동 시에는 항상 수기값을 유지한다. */
   @Transactional
   public Detail calculate(UUID tenant, long id, boolean keepEdited) {
@@ -236,6 +270,12 @@ class RunEdits {
   }
   record Updated(int created, int updated, int deleted) {}
   record Uploaded(int updated, int skipped, List<String> notFound) {}
+  record Imported(int updated, int skipped, List<MissingAttendance> missing) {
+    @Override public String toString() {
+      return "Imported[updated=" + updated + ", skipped=" + skipped + ", missing=" + missing.size() + "]";
+    }
+  }
+  record MissingAttendance(long employeeId, String empNo, String employeeName) {}
   record Template(String filename, byte[] content) {}
   record StepRequest(String reason, Integer version) {}
   record Confirm(Boolean force, String reason, Integer version) {}

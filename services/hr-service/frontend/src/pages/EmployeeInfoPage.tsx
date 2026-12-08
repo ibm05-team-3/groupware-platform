@@ -604,10 +604,11 @@ export default function EmployeeInfoPage() {
                 <Cell><Text value={personal.nationality} disabled={resigned} onChange={(v) => setP('nationality', v)} /></Cell>
 
                 <Label>현주소</Label>
-                <Cell span={3}>
-                  <input className={`${inputClass} w-20`} placeholder="우편번호" value={personal.zipCode ?? ''} disabled={resigned} onChange={(e) => setP('zipCode', nullIfEmpty(e.target.value))} />
-                  <input className={`${inputClass} flex-1`} placeholder="주소" value={personal.address ?? ''} disabled={resigned} onChange={(e) => setP('address', nullIfEmpty(e.target.value))} />
-                  <input className={`${inputClass} w-32`} placeholder="상세주소" value={personal.addressDetail ?? ''} disabled={resigned} onChange={(e) => setP('addressDetail', nullIfEmpty(e.target.value))} />
+                {/* 입력칸은 기본 최소 폭이 있어 좁은 화면에서 상세주소가 옆 칸(E-mail) 밑으로 밀려 가려졌다 → 폭이 모자라면 상세주소를 다음 줄로 */}
+                <Cell spanClass="col-span-3 flex-wrap">
+                  <input className={`${inputClass} w-20 shrink-0`} placeholder="우편번호" value={personal.zipCode ?? ''} disabled={resigned} onChange={(e) => setP('zipCode', nullIfEmpty(e.target.value))} />
+                  <input className={`${inputClass} min-w-0 flex-[3]`} placeholder="주소" value={personal.address ?? ''} disabled={resigned} onChange={(e) => setP('address', nullIfEmpty(e.target.value))} />
+                  <input className={`${inputClass} min-w-28 flex-[2]`} placeholder="상세주소" value={personal.addressDetail ?? ''} disabled={resigned} onChange={(e) => setP('addressDetail', nullIfEmpty(e.target.value))} />
                 </Cell>
                 <Label>E-mail</Label>
                 <Cell span={3}><Text value={personal.email} disabled={resigned} onChange={(v) => setP('email', v)} /></Cell>

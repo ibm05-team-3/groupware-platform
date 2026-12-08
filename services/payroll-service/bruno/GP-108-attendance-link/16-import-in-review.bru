@@ -1,0 +1,16 @@
+meta {
+  name: 실패 — ③ 단계에서 불러오기
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{atRunId}}/attendance/import
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq STEP_LOCKED
+}

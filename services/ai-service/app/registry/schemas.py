@@ -14,6 +14,7 @@ from app.registry.input_schema import parse_input_schema
 
 DOMAIN_PATTERN = r"^[a-z][a-z0-9]*$"
 NAME_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$"
+PERMISSION_PATTERN = r"[a-z][a-z0-9-]*:(?:[A-Za-z][A-Za-z0-9]*|\*)"
 
 
 def validate_cards(cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -69,7 +70,7 @@ class Definition(BaseModel):
     @classmethod
     def valid_permission(cls, value: str | None) -> str | None:
         """YAML → 서비스:API 또는 서비스:* 권한만 허용. 전역 와일드카드 등록을 막는다."""
-        if value is not None and not re.fullmatch(r"[a-z][a-z0-9-]*:(?:[A-Za-z][A-Za-z0-9]*|\*)", value):
+        if value is not None and not re.fullmatch(PERMISSION_PATTERN, value):
             raise ValueError("권한 형식을 확인하세요.")
         return value
 
@@ -150,6 +151,7 @@ class ToolDefinition(Definition):
     handler: str | None = None
     output_schema: dict[str, Any] | None = None
     shortcut: Shortcut | None = None
+    result_format: Literal["output", "tool_result"] = "output"
 
     @model_validator(mode="before")
     @classmethod
@@ -164,6 +166,8 @@ class ToolDefinition(Definition):
     @model_validator(mode="after")
     def validate_execution(self) -> "ToolDefinition":
         """로더 → 실행 방식별 필수값 검사. YAML 등록만으로 어떤 도구도 실행하지 않는다."""
+        if self.result_format == "tool_result" and self.kind != "python":
+            raise ValueError("구조화 결과 형식은 python 도구에서만 사용하세요.")
         if self.kind == "shortcut":
             if (self.shortcut is None or self.requires_confirmation or self.permission is None
                     or self.handler is not None or self.request is not None or self.output_schema is not None):
@@ -191,13 +195,41 @@ class ToolDefinition(Definition):
         return self
 
 
-class KnowledgeDefinition(BaseModel):
-    """지식 이름·설명·항목 봉투. 구조.md에 세부 스키마가 없어 도메인 필드는 추가로 보존한다.
+NonBlankText = Annotated[str, Field(min_length=1, pattern=r"\S")]
 
-    GP-66/67의 entries/source 등 세부 필드 확정은 확인 필요하며 엔진에 지식 종류 분기를 넣지 않는다.
-    """
+
+class SitemapEntry(BaseModel):
+    """사이트맵 YAML → 검색 도구의 메뉴 한 건. 카드로 노출하기 전에 경로와 권한을 검증한다."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    title: NonBlankText
+    path: str
+    breadcrumb: NonBlankText
+    synonyms: list[NonBlankText]
+    tasks: list[NonBlankText] = Field(min_length=1)
+    permissions: list[Annotated[str, Field(pattern=f"^{PERMISSION_PATTERN}$")]]
+
+    @field_validator("path")
+    @classmethod
+    def internal_path(cls, value: str) -> str:
+        """메뉴 경로 → 바로가기 카드의 앱 내부 경로 규칙 적용. 위반 시 레지스트리 기동 실패."""
+        return Shortcut.internal_route(value)
+
+
+class KnowledgeDefinition(BaseModel):
+    """지식 YAML → 레지스트리. 사이트맵 항목을 검사하고 다른 지식의 확장 필드는 보존한다."""
 
     model_config = ConfigDict(extra="allow", strict=True)
     name: str = Field(min_length=1, max_length=100)
     description: str = Field(min_length=1)
     entries: list[dict[str, Any]] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_entries(self) -> "KnowledgeDefinition":
+        """로더 → 사이트맵 필수값·중복 제목 검사 → 검색에 쓰는 항목. 오류는 로더가 파일명으로 보고한다."""
+        if self.name == "sitemap":
+            entries = [SitemapEntry.model_validate(entry) for entry in self.entries]
+            if not entries or len({entry.title.casefold() for entry in entries}) != len(entries):
+                raise ValueError("사이트맵 항목이 비었거나 제목이 중복되었습니다.")
+            self.entries = [entry.model_dump() for entry in entries]
+        return self

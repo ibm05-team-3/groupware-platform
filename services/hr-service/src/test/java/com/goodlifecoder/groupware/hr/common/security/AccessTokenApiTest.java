@@ -73,7 +73,7 @@ class AccessTokenApiTest extends ApiTestSupport {
         long departmentId = createDepartment(tenant, "D100", "개발팀", null);
         long employeeId = createEmployee(tenant, "000101", "홍길동", departmentId, null, null);
         UUID userId = UUID.randomUUID();
-        String url = "/hr/employees/" + employeeId + "/user-id";
+        String url = "/internal/hr/employees/" + employeeId + "/user-id";
         String body = "{\"userId\": \"" + userId + "\"}";
 
         withToken(MockMvcRequestBuilders.put(url).contentType("application/json").content(body), TestTokens.token(userId, tenant, "hr:getMyName"))

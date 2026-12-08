@@ -1,0 +1,24 @@
+meta {
+  name: 불러온 뒤 값 확인
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{atRunId}}/lines?step=ATTENDANCE
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const l1 = res.body.content.find(x => x.employeeId === 1001);
+  const l3 = res.body.content.find(x => x.employeeId === 1003);
+  test("1001 근무일·근무시간 채워짐", () => { expect(Number(l1.workDays)).to.be.above(0); expect(Number(l1.workHours)).to.be.above(0); });
+  test("1001 야간 2h 그대로 (근태는 야간을 안 줌)", () => expect(Number(l1.nightHours)).to.equal(2));
+  test("1001 근태 누락 아님", () => expect(l1.attendanceMissing).to.equal(false));
+  test("1003 직접 입력값 그대로", () => { expect(Number(l3.workDays)).to.equal(20); expect(Number(l3.workHours)).to.equal(160); });
+}

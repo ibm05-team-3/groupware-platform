@@ -33,9 +33,9 @@ function MembershipLayout() {
           </div>
         </nav>
       </aside>
-      <div className="min-w-0 flex-1">
+      <section aria-label="멤버쉽 업무" className="min-w-0 flex-1 overflow-auto px-5 pb-6">
         <Outlet />
-      </div>
+      </section>
     </div>
   )
 }

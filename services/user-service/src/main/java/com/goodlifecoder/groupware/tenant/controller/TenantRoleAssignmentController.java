@@ -1,6 +1,8 @@
 package com.goodlifecoder.groupware.tenant.controller;
 
 import com.goodlifecoder.groupware.security.http.CurrentSessionUser;
+import com.goodlifecoder.groupware.security.http.SessionCookieFactory;
+import com.goodlifecoder.groupware.security.service.AuthService;
 import com.goodlifecoder.groupware.tenant.service.TenantRoleAssignmentService;
 import com.goodlifecoder.groupware.tenant.service.TenantRoleAssignmentService.ForbiddenException;
 import com.goodlifecoder.groupware.tenant.service.TenantRoleAssignmentService.InvalidRoleException;
@@ -10,6 +12,7 @@ import com.goodlifecoder.groupware.tenant.service.TenantRoleAssignmentService.Ro
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,13 +27,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class TenantRoleAssignmentController {
 
     private final CurrentSessionUser currentSessionUser;
+    private final SessionCookieFactory sessionCookieFactory;
+    private final AuthService authService;
     private final TenantRoleAssignmentService tenantRoleAssignmentService;
 
     public TenantRoleAssignmentController(
             CurrentSessionUser currentSessionUser,
+            SessionCookieFactory sessionCookieFactory,
+            AuthService authService,
             TenantRoleAssignmentService tenantRoleAssignmentService
     ) {
         this.currentSessionUser = currentSessionUser;
+        this.sessionCookieFactory = sessionCookieFactory;
+        this.authService = authService;
         this.tenantRoleAssignmentService = tenantRoleAssignmentService;
     }
 
@@ -72,12 +81,14 @@ public class TenantRoleAssignmentController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         try {
-            if (grant) {
-                tenantRoleAssignmentService.grant(
-                        principal.userId(), principal.tenantId(), permissions, userId, roleCode);
-            } else {
-                tenantRoleAssignmentService.revoke(
-                        principal.userId(), principal.tenantId(), permissions, userId, roleCode);
+            boolean changed = grant
+                    ? tenantRoleAssignmentService.grant(
+                            principal.userId(), principal.tenantId(), permissions, userId, roleCode)
+                    : tenantRoleAssignmentService.revoke(
+                            principal.userId(), principal.tenantId(), permissions, userId, roleCode);
+            if (changed && principal.userId().equals(UUID.fromString(userId))) {
+                sessionCookieFactory.read(request).ifPresent(sessionId ->
+                        authService.reissueTenantAccess(sessionId, principal.userId(), principal.tenantId()));
             }
             return ResponseEntity.noContent().build();
         } catch (ForbiddenException ex) {

@@ -1,0 +1,23 @@
+meta {
+  name: ① 줄 — 1001·1002·1003
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{atRunId}}/lines?step=TARGET
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  [1001, 1002, 1003].forEach(id => {
+    const l = res.body.content.find(x => x.employeeId === id);
+    test(id + " 있음", () => expect(l).to.exist);
+    bru.setVar('atLine' + id, l.lineId); bru.setVar('atLineVer' + id, l.version);
+  });
+}

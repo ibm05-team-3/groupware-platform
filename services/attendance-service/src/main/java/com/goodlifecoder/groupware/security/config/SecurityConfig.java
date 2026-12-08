@@ -42,7 +42,8 @@ public class SecurityConfig {
                 .sessionManagement(s -> s
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))//서버에 로그인 상태 저장 안함. 요청시마다 토큰을 새로 검증.
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/actuator/health/**").permitAll()
+                        // health·prometheus는 모니터링 수집용이라 토큰 없이 연다. 그 외 액추에이터는 여기 없어서 막힌다.
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus").permitAll()
                         .requestMatchers("/error").permitAll()//내부 에러 응답(404·500 등)이 403으로 가려지지 않게
                         .requestMatchers("/platform/**").hasAuthority("CONTEXT_platform")
                         .anyRequest().hasAuthority("CONTEXT_tenant"))//나머지 모든요청은 tenant를 가지고있어야함.

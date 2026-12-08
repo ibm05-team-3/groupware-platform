@@ -22,12 +22,38 @@ const MENU = [
 
 const TOP_MENU = ['근태관리', '인사관리', '예산관리', '회계관리']
 
-export default function AppLayout() {
+/** 좌측 메뉴. 팀 화면(tenant-web)에서는 팀 헤더 아래 이것만 쓴다 */
+export function SideMenu() {
   // 제목 옆 ☆ 로 고른 화면을 메뉴 맨 위에 모은다 (고른 순서대로)
   const allItems = MENU.flatMap((section) => section.items)
   const favoriteItems = useFavorites().flatMap((path) => allItems.filter((item) => item.to === path))
   const menu = favoriteItems.length > 0 ? [{ group: '즐겨찾기', items: favoriteItems }, ...MENU] : MENU
 
+  return (
+    <aside className="w-48 shrink-0 overflow-y-auto border-r border-line bg-[#f7f9fc] py-3">
+      {menu.map((section) => (
+        <div key={section.group} className="mb-3">
+          <div className="px-4 py-1.5 text-[11px] font-bold tracking-wide text-ink/45">{section.group}</div>
+          {section.items.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) =>
+                `block px-6 py-1.5 text-[13px] ${
+                  isActive ? 'bg-brand/10 font-bold text-brand' : 'text-ink/80 hover:bg-black/[0.03]'
+                }`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
+      ))}
+    </aside>
+  )
+}
+
+export default function AppLayout() {
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-14 shrink-0 items-center border-b border-line bg-white px-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
@@ -69,26 +95,7 @@ export default function AppLayout() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="w-48 shrink-0 overflow-y-auto border-r border-line bg-[#f7f9fc] py-3">
-          {menu.map((section) => (
-            <div key={section.group} className="mb-3">
-              <div className="px-4 py-1.5 text-[11px] font-bold tracking-wide text-ink/45">{section.group}</div>
-              {section.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) =>
-                    `block px-6 py-1.5 text-[13px] ${
-                      isActive ? 'bg-brand/10 font-bold text-brand' : 'text-ink/80 hover:bg-black/[0.03]'
-                    }`
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              ))}
-            </div>
-          ))}
-        </aside>
+        <SideMenu />
         <main className="min-w-0 flex-1 overflow-auto px-5 pb-6">
           <Outlet />
         </main>

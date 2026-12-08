@@ -138,11 +138,8 @@ function UsersPage({ title, sections = [] }) {
 
   return (
     <AdminScreen sections={sections}>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-base font-bold text-ink">{title}</h1>
-          <p className="mt-1 text-[13px] text-tool">이메일 가입과 소셜 가입 회원을 함께 봅니다.</p>
-        </div>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <h1 className="text-base font-bold text-ink">{title}</h1>
         <button
           type="button"
           onClick={() => setFormOpen(true)}

@@ -10,6 +10,7 @@ import {
   unassignEmployee,
 } from './membershipApi.js'
 import { buildRows } from './membershipRows.js'
+import PageHeader from './PageHeader.jsx'
 
 /**
  * 멤버쉽 초대하기.
@@ -74,7 +75,6 @@ const cellButton = 'inline-flex h-6 items-center rounded border border-line bg-w
 /** 미배정 직원 상태와 같은 회색 계열 */
 const cellUnassignedButton = 'inline-flex h-6 items-center rounded border border-tool/40 bg-label px-1.5 text-[11px] font-medium text-tool hover:bg-line disabled:opacity-50'
 const cellBrandButton = 'inline-flex h-6 items-center rounded border border-brand/40 bg-brand/10 px-1.5 text-[11px] font-medium text-brand hover:bg-brand/20 disabled:opacity-50'
-const orangeButton = 'inline-flex h-7 items-center rounded border border-check/40 bg-orange-50 px-2.5 text-xs font-semibold text-check hover:bg-orange-100 disabled:opacity-50'
 const cellOrangeButton = 'inline-flex h-6 items-center rounded border border-check/40 bg-orange-50 px-1.5 text-[11px] font-semibold text-check hover:bg-orange-100 disabled:opacity-50'
 
 function FilterRadio({ checked, label, count, onSelect }) {
@@ -406,90 +406,79 @@ function InvitePage() {
 
   return (
     <div className="flex min-h-full flex-col bg-white text-ink">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
-        <h1 className="text-base font-bold">초대하기</h1>
-        <div className="grid justify-items-end gap-2">
-          <p className="text-[11px] text-tool">멤버쉽 &gt; 초대하기</p>
-          <div className="flex gap-1">
-            <button type="button" disabled={!ready || busy} onClick={() => setPanel({ kind: 'invite', employeeId: null })} className={orangeButton}>
-              초대 메일 보내기
-            </button>
-            <button type="button" disabled={!ready || busy} onClick={() => setPanel({ kind: 'assign', employeeId: null, userId: null })} className={solidButton}>
-              + 배정하기
-            </button>
-          </div>
-        </div>
-      </div>
+      <PageHeader title="초대하기" path={['멤버쉽', '초대하기']}>
+        <button type="button" disabled={!ready || busy} onClick={() => setPanel({ kind: 'assign', employeeId: null, userId: null })} className="flex h-7 shrink-0 items-center whitespace-nowrap rounded-[3px] border border-brand/40 bg-brand/10 px-2.5 text-[12.5px] font-semibold text-brand hover:bg-brand/20 disabled:cursor-not-allowed disabled:opacity-50">
+          가입자 배정
+        </button>
+        <button type="button" disabled={!ready || busy} onClick={() => setPanel({ kind: 'invite', employeeId: null })} className="flex h-7 shrink-0 items-center whitespace-nowrap rounded-[3px] border border-check/40 bg-orange-50 px-2.5 text-[12.5px] font-semibold text-check hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50">
+          초대 메일 보내기
+        </button>
+      </PageHeader>
 
       {alert ? (
-        <div className={`border-b px-4 py-2 text-xs ${alert.tone === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-700'}`}>
+        <div className={`border-b py-2 text-xs ${alert.tone === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-700'}`}>
           {alert.text}
         </div>
       ) : null}
 
-      <div className="flex gap-1 border-b border-line px-4 py-2">
-        <button
-          type="button"
-          onClick={() => showView('employee')}
-          className={view === 'employee' ? solidButton : lineButton}
-        >
-          직원 {source.totalElements}
-        </button>
-        <button
-          type="button"
-          onClick={() => showView('member')}
-          className={view === 'member' ? solidButton : lineButton}
-        >
-          가입자 {memberCounts.all}
-        </button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-4 border-b border-line bg-label px-4 py-2">
-        <span className="text-xs font-semibold text-tool">상태</span>
-        {filters.map((item) => (
-          <FilterRadio
-            key={item.key}
-            checked={filter === item.key}
-            label={item.label}
-            count={counts[item.key]}
-            onSelect={() => setFilter(item.key)}
-          />
-        ))}
-      </div>
-
-      <div className="flex items-center justify-between px-4 py-2">
-        <p className="text-xs font-bold">
-          {view === 'employee' ? '직원' : '가입자'} {ready ? visibleRows.length : 0}건
-        </p>
-        {view === 'employee' && ready ? (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className={lineButton}
-              disabled={busy || employeePage <= 0}
-              onClick={() => setEmployeePage((current) => Math.max(0, current - 1))}
-            >
-              이전
-            </button>
-            <span className="text-xs text-tool">{employeeRange}</span>
-            <button
-              type="button"
-              className={lineButton}
-              disabled={busy || source.totalPages === 0 || employeePage + 1 >= source.totalPages}
-              onClick={() => setEmployeePage((current) => current + 1)}
-            >
-              다음
-            </button>
+      <div className="mt-1.5 border-y border-t-ink/70 border-b-line">
+        <div className="flex min-h-9 flex-wrap border-b border-line">
+          <div className="flex w-32 shrink-0 items-center justify-center border-r border-line bg-label text-[12.5px] font-bold">구분</div>
+          <div className="flex flex-1 flex-wrap items-center gap-4 px-2 py-1">
+            <FilterRadio checked={view === 'employee'} label="직원" count={source.totalElements} onSelect={() => showView('employee')} />
+            <FilterRadio checked={view === 'member'} label="가입자" count={memberCounts.all} onSelect={() => showView('member')} />
           </div>
-        ) : null}
-        {phase === 'error' ? (
-          <button type="button" className={lineButton} onClick={() => { setAlert(null); setPhase('loading'); setLoadKey((value) => value + 1) }}>
-            다시 불러오기
-          </button>
-        ) : null}
+        </div>
+        <div className="flex min-h-9 flex-wrap">
+          <div className="flex w-32 shrink-0 items-center justify-center border-r border-line bg-label text-[12.5px] font-bold">상태</div>
+          <div className="flex flex-1 flex-wrap items-center gap-4 px-2 py-1">
+            {filters.map((item) => (
+              <FilterRadio
+                key={item.key}
+                checked={filter === item.key}
+                label={item.label}
+                count={counts[item.key]}
+                onSelect={() => setFilter(item.key)}
+              />
+            ))}
+          </div>
+        </div>
       </div>
 
-      <div className="px-4 pb-6">
+      <div className="mt-4 mb-1.5 flex items-end">
+        <h2 className="whitespace-nowrap text-[16px] font-extrabold">{view === 'employee' ? '직원 목록' : '가입자 목록'}</h2>
+        <span className="ml-2 whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 text-[12px] font-bold text-orange-500">{ready ? visibleRows.length : 0}건</span>
+        <div className="ml-auto flex items-center gap-2">
+          {view === 'employee' && ready ? (
+            <>
+              <button
+                type="button"
+                className={lineButton}
+                disabled={busy || employeePage <= 0}
+                onClick={() => setEmployeePage((current) => Math.max(0, current - 1))}
+              >
+                이전
+              </button>
+              <span className="text-xs text-tool">{employeeRange}</span>
+              <button
+                type="button"
+                className={lineButton}
+                disabled={busy || source.totalPages === 0 || employeePage + 1 >= source.totalPages}
+                onClick={() => setEmployeePage((current) => current + 1)}
+              >
+                다음
+              </button>
+            </>
+          ) : null}
+          {phase === 'error' ? (
+            <button type="button" className={lineButton} onClick={() => { setAlert(null); setPhase('loading'); setLoadKey((value) => value + 1) }}>
+              다시 불러오기
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      <div>
         <table className="w-full min-w-[760px] border-collapse text-xs">
           <thead>
             {view === 'employee' ? (

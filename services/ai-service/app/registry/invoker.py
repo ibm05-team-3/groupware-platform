@@ -26,6 +26,7 @@ class ToolResult(BaseModel):
     confirmation_id: UUID | None = None
     cards: list[dict[str, Any]] = Field(default_factory=list)
     reason: str | None = None
+    answer: str | None = Field(default=None, min_length=1, max_length=1500)
     need_info: bool = False
     ignored_content_count: int = Field(default=0, ge=0)
 

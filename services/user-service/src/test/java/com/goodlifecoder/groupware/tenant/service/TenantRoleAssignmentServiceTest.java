@@ -1,5 +1,6 @@
 package com.goodlifecoder.groupware.tenant.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -44,7 +45,7 @@ class TenantRoleAssignmentServiceTest {
         when(tenantRoles.existsByIdUserIdAndIdTenantIdAndIdRole(MEMBER_ID, TENANT_ID, "hr_drafter")).thenReturn(false);
         when(tenantRoles.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.grant(CALLER_ID, TENANT_ID, PERMISSIONS, MEMBER_ID.toString(), "hr_drafter");
+        assertThat(service.grant(CALLER_ID, TENANT_ID, PERMISSIONS, MEMBER_ID.toString(), "hr_drafter")).isTrue();
 
         verify(tenantRoles).saveAndFlush(org.mockito.ArgumentMatchers.<UserTenantRoleEntity>argThat(assignment ->
                 assignment.getId().equals(new UserTenantRoleId(MEMBER_ID, TENANT_ID, "hr_drafter"))));
@@ -57,7 +58,7 @@ class TenantRoleAssignmentServiceTest {
         when(memberships.findByIdUserIdAndIdTenantId(MEMBER_ID, TENANT_ID)).thenReturn(Optional.of(member(false)));
         when(tenantRoles.existsByIdUserIdAndIdTenantIdAndIdRole(MEMBER_ID, TENANT_ID, "hr_drafter")).thenReturn(true);
 
-        service.grant(CALLER_ID, TENANT_ID, PERMISSIONS, MEMBER_ID.toString(), "hr_drafter");
+        assertThat(service.grant(CALLER_ID, TENANT_ID, PERMISSIONS, MEMBER_ID.toString(), "hr_drafter")).isFalse();
 
         verify(tenantRoles, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
     }
@@ -69,7 +70,7 @@ class TenantRoleAssignmentServiceTest {
         UserTenantRoleId id = new UserTenantRoleId(MEMBER_ID, TENANT_ID, "hr_drafter");
         when(tenantRoles.existsById(id)).thenReturn(true);
 
-        service.revoke(CALLER_ID, TENANT_ID, PERMISSIONS, MEMBER_ID.toString(), "hr_drafter");
+        assertThat(service.revoke(CALLER_ID, TENANT_ID, PERMISSIONS, MEMBER_ID.toString(), "hr_drafter")).isTrue();
 
         verify(tenantRoles).deleteById(id);
     }

@@ -11,6 +11,28 @@ const MY_LINKS = [
   { to: '/my/settings', label: '계정 설정' },
 ]
 
+const SECTION_LINKS = [
+  { href: '#features', label: '기능' },
+  { href: '#linky', label: '링키' },
+  { href: '#start', label: '시작' },
+  { href: '#faq', label: '질문' },
+]
+
+/** 랜딩의 구역으로 이동한다. 홈에서만 보여 준다. */
+function SectionLinks({ className = '' }) {
+  const linkClass = 'rounded-lg px-2 py-1.5 text-sm font-medium whitespace-nowrap text-ink hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-3'
+
+  return (
+    <nav aria-label="소개" className={className}>
+      {SECTION_LINKS.map((item) => (
+        <a key={item.href} href={item.href} className={linkClass}>
+          {item.label}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
 /** 선택한 메뉴와 그 외 메뉴의 글자색과 배경을 가른다. */
 function linkClass(isActive) {
   return `rounded-lg px-2 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-3 ${
@@ -128,21 +150,27 @@ function AuthButtons() {
 /** 상단 메뉴. 세션이 확정되기 전에는 로그인 버튼을 그리지 않는다. */
 function Header() {
   const session = useSession()
+  const location = useLocation()
+  const home = location.pathname === '/'
 
   return (
-    <header className="border-b border-line bg-label">
+    <header className={`bg-label ${home ? '' : 'border-b border-line'}`}>
       <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-8 md:px-12">
-        <NavLink
-          to="/"
-          end
-          className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-        >
-          <span className="font-logo text-lg font-bold tracking-wide text-brand">GROUPWARE</span>
-        </NavLink>
+        <div className="flex min-w-0 items-center gap-2">
+          <NavLink
+            to="/"
+            end
+            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            <span className="font-logo text-lg font-bold tracking-wide text-brand">GROUPWARE</span>
+          </NavLink>
+          {home && <SectionLinks className="ml-2 hidden items-center gap-1 md:flex" />}
+        </div>
         <nav aria-label="메뉴" className="flex items-center gap-1">
           {session.status === 'ready' && (session.authenticated ? <MyMenu /> : <AuthButtons />)}
         </nav>
       </div>
+      {home && <SectionLinks className="flex gap-1 overflow-x-auto px-4 pb-3 md:hidden" />}
     </header>
   )
 }

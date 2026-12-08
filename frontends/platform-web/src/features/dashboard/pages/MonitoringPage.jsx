@@ -153,11 +153,8 @@ function MonitoringPage({title, sections = []}) {
 
     return (
         <AdminScreen sections={sections}>
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <h1 className="text-base font-bold text-ink">{title}</h1>
-                    <p className="mt-1 text-[13px] text-tool">서비스 상태와 요청 지표 요약</p>
-                </div>
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <h1 className="text-base font-bold text-ink">{title}</h1>
                 <a
                     href={GRAFANA_URL}
                     target="_blank"

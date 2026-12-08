@@ -1,0 +1,58 @@
+# GP-66 운영 레지스트리 분류 케이스. 실제 업무 데이터 없이 테스트한다.
+- id: GP66-01
+  question: 명세서 어디서 보내?
+  route: /payroll/payslips
+  capability: sitemap.search
+  path: /payroll/payslips
+- id: GP66-02
+  question: 급여 체계는 어디서 만들어?
+  route: /payroll/assignments
+  capability: sitemap.search
+  path: /payroll/structures
+- id: GP66-03
+  question: 내 급여명세서는 어디 있어?
+  route: /payroll
+  capability: sitemap.search
+  path: /payroll/my-payslips
+- id: GP66-04
+  question: 연차 신청 화면 어디 있어?
+  route: /attendance/leaves
+  capability: sitemap.search
+  path: /approvals/new
+- id: GP66-05
+  question: 내 근태 달력은 어떻게 들어가?
+  route: /attendance
+  capability: sitemap.search
+  path: /attendance/me
+- id: GP66-06
+  question: 결재선 설정 메뉴 찾아줘
+  route: /approvals/inbox
+  capability: sitemap.search
+  path: /approvals/lines
+- id: GP66-07
+  question: 새 결재 작성은 어디서 해?
+  route: /approvals/inbox
+  capability: sitemap.search
+  path: /approvals/new
+- id: GP66-08
+  question: 직원 초대 어디서 해?
+  route: /iam/permissions
+  capability: sitemap.search
+  path: /iam
+- id: GP66-09
+  question: 역할 배정 메뉴가 어디야?
+  route: /iam
+  capability: sitemap.search
+  path: /iam/permissions
+- id: GP66-10
+  question: 명세서 발송해줘
+  route: /payroll/payslips
+  capability: payroll.go_payslip_send
+- id: GP66-11
+  question: 11월 급여 정산 확정해줘
+  route: /payroll/runs
+  capability: payroll.go_run_confirm
+- id: GP66-12
+  question: 식대 항목 새로 만들어줘
+  route: /payroll/structures
+  capability: payroll.go_pay_policy

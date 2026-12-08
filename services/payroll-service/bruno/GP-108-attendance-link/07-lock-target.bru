@@ -1,0 +1,24 @@
+meta {
+  name: ① 잠금 → ②
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{atRunId}}/steps/TARGET/lock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{atVer}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq ATTENDANCE
+}
+
+tests {
+  bru.setVar('atVer', res.body.version);
+}

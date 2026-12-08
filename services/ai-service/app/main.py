@@ -1,6 +1,7 @@
-"""[앱] uvicorn → 공개 health·기존 호환 API·인증 chat·MCP 마운트를 구성한다.
+"""[앱] uvicorn → 공개 health·prometheus·기존 호환 API·인증 chat·MCP 마운트를 구성한다.
 
-lifespan은 설정·JWT·DB·Eureka와 MCP 수명을 관리한다. health 이외의 등록 경로는 JWT를 검증한다.
+lifespan은 설정·JWT·DB·Eureka와 MCP 수명을 관리한다. health와 prometheus는 인증 없이 연다.
+그 외 등록 경로는 JWT를 검증한다.
 """
 
 from collections.abc import AsyncIterator
@@ -26,6 +27,7 @@ from app.engine.memory_store import RedisMemoryStore
 from app.engine.summarizer import LlmSummarizer, NoopSummarizer
 from app.errors import install_handlers
 from app.eureka import register as register_eureka
+from app.metrics import RequestMetrics, prometheus_metrics
 from app.privacy import load_masker
 from app.registry import load_registry
 from app.models import ComplianceReport, TaskRequest, TaskResponse
@@ -102,6 +104,7 @@ def create_app() -> FastAPI:
     application.state.mcp = create_mcp_server()
     mcp_asgi = application.state.mcp.streamable_http_app(transport_security=transport_security, stateless_http=True)
     application.add_api_route("/health", health, methods=["GET"])
+    application.add_api_route("/actuator/prometheus", prometheus_metrics, methods=["GET"])
     application.add_api_route("/tasks", create_task, methods=["POST"], response_model=TaskResponse,
                               dependencies=[Depends(require_context)])
     application.add_api_route("/compliance/reports", create_report, methods=["POST"], response_model=ComplianceReport,
@@ -110,6 +113,7 @@ def create_app() -> FastAPI:
     application.include_router(sessions.router)
     application.include_router(confirmations.router)
     application.mount("/", McpJwtMiddleware(mcp_asgi, lambda: application.state.auth))
+    application.add_middleware(RequestMetrics)
     return application
 
 

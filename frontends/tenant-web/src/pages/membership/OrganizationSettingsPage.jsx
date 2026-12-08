@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { appUrl, tenantSlug } from '../../tenantHost'
 import { deleteTenant, listTenants, MembershipApiError } from './membershipApi'
+import PageHeader from './PageHeader.jsx'
 
 /**
  * 멤버쉽의 테넌트 설정.
@@ -77,12 +78,9 @@ function OrganizationSettingsPage() {
 
   return (
     <div className="flex min-h-full flex-col bg-white text-ink">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
-        <h1 className="text-base font-bold">테넌트 설정</h1>
-        <p className="text-[11px] text-tool">테넌트 &gt; 테넌트 설정</p>
-      </div>
+      <PageHeader title="테넌트 설정" path={['테넌트', '테넌트 설정']} />
 
-      <section className="px-4 pb-6">
+      <section className="pb-6">
         <h2 className="mb-1.5 mt-4 text-base font-extrabold">테넌트 기본 정보</h2>
         {tenant ? null : (
           <p className={`mb-1.5 text-[11px] ${loadError ? 'text-rose-700' : 'text-tool'}`}>{loadError || '불러오는 중'}</p>
@@ -99,7 +97,7 @@ function OrganizationSettingsPage() {
         </dl>
       </section>
 
-      <section className="px-4 pb-6">
+      <section className="pb-6">
         <h2 className="mb-1.5 mt-2 text-base font-extrabold">테넌트 삭제</h2>
         <p className="mb-1.5 text-[11px] text-tool">주소 이름을 다시 입력하면 삭제할 수 있습니다. 테넌트 행과 주소 이름은 남고, 입장만 막힙니다.</p>
         <div className="grid min-w-0 grid-cols-[5.5rem_1fr] border-t border-ink/70 xl:grid-cols-[7.5rem_1fr]">
