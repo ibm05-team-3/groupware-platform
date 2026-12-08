@@ -42,18 +42,18 @@ export function appUrl(path, page) {
   return `${protocol}//${host}${port}${suffix}`
 }
 
-/** 고른 테넌트의 조직원 화면. */
+/** 고른 테넌트 주소의 루트. */
 export function tenantHomeUrl(slug, page) {
   const protocol = page.protocol || 'http:'
   const hostname = normalize(page.hostname)
   const port = page.port ? `:${page.port}` : ''
   if (devHost(hostname)) {
-    return `${protocol}//${slug}.${DEV_DOMAIN}${port}/members`
+    return `${protocol}//${slug}.${DEV_DOMAIN}${port}/`
   }
   if (prodTenantHost(hostname)) {
-    return `${protocol}//${slug}.${PROD_APEX}/members`
+    return `${protocol}//${slug}.${PROD_APEX}/`
   }
-  return '/members'
+  return '/'
 }
 
 /** 테넌트 주소의 slug. 회원 화면 자체는 빈 문자열이다. */

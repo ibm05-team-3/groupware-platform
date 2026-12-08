@@ -73,7 +73,8 @@ function SubdomainApp() {
             <Route path="permissions" element={<PermissionAssignPage />} />
             <Route path="organization" element={<OrganizationSettingsPage />} />
           </Route>
-          <Route path="*" element={<SubdomainPage />} />
+          <Route path="/" element={<SubdomainPage />} />
+          <Route path="*" element={null} />
         </Routes>
       </main>
       </AiDock>
