@@ -1,5 +1,14 @@
 
 name: payroll.get_runs
+table:
+  columns:
+    - {key: payMonth, label: 귀속월}
+    - {key: name, label: 정산명}
+    - {key: runType, label: 구분, values: {REGULAR: 정기, EXTRA: 추가}}
+    - {key: payDate, label: 지급일}
+    - {key: status, label: 상태, values: {TARGET: 대상 확인, ATTENDANCE: 근태 반영, REVIEW: 금액 검토, CONFIRMED: 확정, SENT: 발송}}
+    - {key: headcount, label: 인원, format: number}
+    - {key: totalNet, label: 실지급액, format: won}
 description: 급여 담당자가 귀속월이나 연도로 급여 정산 목록과 현재 진행 단계를 조회한다
 kind: python
 handler: app.domains.payroll.tools:get_runs

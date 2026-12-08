@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from app.auth.context import RunContext
 from app.config import Settings
 from app.engine.intent import CandidateBatch, ClassifierOutput, Intent, normalize_intent
-from app.llm import get_chat_model
+from app.llm import get_chat_model, log_llm_error
 
 SYSTEM_PROMPT = (Path(__file__).parent / "prompts" / "classify.md").read_text(encoding="utf-8")
 MEMORY_RECENT_MESSAGES = 6
@@ -62,7 +62,8 @@ async def classify(payload: dict[str, Any], ctx: RunContext, candidates: Candida
         model = get_chat_model(model=settings.llm_model_classify.strip() or settings.gemini_model,
                                max_retries=0).with_structured_output(ClassifierOutput, method="json_schema")
         messages = build_messages(payload, ctx, candidates)
-    except Exception:
+    except Exception as exc:
+        log_llm_error("CLASSIFY", exc)
         return fallback, "LLM_ERROR"
     for attempt in range(2):
         # 1) DB 횟수 저장 실패는 LLM 오류로 숨기지 않는다. 실제 요청 직전에 한 번 증가한다.
@@ -78,6 +79,7 @@ async def classify(payload: dict[str, Any], ctx: RunContext, candidates: Candida
             messages = [*messages, ("human", "지정된 구조화 형식을 지켜 다시 분류하세요. 후보 밖 이름은 출력하지 마세요.")]
         except TimeoutError:
             return fallback, "CLASSIFY_TIMEOUT"
-        except Exception:
+        except Exception as exc:
+            log_llm_error("CLASSIFY", exc)
             return fallback, "LLM_ERROR"
     return fallback, "CLASSIFY_INVALID"

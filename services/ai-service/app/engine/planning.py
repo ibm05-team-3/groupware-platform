@@ -15,7 +15,7 @@ from app.auth.context import RunContext
 from app.config import Settings
 from app.engine.classification import bounded_memory
 from app.engine.runner import private_value
-from app.llm import get_chat_model
+from app.llm import get_chat_model, log_llm_error
 
 PROMPT = (Path(__file__).parent / "prompts/plan.md").read_text(encoding="utf-8")
 
@@ -88,7 +88,8 @@ async def generate(payload: dict[str, Any], ctx: RunContext, settings: Settings)
         messages = build_messages(payload, ctx)
         model = get_chat_model(model=settings.llm_model_plan.strip() or settings.gemini_model,
                                max_retries=0).with_structured_output(PlanOutput, method="json_schema")
-    except Exception:
+    except Exception as exc:
+        log_llm_error("PLAN", exc)
         return None, "LLM_ERROR"
     for attempt in range(2):
         await ctx.trace.increment_llm_calls()
@@ -103,7 +104,8 @@ async def generate(payload: dict[str, Any], ctx: RunContext, settings: Settings)
             continue
         except TimeoutError:
             return None, "PLAN_TIMEOUT"
-        except Exception:
+        except Exception as exc:
+            log_llm_error("PLAN", exc)
             return None, "LLM_ERROR"
         try:
             return validate_plan(output, set(payload["intent"].get("capabilities", [])), ctx), None

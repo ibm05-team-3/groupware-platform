@@ -1,6 +1,7 @@
 """[통합 단위] 가짜 모델 → 입력 경계·숫자 근거·대체·안내/카드·값 없는 trace 검증."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -10,7 +11,7 @@ import pytest
 from app.auth import RunContext
 from app.config import Settings
 from app.engine import merger, merging
-from app.engine.execution_answer import execution_answer
+from app.engine.execution_answer import execution_answer, output_table
 from app.engine.merge_validation import validate_answer, visible_values
 from app.registry.loader import Registry
 from app.registry.schemas import ToolDefinition
@@ -89,7 +90,33 @@ class Model:
         return output
 
 
-@pytest.mark.parametrize('kind', ['ANSWER_DIRECT', 'OUT_OF_SCOPE', 'NEED_INFO', 'FALLBACK'])
+async def test_registered_table_formats_only_cards_and_preserves_model_output(monkeypatch):
+    ctx = context()
+    row = result(output={"rows": [
+        {"id": 9, "count": 1234, "amount": 3200000, "kind": "REGULAR"},
+        {"id": 10, "count": 0, "amount": None, "kind": "UNKNOWN"},
+    ]})
+    assert output_table(row, ctx)["columns"] == ["id", "count", "amount", "kind"]
+    original = ctx.registry.tools["sample"]
+    definition = ToolDefinition.model_validate({**original.model_dump(), "table": {"columns": [
+        {"key": "kind", "label": "구분", "values": {"REGULAR": "정기"}},
+        {"key": "amount", "label": "금액", "format": "won"},
+        {"key": "count", "label": "건수", "format": "number"},
+    ]}})
+    ctx.registry.tools["sample"] = definition
+    model = AsyncMock(return_value=(None, "NO_LLM"))
+    monkeypatch.setattr(merging, "generate", model)
+    result_payload = await merger.run(payload(row), ctx)
+    assert result_payload["merged_cards"] == [{
+        "type": "table", "columns": ["구분", "금액", "건수"],
+        "rows": [{"구분": "정기", "금액": "3,200,000원", "건수": "1,234"},
+                 {"구분": "UNKNOWN", "금액": "", "건수": "0"}],
+    }]
+    model_rows = json.loads(model.await_args.args[0]["tool_results"][0]["output"])["rows"]
+    assert model_rows[0]["amount"] == 3200000 and model_rows[0]["kind"] == "REGULAR"
+
+
+@pytest.mark.parametrize('kind', ['OUT_OF_SCOPE', 'NEED_INFO', 'FALLBACK'])
 async def test_non_capability_never_calls_model(monkeypatch, kind):
     model = Model()
     monkeypatch.setattr(merging, 'get_chat_model', lambda **kw: model)

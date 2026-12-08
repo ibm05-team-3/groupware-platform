@@ -37,7 +37,7 @@ def test_second_question_receives_first_turn_and_same_seven_steps(chat_client, i
     assert seen[1]["recent"][0] == {"role": "USER", "content": "첫 질문"}
     assert seen[1]["recent"][1]["role"] == "ASSISTANT"
     assert sum(name == "step" for name, _ in second) == 7
-    assert second[-1][1]["status"] == "SUCCESS"
+    assert second[-1][0] == "done" and second[-1][1]["status"] == "FAILED"
 
 
 def test_summary_updates_and_memory_reads_are_scoped(database, tenant_ids):

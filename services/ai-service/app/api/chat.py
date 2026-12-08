@@ -22,7 +22,7 @@ from app.engine.graph import run_graph
 from app.engine.intent import OUT_OF_SCOPE_ANSWER
 from app.engine.memory_store import Turn
 from app.engine.runner import private_value
-from app.engine.execution_answer import execution_answer
+from app.engine.execution_answer import FAILED_ANSWER, execution_answer
 from app.trace import TraceRecorder
 
 router = APIRouter(prefix="/ai")
@@ -44,7 +44,7 @@ async def chat(body: ChatRequest, request: Request,
     - 에러: 400 VALIDATION_FAILED / 401 AUTHENTICATION_REQUIRED / 403 ACCESS_DENIED
       / 404 SESSION_NOT_FOUND / 503 SERVICE_UNAVAILABLE. 스트림 오류: ENGINE_FAILED 또는 SERVICE_UNAVAILABLE
     - 처리: JWT 주체 → 마스킹 → 대화·질문·run commit → 분류 포함 graph/trace → 답변 commit → done
-    - 종료: NEED_INFO는 되묻기, OUT_OF_SCOPE는 REJECTED, 실행 작업 전부 실패는 FAILED(done), 그 외 SUCCESS
+    - 종료: NEED_INFO는 되묻기, OUT_OF_SCOPE는 REJECTED, 분류·직접 답변 실패나 실행 결과 없음은 FAILED(done)
     """
     db, masker = request.app.state.db, request.app.state.masker
     ctx.run_id = uuid4()
@@ -75,11 +75,7 @@ async def chat(body: ChatRequest, request: Request,
                        "memory": memory.payload(), "_memory_stats": memory.stats()}
             async for progress in run_graph(payload, ctx):
                 yield event("step", progress)
-            summary = " ".join(masked.text.split())
-            if len(summary) > 100:
-                summary = summary[:100] + "…"
-            answer = "아직 준비 중인 기능입니다: " + summary
-            final_status = "SUCCESS"
+            answer, final_status = FAILED_ANSWER, "FAILED"
             cards = []
             intent = payload["intent"]
             if intent["kind"] == "NEED_INFO":
@@ -90,7 +86,7 @@ async def chat(body: ChatRequest, request: Request,
                 # Merger가 검증·조립한 마스킹 최종 문장/카드를 기존 표시·저장 경로로 전달한다.
                 answer, final_status, cards = payload['merged_answer'], payload['merged_status'], payload['merged_cards']
             elif payload.get("results"):
-                answer, final_status, cards = execution_answer(payload["results"])
+                answer, final_status, cards = execution_answer(payload["results"], ctx)
             answer, cards = private_value(answer, ctx), private_value(cards, ctx)
             display = private_value(answer, ctx, restore=True)
             for offset in range(0, len(display), 12):

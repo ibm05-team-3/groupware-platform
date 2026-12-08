@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from app.engine import classifier, dispatcher
+from app.engine.execution_answer import FAILED_ANSWER
 from app.registry import ToolResult
 from app.registry.loader import Registry
 from app.registry.schemas import SubResult, AgentDefinition
@@ -75,7 +76,7 @@ def test_execution_sse_contract(harness, monkeypatch, caplog, mode):
     names = [name for name, _ in events]
     assert names.count("step") == 7 and names[-1] == "done" and "error" not in names
     expected_status = ("NEED_INFO" if mode == "need_info" else
-                       "FAILED" if mode in ("all_failed", "two_failed") else "SUCCESS")
+                       "FAILED" if mode in ("all_failed", "two_failed", "no_tasks") else "SUCCESS")
     assert events[-1][1]["status"] == harness.records[0].final_status == expected_status
     assert captured[-1][0] == "ASSISTANT"
     answer = "".join(data["text"] for name, data in events if name == "delta")
@@ -84,7 +85,7 @@ def test_execution_sse_contract(harness, monkeypatch, caplog, mode):
     if mode == "two_failed":
         assert "sample:" in answer and "other:" in answer
     if mode == "no_tasks":
-        assert answer == "아직 준비 중인 기능입니다: 홍길동 질문"
+        assert answer == FAILED_ANSWER
     cards = [v for name, v in events if name == "card"]
     if mode in ("table", "partial_failed"):
         assert cards[0]["type"] == "table" and cards[0]["rows"] == [{"name": "홍길동"}]

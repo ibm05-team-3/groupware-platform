@@ -1,5 +1,11 @@
 
 name: payroll.list_my_payslips
+table:
+  columns:
+    - {key: payMonth, label: 귀속월}
+    - {key: runType, label: 구분, values: {REGULAR: 정기, EXTRA: 추가}}
+    - {key: payDate, label: 지급일}
+    - {key: totalNet, label: 실지급액, format: won}
 description: 내 급여명세서 목록 또는 귀속월을 지정해 공개된 내 명세서와 실지급액을 조회한다
 kind: python
 handler: app.domains.payroll.tools:list_my_payslips

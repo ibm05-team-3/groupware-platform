@@ -56,3 +56,13 @@
   question: 식대 항목 새로 만들어줘
   route: /payroll/structures
   capability: payroll.go_pay_policy
+- id: GP109-01
+  question: 급여 화면으로 가줘
+  route: /payroll/payslips
+  capability: sitemap.search
+  path: /payroll
+- id: GP109-02
+  question: 급여 정산 화면 열어줘
+  route: /payroll/payslips
+  capability: sitemap.search
+  path: /payroll/runs

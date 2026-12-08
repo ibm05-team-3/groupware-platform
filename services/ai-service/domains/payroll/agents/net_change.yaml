@@ -8,7 +8,7 @@ tools: [payroll.list_my_payslips, payroll.get_my_payslip, payroll.compare_month,
 routes: ["/payroll/my-payslips", "/payroll/my-payslips/**", "/payroll/reports"]
 examples: ["이번 달 실수령 왜 줄었어?", "홍길동 이번 달 급여 왜 늘었어?"]
 input_schema:
-  month: "string?: 기준 귀속월 YYYY-MM. 이번 달·지난달·11월처럼 말한 월도 서울 기준 날짜로 변환한다. 월 표현 자체가 없을 때만 생략"
+  month: "string?: 설명받을 기준 귀속월 YYYY-MM. 이번 달 급여나 11월은 왜 줄었어처럼 기준월을 직접 말할 때만 서울 기준으로 변환한다. 지난달보다·전월 대비처럼 비교 대상만 말하면 생략한다. 생략하면 본인의 최신 공개 명세서를 기준으로 이전 명세서와 비교한다"
   employee_name: "string?: 다른 직원의 실수령 원인을 물을 때 명시된 직원 이름이나 사번만 넣는다. 내·본인 명세서를 물으면 생략"
 output_schema:
   base_month: string

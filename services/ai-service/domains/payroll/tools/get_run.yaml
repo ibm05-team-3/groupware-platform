@@ -1,5 +1,9 @@
 
 name: payroll.get_run
+table:
+  columns:
+    - {key: name, label: 급여 항목}
+    - {key: kind, label: 구분, values: {PAYMENT: 지급, DEDUCTION: 공제}}
 description: 정산 목록이나 현재 화면에서 확인한 정산 ID로 단계와 정산 인원·경고·합계를 조회한다
 kind: http
 request: {service: payroll, method: GET, path: "/payroll/runs/{run_id}"}

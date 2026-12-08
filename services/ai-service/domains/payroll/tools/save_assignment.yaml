@@ -1,5 +1,12 @@
 
 name: payroll.save_assignment
+table:
+  columns:
+    - {key: structureName, label: 급여 체계}
+    - {key: inputMode, label: 입력 방식, values: {MONTHLY: 월급, ANNUAL: 연봉, HOURLY: 시급}}
+    - {key: baseAmount, label: 급여 입력액, format: won}
+    - {key: startDate, label: 적용 시작일}
+    - {key: endDate, label: 적용 종료일}
 description: 직원 ID가 검증된 미배정 직원 한 명의 첫 급여 배정 요청을 확인 카드에 올린다
 kind: python
 handler: app.domains.payroll.tools:save_assignment

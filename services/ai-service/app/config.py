@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     llm_model_plan: str = ""
     llm_model_merge: str = ""
     merge_timeout_seconds: float = Field(default=8.0, gt=0, allow_inf_nan=False)
+    answer_direct_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     merge_max_input_chars: int = Field(default=12000, gt=0)
     plan_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     plan_execution_timeout_seconds: float = Field(default=30.0, gt=0, allow_inf_nan=False)

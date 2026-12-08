@@ -79,8 +79,9 @@ async def own_comparison(tools: ToolInvoker, month: str | None) -> SubResult:
     link = shortcut(f"/payroll/my-payslips/{base_id}", "내 급여명세서")
     previous = next((value for value in months if value < base_month), None)
     if previous is None:
-        return SubResult(status="OK", output={"base_month": base_month, "notice": "비교할 이전 명세서가 없어요."},
-                         cards=[link])
+        notice = "비교할 이전 명세서가 없어요."
+        return SubResult(status="OK", output={"base_month": base_month, "notice": notice},
+                         cards=[link], answer=notice)
 
     # 1) 상세에는 명세서 원본 금액이 있다. 이전 달 말일을 추정하지 않고 공개 목록의 직전 귀속월을 사용한다.
     base = await tools.call("payroll.get_my_payslip", {"payslip_id": base_id})
