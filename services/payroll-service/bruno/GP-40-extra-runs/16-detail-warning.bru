@@ -1,0 +1,21 @@
+meta {
+  name: 상세 — amountMissing 1 (1003)
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.summary.warnings.amountMissing: eq 1
+}
+
+tests {
+  test("EXTRA는 전월 비교 없음", () => expect(res.body.summary.prevTotalNet).to.equal(null));
+  bru.setVar('xVer', res.body.version);
+}

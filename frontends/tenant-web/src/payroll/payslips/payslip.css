@@ -1,0 +1,39 @@
+
+.payslip-admin-list .ag-row.row-current .ag-cell {
+  background-color: color-mix(in srgb, var(--color-check) 11%, var(--color-white));
+}
+
+@page payslip {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  html:has(.payslip-print),
+  body:has(.payslip-print),
+  body:has(.payslip-print) :has(.payslip-print) {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body:has(.payslip-print) :not(.payslip-print):not(.payslip-print *):not(:has(.payslip-print)) {
+    display: none !important;
+  }
+
+  .payslip-print {
+    page: payslip;
+    max-width: none;
+    margin: 0;
+    padding: 12mm;
+    border: 0;
+    font-size: 10pt;
+    print-color-adjust: exact;
+  }
+
+  .payslip-print tr { break-inside: avoid; }
+  .payslip-print .no-print { display: none !important; }
+}

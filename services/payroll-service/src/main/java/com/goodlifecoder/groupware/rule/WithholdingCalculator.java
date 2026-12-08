@@ -49,10 +49,15 @@ public final class WithholdingCalculator {
     long income = MoneyMath.tens(MoneyMath.won(BigDecimal.valueOf(afterChild)
         .multiply(BigDecimal.valueOf(input.withholdingRate(), 2))));
     // 4) 지방소득세에는 10원 미만을 버린 소득세의 10%를 사용한다.
-    long local = MoneyMath.tens(income / 10);
+    long local = localIncomeTax(income);
     return new Result(income, local, child,
         basis + ": " + MoneyMath.amount(tableTax) + "원 − 자녀 공제 " + MoneyMath.amount(child)
             + "원, 0원 하한 × " + input.withholdingRate() + "% = " + MoneyMath.amount(income) + "원",
         MoneyMath.amount(income) + " × 10% = " + MoneyMath.amount(local) + "원");
+  }
+
+  /** 정기와 추가 급여의 지방소득세에 같은 10원 미만 절사를 적용한다. */
+  public static long localIncomeTax(long income) {
+    return MoneyMath.tens(income / 10);
   }
 }

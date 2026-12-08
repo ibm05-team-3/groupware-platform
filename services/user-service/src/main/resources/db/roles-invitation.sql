@@ -1,6 +1,6 @@
 /*
- * 날짜: 2026-12-07
- * 버전: 1.0.7
+ * 날짜: 2026-12-08
+ * 버전: 1.0.9
  * 작성자: 조휘재
  */
 -- 루트 표시는 user_tenant_memberships.is_root 다. 역할 코드는 root 가 아니다.
@@ -39,6 +39,22 @@ VALUES (
     'invited_member',
     'TENANT',
     ARRAY['user:registerInvitedEmployee'],
+    now(),
+    now()
+)
+ON CONFLICT (code) DO UPDATE
+SET scope = EXCLUDED.scope,
+    permissions = (
+        SELECT ARRAY(SELECT DISTINCT p FROM unnest(roles.permissions || EXCLUDED.permissions) AS p)
+    ),
+    updated_at = now();
+
+-- 본사-관리자. 회원 목록을 보고, 테스트 계정을 만들고, 본사 직원에게 본사 역할을 붙이고 바꾸고 뺀다.
+INSERT INTO roles (code, scope, permissions, created_at, updated_at)
+VALUES (
+    'platform_admin',
+    'PLATFORM',
+    ARRAY['user:listUsers', 'user:createTestAccount', 'user:assignPlatformRole'],
     now(),
     now()
 )

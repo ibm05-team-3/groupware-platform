@@ -1,0 +1,21 @@
+meta {
+  name: version
+  type: http
+  seq: 23
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.summary.warnings.amountMissing: eq 0
+  res.body.summary.totalPayment: eq 1900000
+}
+
+tests {
+  bru.setVar('xVer', res.body.version);
+}

@@ -1,0 +1,17 @@
+meta {
+  name: 급여대장 — 추가 급여만
+  type: http
+  seq: 31
+}
+
+get {
+  url: {{baseUrl}}/payroll/reports/ledger?fromMonth={{xMonth}}&toMonth={{xMonth}}&runType=EXTRA
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.total.totalPayment: eq 1900000
+  res.body.total.headcount: eq 3
+}

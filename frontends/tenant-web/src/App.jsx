@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router'
+import { lazy, Suspense } from 'react'
 
 import UserLayout from './components/UserLayout'
 import SubdomainHeader from './components/SubdomainHeader'
@@ -10,6 +11,7 @@ import HelloPage from './pages/HelloPage'
 import MembershipLayout from './pages/membership/MembershipLayout'
 import InvitePage from './pages/membership/InvitePage'
 import PermissionAssignPage from './pages/membership/PermissionAssignPage'
+import OrganizationSettingsPage from './pages/membership/OrganizationSettingsPage'
 import { tenantSlug } from './tenantHost'
 import LoginPage from './pages/user/LoginPage'
 import SignupPage from './pages/user/SignupPage'
@@ -35,7 +37,10 @@ import AdminCalendarPage from './pages/attendance/AdminCalendarPage'
 import HolidayPage from './pages/attendance/HolidayPage'
 
 import PrivacyPolicyPage from './pages/user/PrivacyPolicyPage'
+import TermsPage from './pages/user/TermsPage'
 import AccountSettingsPage from './pages/user/AccountSettingsPage'
+
+const PayrollRoutes = lazy(() => import('./payroll/PayrollRoutes'))
 
 /** 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
 function SubdomainApp() {
@@ -45,8 +50,8 @@ function SubdomainApp() {
       <AiDock>
       <main className="flex min-h-full flex-col">
         <Routes>
-          <Route path="/members" element={<HelloPage title="조직원 관리" />} />
-          <Route path="/payroll" element={<HelloPage title="급여 관리" />} />
+          <Route path="/members" element={<HelloPage title="인사정보관리" />} />
+          <Route path="/payroll/*" element={<Suspense fallback={<p role="status" className="p-4">급여 화면을 불러오는 중…</p>}><PayrollRoutes /></Suspense>} />
           <Route path="/attendance" element={<AttendanceLayout />}>
             <Route index element={<Navigate to="/attendance/me" replace />} />
             <Route path="me" element={<MyCalendarPage />} />
@@ -66,6 +71,7 @@ function SubdomainApp() {
           <Route path="/iam" element={<MembershipLayout />}>
             <Route index element={<InvitePage />} />
             <Route path="permissions" element={<PermissionAssignPage />} />
+            <Route path="organization" element={<OrganizationSettingsPage />} />
           </Route>
           <Route path="*" element={<SubdomainPage />} />
         </Routes>
@@ -150,6 +156,11 @@ function App() {
          * 작성일: 2026-11-24
          */}
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
+        {/**
+         * @author 조휘재
+         * 작성일: 2026-12-07
+         */}
+        <Route path="/terms" element={<TermsPage />} />
         {/**
          * @author 조휘재
          * 작성일: 2026-12-04

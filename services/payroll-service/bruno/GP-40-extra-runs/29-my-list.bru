@@ -1,0 +1,29 @@
+meta {
+  name: 직원 — 내 명세서 목록에 상여
+  type: http
+  seq: 29
+}
+
+get {
+  url: {{baseUrl}}/payroll/my-payslips?year={{xYear}}
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getMyPayslips"]
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const r = res.body.content.find(x => x.payslipId === Number(bru.getVar('xSlip1001')));
+  test("보임", () => expect(r).to.exist);
+  test("runType EXTRA · extraKind BONUS", () => { expect(r.runType).to.equal('EXTRA'); expect(r.extraKind).to.equal('BONUS'); });
+}
+
+docs {
+  로컬 픽스처에서 1001 = Bruno 토큰 사용자.
+}

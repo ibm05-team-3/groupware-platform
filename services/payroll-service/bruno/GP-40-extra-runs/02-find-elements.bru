@@ -1,0 +1,32 @@
+meta {
+  name: 급여 항목 ID 찾기 (직책수당·식대·공제 5개)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const f = (c) => res.body.content.find(r => r.code === c);
+  const need = ['POSITION','MEAL','NATIONAL_PENSION','HEALTH_INSURANCE','EMPLOYMENT_INSURANCE','INCOME_TAX','LOCAL_INCOME_TAX'];
+  test("기본 항목 7개 있음", () => need.forEach(c => expect(f(c), c).to.exist));
+  test("직책수당은 과세 지급, 식대는 비과세 지급", () => {
+    expect(f('POSITION').kind).to.equal('PAYMENT'); expect(f('POSITION').taxable).to.equal(true);
+    expect(f('MEAL').kind).to.equal('PAYMENT'); expect(f('MEAL').taxable).to.equal(false);
+  });
+  bru.setVar('xPosId', f('POSITION').id);
+  bru.setVar('xMealId', f('MEAL').id);
+  bru.setVar('xPensionId', f('NATIONAL_PENSION').id);
+  bru.setVar('xHealthId', f('HEALTH_INSURANCE').id);
+  bru.setVar('xEmpInsId', f('EMPLOYMENT_INSURANCE').id);
+  bru.setVar('xIncomeTaxId', f('INCOME_TAX').id);
+  bru.setVar('xLocalTaxId', f('LOCAL_INCOME_TAX').id);
+}

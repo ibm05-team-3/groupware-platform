@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 대상 다시 불러오기 (EXTRA 미지원)
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/targets/reload
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq NOT_SUPPORTED_FOR_EXTRA
+}
+
+docs {
+  추가 급여는 입력값 보존을 위해 다시 불러오기를 막는다. 포함 체크로 조정.
+}

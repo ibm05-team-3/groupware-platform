@@ -1,0 +1,19 @@
+meta {
+  name: 실패 — 다른 회사가 삭제
+  type: http
+  seq: 36
+}
+
+delete {
+  url: {{baseUrl}}/payroll/runs/{{xRun2Id}}?version={{xRun2Ver}}
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  tenantOverride: random
+}
+
+assert {
+  res.status: eq 404
+}

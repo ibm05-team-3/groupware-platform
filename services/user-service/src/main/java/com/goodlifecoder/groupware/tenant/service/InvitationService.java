@@ -152,7 +152,7 @@ public class InvitationService {
         if (employeeId != null) {
             invitations.clearEmployeeId(tenant.getId(), employeeId);
         }
-        return new TenantResponse(tenant.getName(), tenant.getSlug());
+        return new TenantResponse(tenant.getName(), tenant.getSlug(), tenant.getCreatedAt());
     }
 
     /**

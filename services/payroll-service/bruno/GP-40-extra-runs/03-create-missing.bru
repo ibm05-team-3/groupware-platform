@@ -1,0 +1,27 @@
+meta {
+  name: 실패 — EXTRA 필수값 누락
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs
+  body: json
+  auth: none
+}
+
+body:json {
+  { "runType": "EXTRA", "payMonth": "{{xMonth}}" }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}
+
+tests {
+  const has = (field) => (res.body.errors || []).some(e => e.field === field && e.code === 'REQUIRED');
+  test("extraKind REQUIRED", () => expect(has('extraKind')).to.equal(true));
+  test("payDate REQUIRED", () => expect(has('payDate')).to.equal(true));
+  test("elementIds REQUIRED", () => expect(has('elementIds')).to.equal(true));
+}

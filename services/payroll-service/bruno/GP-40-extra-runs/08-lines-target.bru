@@ -1,0 +1,22 @@
+meta {
+  name: ① 대상 — 1001~1003
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/lines?step=TARGET
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const ids = [1001, 1002, 1003];
+  const rows = res.body.content.filter(l => ids.includes(l.employeeId));
+  test("BRU 배정 체계 직원 3명", () => expect(rows).to.have.length(3));
+  test("모두 포함", () => rows.forEach(l => expect(l.included).to.equal(true)));
+}

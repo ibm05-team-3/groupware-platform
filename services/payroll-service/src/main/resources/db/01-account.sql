@@ -23,15 +23,15 @@
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'payroll_service') THEN
-        CREATE ROLE payroll_service LOGIN PASSWORD 'payroll_local';
-    END IF;
+CREATE ROLE payroll_service LOGIN PASSWORD 'payroll_local';
+END IF;
 END
 $$;
 
 -- 2) 서비스 DB (CREATE DATABASE는 DO 블록 안에서 못 쓰므로 psql \gexec 로 '없을 때만' 실행)
 SELECT 'CREATE DATABASE payroll_service OWNER payroll_service ENCODING ''UTF8'''
-WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'payroll_service')
-\gexec
+    WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'payroll_service')
+    \gexec
 
 -- 3) 다른 계정은 이 DB에 접속 못 하게 (관리자 postgres는 예외)
 REVOKE CONNECT ON DATABASE payroll_service FROM PUBLIC;

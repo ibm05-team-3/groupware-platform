@@ -41,7 +41,7 @@ class AccessTokenAuthenticationTest {
         AccessTokenProvider provider = provider(ecKey());
         String token = provider.issueAccessToken(
                 "user",
-                new AccessTokenClaims(TokenContext.PLATFORM, List.of("user:listMembers"), null));
+                new AccessTokenClaims(TokenContext.PLATFORM, List.of("user:listUsers"), null));
         BearerTokenAuthenticationFilter filter = bearerFilter(provider);
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/internal/user/memberships/1");
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);

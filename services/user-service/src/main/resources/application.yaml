@@ -29,6 +29,16 @@ spring:
       port: 6379
       password: ${REDIS_PASSWORD:1}
 
+  # 퇴사 멤버십 해제는 SPRING_KAFKA_BOOTSTRAP_SERVERS 가 있을 때만 hr.employee.resigned 를 받는다.
+  kafka:
+    listener:
+      missing-topics-fatal: false
+    consumer:
+      group-id: user-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+
   # Gmail SMTP. 앱 비밀번호는 환경변수 MAIL_APP_PASSWORD 이며 커밋하지 않는다.
   mail:
     host: smtp.gmail.com
@@ -86,6 +96,11 @@ app:
     session-cookie-name: session
     oauth-transaction-name: oauth_tx
     oauth-transaction-max-age: 10m
+
+# 본사 모니터링이 읽는 Prometheus. 쿠버네티스는 PROMETHEUS_URL 로 덮는다.
+monitoring:
+  prometheus-url: ${PROMETHEUS_URL:http://localhost:9090}
+  job: ${MONITORING_PROMETHEUS_JOB:spring-services}
 auth:
 
   access-token-key-id: es256-2026
