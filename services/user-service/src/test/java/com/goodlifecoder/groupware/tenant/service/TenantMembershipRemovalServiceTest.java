@@ -48,7 +48,7 @@ class TenantMembershipRemovalServiceTest {
     private static final UUID TARGET_ID = UUID.fromString("00000000-0000-0000-0000-0000000000bb");
     private static final List<String> PERMISSIONS = List.of(TenantMembershipRemovalService.DELETE_PERMISSION);
     private static final String AUTHORIZATION = "Bearer access-token";
-    private static final String HR_URL = "http://hr-service/hr/employees/15/user-id";
+    private static final String HR_URL = "http://hr-service/internal/hr/employees/15/user-id";
 
     private final UserTenantMembershipRepository memberships = org.mockito.Mockito.mock(UserTenantMembershipRepository.class);
     private final UserTenantRoleRepository roles = org.mockito.Mockito.mock(UserTenantRoleRepository.class);

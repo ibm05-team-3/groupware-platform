@@ -122,7 +122,7 @@ public class InvitedEmployeeService {
     /** 받은 Authorization 과 userId 만 실어 보낸다. */
     private ResponseEntity<byte[]> forward(long employeeId, String userId, String authorization) {
         return hrServiceRestClient.put()
-                .uri("/internal/hr/employees/{id}/user-id", employeeId)
+                .uri("/internal/hr/invited-members/employees/{id}/user-id", employeeId)
                 .header(HttpHeaders.AUTHORIZATION, authorization)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(userIdBody(userId))

@@ -47,8 +47,8 @@ public class TenantMembershipRemovalService {
 
     /**
      * 토큰 테넌트에서 userId 의 소속을 지운다.
-     * employeeId 가 있으면 DELETE /hr/employees/{id}/user-id 가 성공한 뒤에 지운다.
-     * 그 호출은 웹의 DELETE /hr-service/hr/employees/{id}/user-id 이고, 받은 Authorization 을 그대로 넘긴다.
+     * employeeId 가 있으면 DELETE /internal/hr/employees/{id}/user-id 가 성공한 뒤에 지운다.
+     * 받은 Authorization 을 그대로 넘긴다.
      * 해제가 실패하면 소속은 남긴다. employeeId 가 없으면 소속만 지운다.
      * 루트 소속은 남긴다.
      */
@@ -88,7 +88,7 @@ public class TenantMembershipRemovalService {
         ResponseEntity<byte[]> response;
         try {
             response = hrServiceRestClient.delete()
-                    .uri("/hr/employees/{id}/user-id", employeeId)
+                    .uri("/internal/hr/employees/{id}/user-id", employeeId)
                     .header(HttpHeaders.AUTHORIZATION, authorization)
                     .exchange((request, exchanged) -> {
                         byte[] body = exchanged.bodyTo(byte[].class);

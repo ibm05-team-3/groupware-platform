@@ -12,6 +12,7 @@ import com.goodlifecoder.groupware.hr.employee.dto.LeavePeriodResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -94,11 +95,26 @@ public class EmployeeInternalController {
         return lookupService.leavePeriods(employeeId, from, to);
     }
 
-    /** user-service: 초대 수락한 계정을 초대에 지정한 직원에 연결 */
-    @PutMapping("/employees/{employeeId}/user-id")
+    /** user-service: 초대 수락한 계정을 초대에 지정한 직원에 연결. 비어 있을 때만 넣는다 */
+    @PutMapping("/invited-members/employees/{employeeId}/user-id")
     @RequirePermission("hr:registerInvitedEmployee")
     public EmployeeUserIdResponse registerInvitedUser(@PathVariable("employeeId") Long employeeId,
                                                       @Valid @RequestBody EmployeeUserIdRequest request) {
         return employeeService.registerInvitedUser(employeeId, request.userId());
+    }
+
+    /** 관리자: 직원에 로그인 계정 연결 (있으면 바꿈) */
+    @PutMapping("/employees/{employeeId}/user-id")
+    @RequirePermission("hr:updateEmployeeUserId")
+    public EmployeeUserIdResponse updateUserId(@PathVariable("employeeId") Long employeeId,
+                                               @Valid @RequestBody EmployeeUserIdRequest request) {
+        return employeeService.updateUserId(employeeId, request.userId());
+    }
+
+    /** 관리자: 직원의 로그인 계정 연결 해제 */
+    @DeleteMapping("/employees/{employeeId}/user-id")
+    @RequirePermission("hr:deleteEmployeeUserId")
+    public EmployeeUserIdResponse deleteUserId(@PathVariable("employeeId") Long employeeId) {
+        return employeeService.deleteUserId(employeeId);
     }
 }

@@ -119,7 +119,7 @@ public class EmployeeAssignmentService {
         if (previousUserId != null) {
             revokeTenantMember(tenantId, previousUserId);
         }
-        ResponseEntity<byte[]> response = exchange(HttpMethod.DELETE, "/hr/employees/{id}/user-id", employeeId, authorization);
+        ResponseEntity<byte[]> response = exchange(HttpMethod.DELETE, "/internal/hr/employees/{id}/user-id", employeeId, authorization);
         if (!response.getStatusCode().is2xxSuccessful()) {
             throw new HrRejectedException(response);
         }
@@ -137,7 +137,7 @@ public class EmployeeAssignmentService {
         ResponseEntity<byte[]> response;
         try {
             response = hrServiceRestClient.put()
-                    .uri("/hr/employees/{id}/user-id", employeeId)
+                    .uri("/internal/hr/employees/{id}/user-id", employeeId)
                     .header(HttpHeaders.AUTHORIZATION, authorization)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(userIdBody(userId))

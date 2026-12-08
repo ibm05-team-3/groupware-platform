@@ -34,7 +34,7 @@ function messageFor(status, code) {
   if (code === 'INVALID_ROLE') return '부여할 수 없는 역할입니다.'
   if (code === 'MAIL_DISABLED') return '지금은 초대 메일을 보낼 수 없습니다.'
   if (code === 'MAIL_SEND_FAILED') return '초대 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.'
-  if (code === 'HR_UNAVAILABLE') return '인사 서비스에 연결하지 못했습니다. 가입은 그대로 두었습니다.'
+  if (code === 'HR_UNAVAILABLE') return '인사 서비스에 연결하지 못했습니다.'
   if (status === 409) return '이미 다른 직원에 연결된 계정이거나 처리할 수 없습니다.'
   if (status === 404) return '대상을 찾지 못했습니다.'
   if (status === 503) return '잠시 후 다시 시도해 주세요.'
