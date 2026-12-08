@@ -31,14 +31,6 @@ function addFailureMessage(status, code) {
   return '가입자를 추가하지 못했습니다.'
 }
 
-/** 화면 확인용 예시 테넌트. */
-const SAMPLE_TENANTS = [
-  { name: '한빛물류', slug: 'hanbit', status: 'ACTIVE', createdAt: '2026-03-02T09:00:00+09:00' },
-  { name: '푸른건설', slug: 'pureun', status: 'ACTIVE', createdAt: '2026-06-18T11:30:00+09:00' },
-  { name: '나래식품', slug: 'narae', status: 'SUSPENDED', createdAt: '2025-11-07T14:10:00+09:00' },
-  { name: '도란마트', slug: 'doran', status: 'ACTIVE', createdAt: '2026-01-15T08:40:00+09:00' },
-]
-
 /** 테넌트를 만든 시각. 없거나 해석할 수 없으면 - 이다. */
 function formatCreatedAt(value) {
   if (!value) return '-'
@@ -56,6 +48,9 @@ function statusLabel(status) {
 
 /** 테넌트 관리. 제목을 문서 제목으로 쓴다. */
 function CustomersPage({ title, sections = [] }) {
+  const [tenants, setTenants] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [selectedTenant, setSelectedTenant] = useState(null)
   const [email, setEmail] = useState('')
   const [formResult, setFormResult] = useState('')
@@ -106,6 +101,33 @@ function CustomersPage({ title, sections = [] }) {
   }, [title])
 
   useEffect(() => {
+    let cancelled = false
+    async function load() {
+      setLoading(true)
+      setLoadError('')
+      try {
+        const response = await fetch(`${BACKEND_API_BASE_URL}/user-service/platform/tenants`, {
+          credentials: 'include',
+        })
+        if (!response.ok) {
+          if (!cancelled) setLoadError('테넌트 목록을 불러오지 못했습니다.')
+          return
+        }
+        const body = await response.json()
+        if (!cancelled) setTenants(Array.isArray(body) ? body : [])
+      } catch {
+        if (!cancelled) setLoadError('테넌트 목록을 불러오지 못했습니다.')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
     if (!selectedTenant) return undefined
     function closeOnEscape(event) {
       if (event.key === 'Escape') closeDialog()
@@ -119,38 +141,45 @@ function CustomersPage({ title, sections = [] }) {
       <div className="mb-4">
         <h1 className="text-base font-bold text-ink">{title}</h1>
       </div>
-      <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-white">
-        <table className="w-full min-w-[40rem] text-left text-[13px]">
-          <thead className="border-b border-line bg-label text-tool">
-            <tr>
-              <th className="px-4 py-2 font-medium">이름</th>
-              <th className="px-4 py-2 font-medium">주소 이름</th>
-              <th className="px-4 py-2 font-medium">상태</th>
-              <th className="px-4 py-2 font-medium">만든 날짜</th>
-              <th className="px-4 py-2 font-medium">액션</th>
-            </tr>
-          </thead>
-          <tbody>
-            {SAMPLE_TENANTS.map((tenant) => (
-              <tr key={tenant.slug} className="border-b border-line last:border-b-0">
-                <td className="px-4 py-3">{tenant.name}</td>
-                <td className="px-4 py-3">{tenant.slug}</td>
-                <td className="px-4 py-3">{statusLabel(tenant.status)}</td>
-                <td className="px-4 py-3 whitespace-nowrap">{formatCreatedAt(tenant.createdAt)}</td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <button
-                    type="button"
-                    className="rounded-lg bg-brand px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-brand-dark"
-                    onClick={() => openTenant(tenant)}
-                  >
-                    가입자 추가
-                  </button>
-                </td>
+      {loading && <p className="mt-4 text-[13px] text-tool">불러오는 중</p>}
+      {loadError !== '' && <p className="mt-4 text-[13px] text-ink">{loadError}</p>}
+      {!loading && loadError === '' && tenants.length === 0 && (
+        <p className="mt-4 text-[13px] text-tool">등록된 테넌트가 없습니다.</p>
+      )}
+      {!loading && loadError === '' && tenants.length > 0 && (
+        <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-white">
+          <table className="w-full min-w-[40rem] text-left text-[13px]">
+            <thead className="border-b border-line bg-label text-tool">
+              <tr>
+                <th className="px-4 py-2 font-medium">이름</th>
+                <th className="px-4 py-2 font-medium">주소 이름</th>
+                <th className="px-4 py-2 font-medium">상태</th>
+                <th className="px-4 py-2 font-medium">만든 날짜</th>
+                <th className="px-4 py-2 font-medium">액션</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {tenants.map((tenant) => (
+                <tr key={tenant.slug} className="border-b border-line last:border-b-0">
+                  <td className="px-4 py-3">{tenant.name}</td>
+                  <td className="px-4 py-3">{tenant.slug}</td>
+                  <td className="px-4 py-3">{statusLabel(tenant.status)}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{formatCreatedAt(tenant.createdAt)}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <button
+                      type="button"
+                      className="rounded-lg bg-brand px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-brand-dark"
+                      onClick={() => openTenant(tenant)}
+                    >
+                      가입자 추가
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {selectedTenant && (
         <div
           className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 px-4"
