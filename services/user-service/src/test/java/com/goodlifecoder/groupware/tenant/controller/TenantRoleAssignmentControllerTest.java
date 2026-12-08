@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 
 import com.goodlifecoder.groupware.security.http.CurrentSessionUser;
 import com.goodlifecoder.groupware.security.http.CurrentSessionUser.Principal;
+import com.goodlifecoder.groupware.security.http.SessionCookieFactory;
+import com.goodlifecoder.groupware.security.service.AuthService;
 import com.goodlifecoder.groupware.security.session.LoginEntrance;
 import com.goodlifecoder.groupware.tenant.service.TenantRoleAssignmentService;
 import com.goodlifecoder.groupware.tenant.service.TenantRoleAssignmentService.InvalidRoleException;
@@ -29,9 +31,11 @@ class TenantRoleAssignmentControllerTest {
     private static final List<String> PERMISSIONS = List.of("user:assignTenantRole");
 
     private final CurrentSessionUser currentSessionUser = mock(CurrentSessionUser.class);
+    private final SessionCookieFactory sessionCookieFactory = mock(SessionCookieFactory.class);
+    private final AuthService authService = mock(AuthService.class);
     private final TenantRoleAssignmentService assignmentService = mock(TenantRoleAssignmentService.class);
-    private final TenantRoleAssignmentController controller =
-            new TenantRoleAssignmentController(currentSessionUser, assignmentService);
+    private final TenantRoleAssignmentController controller = new TenantRoleAssignmentController(
+            currentSessionUser, sessionCookieFactory, authService, assignmentService);
 
     @Test
     void requiresASession() {
@@ -60,6 +64,37 @@ class TenantRoleAssignmentControllerTest {
         assertThat(revoked.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         verify(assignmentService).grant(CALLER_ID, TENANT_ID, PERMISSIONS, MEMBER_ID.toString(), "hr_drafter");
         verify(assignmentService).revoke(CALLER_ID, TENANT_ID, PERMISSIONS, MEMBER_ID.toString(), "hr_drafter");
+        verify(authService, never()).reissueTenantAccess(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void reissuesTheCallerSessionWhenTheirOwnRoleChanges() {
+        MockHttpServletRequest request = signedIn();
+        when(sessionCookieFactory.read(request)).thenReturn(Optional.of("sid"));
+        when(assignmentService.grant(CALLER_ID, TENANT_ID, PERMISSIONS, CALLER_ID.toString(), "hr_drafter"))
+                .thenReturn(true);
+
+        ResponseEntity<?> response = controller.grant(request, CALLER_ID.toString(), "hr_drafter");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        verify(authService).reissueTenantAccess("sid", CALLER_ID, TENANT_ID);
+    }
+
+    @Test
+    void doesNotReissueWhenAnotherMembersRoleChanges() {
+        MockHttpServletRequest request = signedIn();
+        when(assignmentService.grant(CALLER_ID, TENANT_ID, PERMISSIONS, MEMBER_ID.toString(), "hr_drafter"))
+                .thenReturn(true);
+
+        controller.grant(request, MEMBER_ID.toString(), "hr_drafter");
+
+        verify(authService, never()).reissueTenantAccess(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any());
     }
 
     @Test

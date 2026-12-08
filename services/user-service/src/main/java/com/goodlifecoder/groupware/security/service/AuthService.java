@@ -89,6 +89,34 @@ public class AuthService {
     }
 
     /**
+     * 이 브라우저의 테넌트 세션 액세스 토큰을 지금 역할로 다시 발급한다.
+     * 쿠키의 세션 번호는 그대로 둔다. 다른 세션은 건드리지 않는다.
+     * 이 회원의 이 테넌트 입구가 아니거나 활성 소속이 없으면 그대로 둔다.
+     */
+    public void reissueTenantAccess(String sessionId, UUID userId, UUID tenantId) {
+        if (sessionId == null || sessionId.isBlank() || userId == null || tenantId == null) {
+            return;
+        }
+        Optional<BrowserSession> stored = browserSessionDAO.find(sessionId);
+        if (stored.isEmpty()) {
+            return;
+        }
+        BrowserSession session = stored.get();
+        if (session.entrance() != LoginEntrance.TENANT
+                || !userId.toString().equals(session.sub())
+                || !tenantId.equals(session.tenantId())) {
+            return;
+        }
+        findAndValidateUser(session.sub());
+        Optional<AccessTokenClaims> claims = loginTokens.tenantClaims(userId, tenantId);
+        if (claims.isEmpty()) {
+            return;
+        }
+        refreshTokenDAO.deleteTokenHash(session.refreshToken());
+        browserSessionDAO.save(sessionId, issue(session.sub(), claims.get(), LoginEntrance.TENANT));
+    }
+
+    /**
      * 회사 선택을 해제한다. 회사 권한을 버리고 account 토큰으로 바꾼다.
      * 세션이 없으면 empty, 회사 안이 아니면 false, 바꾸면 true.
      */
