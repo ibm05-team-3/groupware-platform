@@ -6,7 +6,8 @@ import { canSeeMembership } from '../tenantMenu'
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
 const MENUS = [
-  { to: '/members', label: '인사관리' },
+  // 화면은 /hr 아래다. /members 는 인사정보로 보내는 예전 주소라 여기 두면 헤더가 꺼진다.
+  { to: '/hr', label: '인사관리' },
   { to: '/payroll', label: '급여관리' },
   { to: '/attendance', label: '근태관리' },
   { to: '/approvals', label: '전자결재' },
