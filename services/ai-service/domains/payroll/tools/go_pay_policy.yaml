@@ -1,7 +1,7 @@
 name: payroll.go_pay_policy
-description: 급여 항목·급여 체계 등록·수정·삭제
+description: 직접 요청한 급여 항목·급여 체계 등록·수정·삭제
 kind: shortcut
 permission: payroll:getStructures
 shortcut: {title: "급여 체계 화면", route: "/payroll/structures"}
-routes: ["/payroll/structures", "/payroll/structures/**"]
+routes: ["/payroll/structures", "/payroll/elements"]
 examples: ["식대 항목 새로 만들어줘","사무직 월급제 기본급 바꿔줘"]

@@ -5,7 +5,7 @@ kind: python
 handler: app.domains.payroll.tools:save_assignment
 permission: payroll:saveAssignments
 requires_confirmation: true
-routes: ["/payroll/assignments", "/payroll/assignments/**"]
+routes: ["/payroll/assignments"]
 examples: ["확인된 직원 ID 한 명의 첫 급여 배정 저장 요청"]
 input_schema:
   employee_id: "integer: 현재 미배정으로 확인한 직원 ID"

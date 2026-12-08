@@ -5,7 +5,7 @@ kind: python
 handler: app.domains.payroll.tools:preview_pay
 permission: payroll:previewCalculation
 requires_confirmation: false
-routes: ["/payroll/assignments", "/payroll/assignments/**"]
+routes: ["/payroll/assignments"]
 examples: ["월급 300만원이면 실수령 얼마야?", "사무직 월급 체계의 예상 공제와 실수령액 알려줘"]
 input_schema:
   structure_id: "integer: 확인한 급여 체계 ID"
