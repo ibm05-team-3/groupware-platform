@@ -51,7 +51,7 @@ class EmployeeAssignmentServiceTest {
     private static final UUID PREVIOUS_ID = UUID.fromString("00000000-0000-0000-0000-0000000000cc");
     private static final String AUTHORIZATION = "Bearer access-token";
     private static final String LOOKUP_URL = "http://hr-service/internal/hr/employees?ids=15";
-    private static final String USER_ID_URL = "http://hr-service/hr/employees/15/user-id";
+    private static final String USER_ID_URL = "http://hr-service/internal/hr/employees/15/user-id";
     private static final List<String> ASSIGN = List.of(EmployeeAssignmentService.ASSIGN_PERMISSION);
     private static final List<String> UNASSIGN = List.of(EmployeeAssignmentService.UNASSIGN_PERMISSION);
 

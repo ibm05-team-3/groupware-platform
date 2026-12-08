@@ -56,36 +56,40 @@ public class TenantRoleAssignmentService {
      * 이 테넌트의 역할을 붙인다. 이미 있으면 그대로 둔다.
      * 호출자는 활성 소속이고 user:assignTenantRole 이 있어야 한다.
      * 배정할 수 없는 코드면 400, 소속이 없으면 404 다.
+     * 역할 행을 만들었으면 true 다.
      */
     @Transactional
-    public void grant(UUID callerId, UUID tenantId, Collection<String> permissions, String userId, String roleCode) {
+    public boolean grant(UUID callerId, UUID tenantId, Collection<String> permissions, String userId, String roleCode) {
         UUID accountId = requireTarget(callerId, tenantId, permissions, userId, roleCode);
         if (tenantRoles.existsByIdUserIdAndIdTenantIdAndIdRole(accountId, tenantId, roleCode)) {
-            return;
+            return false;
         }
         UserTenantRoleEntity saved = tenantRoles.saveAndFlush(UserTenantRoleEntity.builder()
                 .id(new UserTenantRoleId(accountId, tenantId, roleCode))
                 .scope(RoleScope.TENANT)
                 .build());
         entityManager.detach(saved);
+        return true;
     }
 
     /**
      * 이 테넌트의 역할을 뺀다. 없어도 그대로 둔다.
      * 루트 가입자의 tenant_admin 은 409 다.
+     * 역할 행을 지웠으면 true 다.
      */
     @Transactional
-    public void revoke(UUID callerId, UUID tenantId, Collection<String> permissions, String userId, String roleCode) {
+    public boolean revoke(UUID callerId, UUID tenantId, Collection<String> permissions, String userId, String roleCode) {
         UUID accountId = requireTarget(callerId, tenantId, permissions, userId, roleCode);
         if (TENANT_ADMIN.equals(roleCode) && target(accountId, tenantId).isRoot()) {
             throw new RootAdminException();
         }
         UserTenantRoleId id = new UserTenantRoleId(accountId, tenantId, roleCode);
         if (!tenantRoles.existsById(id)) {
-            return;
+            return false;
         }
         tenantRoles.deleteById(id);
         tenantRoles.flush();
+        return true;
     }
 
     /** 호출자와 대상 소속, 역할 코드를 확인한다. */

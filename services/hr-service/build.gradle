@@ -30,6 +30,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
+    // 모니터링 수집: /actuator/health, /actuator/prometheus (Prometheus 가 8083 에서 긁는다)
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'io.micrometer:micrometer-registry-prometheus'
     // 서비스 간 비동기: 퇴사 시 멤버십 해제 요청 (EmployeeResignedPublisher)
     implementation 'org.springframework.boot:spring-boot-starter-kafka'
     implementation 'com.google.protobuf:protobuf-java'
