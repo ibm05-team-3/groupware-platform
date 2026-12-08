@@ -32,6 +32,60 @@ body {
   font-size: 13px;
 }
 
+/* 콤보(select): 작은 회색 ▾ + 흰 목록·선택 항목 주황. 목록 꾸미기는 Chrome 135+ 의 base-select (다른 브라우저는 기본 목록).
+   base 층에 둬서 화면의 Tailwind 클래스(bg·disabled 등)가 우선한다 */
+@layer base {
+  select {
+    appearance: none;
+    padding-right: 22px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0h8L4 5z' fill='%238a93a3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+  }
+  @supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+    select {
+      align-items: center; /* base-select 는 글자가 위로 붙는다 */
+    }
+    select::picker-icon {
+      display: none;
+    }
+    ::picker(select) {
+      position-try-order: normal; /* 아래로 먼저 펼치고, 아래 공간이 모자랄 때만 위로 */
+      margin-top: 2px;
+      padding: 2px 0;
+      border: 1px solid var(--color-line);
+      box-shadow: 0 3px 8px rgb(0 0 0 / 0.12);
+    }
+    select option {
+      padding: 5px 10px;
+      font-size: 12.5px;
+    }
+    select option::checkmark {
+      display: none;
+    }
+    select option:hover,
+    select option:focus-visible {
+      outline: none;
+      background: #f1f3f7;
+    }
+    select option:checked {
+      color: var(--color-check);
+      background: #f1f3f7;
+    }
+  }
+}
+
+/* 그리드 칸 콤보 목록: 폼 콤보 목록과 같은 글자 크기·좌우 여백 (높이는 DataGrid 테마의 listItemHeight).
+   목록은 body 에 붙으므로(popupParent) .ag-theme-hr 아래가 아니다 */
+.ag-select-list .ag-list-item {
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
 /* 모든 버튼 누름 효과: 누르는 동안 안쪽 그림자 + 어두워짐 (화면별 버튼 클래스로 덮어쓸 수 있게 base 층) */
 @layer base {
   /* 버튼을 움직이지 않는다: 1px 내리면 윗가장자리를 누른 경우 손을 뗄 때 포인터가 버튼 밖이라 클릭이 안 됨 */
@@ -85,6 +139,11 @@ body {
 .cell-readonly {
   background: #fafbfc;
 }
+/* 선택(현재·체크)된 행에서는 읽기 전용 칸도 행 강조색이 보이게 (칸 배경이 행 배경을 덮지 않게) */
+.ag-theme-hr .row-current .cell-readonly,
+.ag-theme-hr .ag-row-selected .cell-readonly {
+  background: transparent;
+}
 
 /* 체크박스 셀 편집 중: AG Grid 기본 편집 상자는 셀보다 크고(높이 +, 테두리) 체크박스를 왼쪽에 붙여서
    클릭하는 순간 체크박스가 옆으로 튄다. 편집 전과 같은 크기·가운데 위치로 고정한다. */
@@ -101,9 +160,16 @@ body {
   padding: 0 !important;
 }
 
-/* 지금 선택(조회 중)인 행 */
-.ag-theme-hr .row-current {
+/* 지금 선택된 행. 화면이 현재 행을 직접 정하는 그리드(.row-current)는 그 행만,
+   그렇지 않은 그리드(코드 목록 등)는 클릭한 칸이 있는 행(.ag-row-focus)을 강조 → 모든 그리드 공통 */
+.ag-theme-hr .row-current,
+.ag-theme-hr:not(:has(.row-current)) .ag-row-focus {
   background-color: #fff1e6 !important;
+  /* 마우스 올림 색은 행 위에 한 겹 덮어 그려져, 클릭 직후(마우스가 행 위에 있는 동안) 주황이 안 보인다 → 선택 행은 덮지 않음 */
+  --ag-row-hover-color: transparent;
+}
+.ag-theme-hr:not(:has(.row-current)) .ag-row-focus .cell-readonly {
+  background: transparent;
 }
 
 /* 조직도 드래그 위치 표시: 하위로 = 테두리, 위로 = 윗선, 아래로 = 아랫선 */
