@@ -7,28 +7,27 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.YearMonth;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.function.ToIntFunction;
 
-/* 퇴근까지 찍힌 기록만 합산. 주간조만 있어 야간은 0, 토요일(휴무일) 근무는 연장에 합침 */
+/* 퇴근까지 찍힌 기록만 합산. 토요일(휴무일) 근무는 연장에 합침 */
 @Service
 @RequiredArgsConstructor
 public class SummaryService {
 
     private final RecordRepository records;
 
-    public List<MonthlySummary> monthly(UUID tenantId, YearMonth month) {
+    public List<PeriodSummary> period(UUID tenantId, LocalDate from, LocalDate to, List<Long> empIds) {
         Map<Long, List<AttendanceRecord>> byEmp = new TreeMap<>();
-        for (AttendanceRecord r : records.findByTenantIdAndWorkDateBetween(tenantId, month.atDay(1), month.atEndOfMonth()))
+        for (AttendanceRecord r : records.findByTenantIdAndEmpIdInAndWorkDateBetween(tenantId, empIds, from, to))
             if (r.getClockOutAt() != null) byEmp.computeIfAbsent(r.getEmpId(), k -> new ArrayList<>()).add(r);
 
         return byEmp.entrySet().stream().map(e -> {
             List<AttendanceRecord> rs = e.getValue();
-            return new MonthlySummary(e.getKey(), BigDecimal.valueOf(rs.size()),
+            return new PeriodSummary(e.getKey(), BigDecimal.valueOf(rs.size()),
                     hours(rs, AttendanceRecord::getRegularMinutes),
                     hours(rs, r -> r.getOvertimeMinutes() + r.getRestDayMinutes()),
-                    BigDecimal.ZERO.setScale(2),
                     hours(rs, AttendanceRecord::getHolidayMinutes));
         }).toList();
     }
