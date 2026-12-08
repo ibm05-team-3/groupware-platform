@@ -1,5 +1,5 @@
 
-/** 서버 오류 원문 대신 화면이 정의한 안내와 다시 조회 여부를 사용한다. */
+/** 화면 기본 오류 문구와 다시 조회 조건. 서버 문구를 표시하는 요청은 showDetail을 지정한다. */
 const messages = {
   VERSION_CONFLICT: '다른 사람이 먼저 수정했어요. 최신 내용을 다시 불러옵니다.',
   REGULAR_RUN_EXISTS: '이미 그 달 정기 정산이 있어요.',
@@ -26,6 +26,7 @@ const messages = {
 }
 
 export function errorText(error) {
+  if (error?.showDetail && error.detail) return error.detail
   const code = error?.errors?.some((field) => field.code === 'ASSIGNMENT_REQUIRED') ? 'ASSIGNMENT_REQUIRED' : error?.code
   if (code === 'POLICY_SAVE_FORBIDDEN') return '급여 정책은 승인 담당자만 바꿀 수 있어요.'
   if (code === 'ASSIGNMENT_HR_UNAVAILABLE') return '인사 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'

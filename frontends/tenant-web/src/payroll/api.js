@@ -102,6 +102,8 @@ export const payrollApi = {
   annual: (query, signal) => request('/reports/annual', { query, signal }),
   exportLedger: (query) => request('/reports/ledger.xlsx', { query, file: true }),
   template: async (id) => (await request(runPath(id) + '/attendance/template.xlsx', { file: true })).blob,
+  /** 정산 ID → 서버가 정산 기간·포함 직원을 조회해 반영하고 반영·제외·누락을 반환한다. */
+  importAttendance: (id) => request(runPath(id) + '/attendance/import', { method: 'POST' }),
   uploadAttendance(id, file) {
     const body = new FormData()
     body.append('file', file)
