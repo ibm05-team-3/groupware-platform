@@ -1,5 +1,6 @@
 
 name: payroll.net_change
+label: 실지급 변동 분석
 description: 내 실수령액이 왜 바뀌었는지 두 급여명세서로 설명하거나 급여 담당자가 이름으로 찾은 직원의 전월과 비교한다
 handler: app.domains.payroll.agents.net_change:run
 permission: payroll:getMyPayslips

@@ -192,7 +192,7 @@ def test_dispatch_chat_sse(harness,monkeypatch,mode,status):
         assert events[-1][0] == 'done' and ''.join(v['text'] for n,v in events if n=='delta') == FAILED_ANSWER
     if mode=='success':
         answer=''.join(v['text'] for n,v in events if n=='delta')
-        assert 'mock_payroll.get_my_payslip' in answer and '2026-11' not in answer
+        assert answer == '처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
 @pytest.mark.parametrize('override,expected',[('', 'base-model'),('dispatch-model','dispatch-model')])
 async def test_dispatch_model_choice(ctx,monkeypatch,override,expected):

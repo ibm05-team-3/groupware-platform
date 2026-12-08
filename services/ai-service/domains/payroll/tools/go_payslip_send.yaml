@@ -1,4 +1,5 @@
 name: payroll.go_payslip_send
+label: 명세서 발송 화면 이동
 description: 급여 명세서 발급·발송을 직접 요청할 때의 화면 바로가기. 직원이나 귀속월을 말하지 않아도 명세서 화면으로 안내한다.
 kind: shortcut
 permission: payroll:getPayslips

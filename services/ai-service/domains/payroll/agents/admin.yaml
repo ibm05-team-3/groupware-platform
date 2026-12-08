@@ -1,5 +1,6 @@
 
 name: payroll.admin
+label: 급여 배정 준비
 description: 급여 담당자가 미배정 직원과 사용할 체계를 찾고 조건과 예상 급여를 확인한 뒤 첫 배정을 확인 카드로 제출한다
 handler: app.domains.payroll.agents.admin:run
 permission: payroll:saveAssignments

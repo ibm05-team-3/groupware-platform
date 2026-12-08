@@ -3,9 +3,34 @@
 from typing import Any
 
 from app.auth.context import RunContext
-from app.registry.schemas import TableColumn
+from app.registry.schemas import Definition, TableColumn
 
 FAILED_ANSWER = "일시적으로 답변을 만들지 못했어요. 잠시 후 다시 시도해 주세요."
+
+
+def registered_definition(target: str, ctx: RunContext | None) -> Definition | None:
+    """실행 대상 → 등록 정의. 안내에 쓸 작업명과 표 설정을 조회한다."""
+    if ctx is None or ctx.registry is None:
+        return None
+    return ctx.registry.tools.get(target) or ctx.registry.agents.get(target)
+
+
+def execution_notice(result: dict[str, Any], ctx: RunContext | None) -> str:
+    """실패·미실행 결과 → 고정 안내. 등록한 작업명이 있을 때만 앞에 붙인다."""
+    if result["status"] == "SKIPPED":
+        detail = "앞 단계가 끝나지 않아 실행하지 않았습니다."
+        if result.get("reason") == "PLAN_TIMEOUT":
+            detail += " 전체 실행 시간이 초과되었습니다."
+    else:
+        reason = result.get("reason") or ""
+        if reason.startswith("PERMISSION_DENIED") or reason == "권한이 없습니다.":
+            detail = "권한이 없습니다."
+        elif reason.startswith("NOT_FOUND"):
+            detail = "요청한 내용을 찾을 수 없습니다."
+        else:
+            detail = "처리하지 못했습니다. 잠시 후 다시 시도해 주세요."
+    definition = registered_definition(result["target"], ctx)
+    return f"{definition.label}: {detail}" if definition and definition.label else detail
 
 
 def display_cell(value: Any, column: TableColumn) -> Any:
@@ -24,11 +49,8 @@ def output_table(result: dict[str, Any], ctx: RunContext | None = None) -> dict[
     if (result["status"] != "OK" or result.get("answer")
             or any(card["type"] == "table" for card in result.get("cards") or [])):
         return None
-    registry = ctx.registry if ctx else None
-    table = None
-    if registry:
-        definition = registry.tools.get(result["target"]) or registry.agents.get(result["target"])
-        table = definition.table if definition else None
+    definition = registered_definition(result["target"], ctx)
+    table = definition.table if definition else None
     keys = {column.key for column in table.columns} if table else set()
     rows = next((value for value in result.get("output", {}).values()
                  if isinstance(value, list) and value and all(isinstance(row, dict) for row in value)
@@ -47,9 +69,7 @@ def execution_answer(results: list[dict[str, Any]], ctx: RunContext | None = Non
     """마스킹 results → 후속 입력 누락/기존 상태별 안내·카드. SKIPPED는 실패 집계에서 제외한다."""
     cards = [card for result in results for card in result.get("cards", [])]
     skipped = [r for r in results if r['status'] == 'SKIPPED']
-    notices = ' '.join(r['target'] + ': 앞 단계가 끝나지 않아 실행하지 않았습니다.'
-                       + (' 전체 실행 시간이 초과되었습니다.' if r.get('reason') == 'PLAN_TIMEOUT' else '')
-                       for r in skipped)
+    notices = ' '.join(execution_notice(r, ctx) for r in skipped)
     if any(r.get('reason') == 'DEPENDENCY_WAITING_CONFIRM' for r in skipped):
         notices += ' 확인 후 후속 작업은 다시 요청해 주세요.'
 
@@ -72,18 +92,9 @@ def execution_answer(results: list[dict[str, Any]], ctx: RunContext | None = Non
         return with_notices(need.get("reason") or "처리에 필요한 내용을 더 알려 주세요."), "NEED_INFO", cards if need.get('step_id') else []
     failures = [r for r in results if r["status"] == "FAILED"]
     if failures:
-        def explain(result: dict[str, Any]) -> str:
-            reason = result.get("reason") or ""
-            if reason.startswith("PERMISSION_DENIED") or reason == "권한이 없습니다.":
-                detail = "권한이 없습니다."
-            elif reason.startswith("NOT_FOUND"):
-                detail = "요청한 내용을 찾을 수 없습니다."
-            else:
-                detail = "처리하지 못했습니다. 잠시 후 다시 시도해 주세요."
-            return result["target"] + ": " + detail
         # 2) 확인 대기·되묻기는 앞에서 처리한다. 성공 작업 없이 실패만 있으면 정상 done을 FAILED로 보낸다.
         final_status = "FAILED" if len(failures) == len(results) - len(skipped) else "SUCCESS"
-        return with_notices(" ".join(explain(r) for r in failures)), final_status, cards
+        return with_notices(" ".join(execution_notice(r, ctx) for r in failures)), final_status, cards
     return with_notices('' if len(skipped) == len(results) and skipped else "요청하신 내용을 조회했습니다."), "SUCCESS", cards
 
 
@@ -101,30 +112,20 @@ def ordered_cards(results: list[dict[str, Any]], ctx: RunContext) -> list[dict[s
 def assemble_answer(results: list[dict[str, Any]], ctx: RunContext,
                     summary: str | None = None) -> tuple[str, str, list[dict[str, Any]]]:
     """검증 요약 또는 기존 템플릿 → 코드 안내·작업 순서 카드. 기존 종료 상태를 그대로 사용한다."""
-    template, status, _ = execution_answer(results)
+    template, status, _ = execution_answer(results, ctx)
     cards = ordered_cards(results, ctx)
     if summary is None:
         # 2) 모델 실패는 원래 문장을 유지한다. 확인/되묻기 우선으로 가려졌던 실패만 빠뜨리지 않는다.
         if any(r['status'] == 'FAILED' for r in results) and (
                 any(r['status'] in ('WAITING_CONFIRM', 'NEED_INFO') for r in results)
                 or any(c['type'] == 'confirm' for c in cards)):
-            failed, _, _ = execution_answer([r for r in results if r['status'] == 'FAILED'])
+            failed, _, _ = execution_answer([r for r in results if r['status'] == 'FAILED'], ctx)
             template += ' ' + failed
         return template, status, cards
     notices = []
     for result in results:
-        definition = None
-        if ctx.registry:
-            definition = ctx.registry.tools.get(result['target']) or ctx.registry.agents.get(result['target'])
-        description = definition.description if definition else result['target']
-        if result['status'] == 'FAILED':
-            detail, _, _ = execution_answer([result])
-            detail = detail.partition(': ')[2]
-            notices.append(f'{description}은(는) 처리하지 못했어요 ({detail})')
-        elif result['status'] == 'SKIPPED':
-            notices.append(f'앞 단계가 끝나지 않아 {description}은(는) 실행하지 않았어요')
-            if result.get('reason') == 'PLAN_TIMEOUT':
-                notices.append('전체 실행 시간이 초과되었습니다.')
+        if result['status'] in ('FAILED', 'SKIPPED'):
+            notices.append(execution_notice(result, ctx))
         elif result['status'] == 'NEED_INFO' or result.get('argument_missing'):
             notices.append(result.get('reason') or '처리에 필요한 내용을 더 알려 주세요.')
     if any(r['status'] == 'WAITING_CONFIRM' for r in results) or any(c['type'] == 'confirm' for c in cards):

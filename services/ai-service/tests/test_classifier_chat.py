@@ -95,7 +95,7 @@ def harness(monkeypatch, token):
      "NEED_INFO", "홍길동님, 어느 달을 조회할까요?"),
     ({"kind": "OUT_OF_SCOPE"}, "REJECTED", OUT_OF_SCOPE_ANSWER),
     ({"kind": "USE_CAPABILITY", "capabilities": ["mock_payroll.get_my_payslip"]},
-     "FAILED", "mock_payroll.get_my_payslip: 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."),
+     "FAILED", "처리하지 못했습니다. 잠시 후 다시 시도해 주세요."),
 ])
 def test_chat_result_and_masked_prompt(harness, output, status, answer):
     model = harness.install([output])

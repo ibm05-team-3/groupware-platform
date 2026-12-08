@@ -15,7 +15,7 @@ export default function AiCard({ card, historical = false }) {
     return path ? (
       <button
         onClick={() => navigate(path)}
-        className="inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-brand hover:bg-brand/5"
+        className="flex w-fit items-center gap-2 rounded-full border border-line px-4 py-2 text-brand hover:bg-brand/5"
       >
         {text(card.title || card.label || path)} 화면으로 <Icon name="arrow" />
       </button>
@@ -25,7 +25,7 @@ export default function AiCard({ card, historical = false }) {
     const url = citationUrl(card.url)
     const label = text(card.title || url)
     return (
-      <span className="inline-flex rounded-full border border-line bg-label px-3 py-1 text-xs text-tool">
+      <span className="flex w-fit rounded-full border border-line bg-label px-3 py-1 text-xs text-tool">
         {url ? (
           <a href={url} target="_blank" rel="noopener noreferrer">
             {label}

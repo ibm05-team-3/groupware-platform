@@ -67,6 +67,7 @@ class Definition(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
     name: str = Field(min_length=1, max_length=100, pattern=NAME_PATTERN)
+    label: str | None = Field(default=None, min_length=1, max_length=30, pattern=r"\S")
     description: str = Field(min_length=1)
     permission: str | None
     requires_confirmation: bool

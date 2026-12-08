@@ -1,5 +1,6 @@
 
 name: payroll.list_structures
+label: 급여 체계 조회
 table:
   columns:
     - {key: name, label: 체계명}

@@ -83,7 +83,7 @@ def test_execution_sse_contract(harness, monkeypatch, caplog, mode):
     if mode in ("all_failed", "two_failed", "partial_failed"):
         assert "잠시 후 다시 시도해 주세요." in answer and captured[-1][1] == answer
     if mode == "two_failed":
-        assert "sample:" in answer and "other:" in answer
+        assert answer == " ".join(["처리하지 못했습니다. 잠시 후 다시 시도해 주세요."] * 2)
     if mode == "no_tasks":
         assert answer == FAILED_ANSWER
     cards = [v for name, v in events if name == "card"]

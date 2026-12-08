@@ -1,5 +1,6 @@
 
 name: payroll.get_my_payslip
+label: 내 급여명세서 상세 조회
 table:
   columns:
     - {key: name, label: 항목}

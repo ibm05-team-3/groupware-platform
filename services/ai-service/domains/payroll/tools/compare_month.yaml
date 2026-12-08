@@ -1,5 +1,6 @@
 
 name: payroll.compare_month
+label: 월별 급여 비교
 table:
   columns:
     - {key: name, label: 항목}

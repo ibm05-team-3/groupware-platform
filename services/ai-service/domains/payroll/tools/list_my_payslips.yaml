@@ -1,5 +1,6 @@
 
 name: payroll.list_my_payslips
+label: 내 급여명세서 조회
 table:
   columns:
     - {key: payMonth, label: 귀속월}

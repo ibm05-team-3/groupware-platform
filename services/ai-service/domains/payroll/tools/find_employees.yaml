@@ -1,5 +1,6 @@
 
 name: payroll.find_employees
+label: 직원 급여 배정 조회
 table:
   columns:
     - {key: empNo, label: 사번}

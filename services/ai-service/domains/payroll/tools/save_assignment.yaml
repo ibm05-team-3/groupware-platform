@@ -1,5 +1,6 @@
 
 name: payroll.save_assignment
+label: 직원 급여 배정
 table:
   columns:
     - {key: structureName, label: 급여 체계}

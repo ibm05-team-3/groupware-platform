@@ -1,5 +1,6 @@
 
 name: payroll.get_runs
+label: 급여 정산 목록 조회
 table:
   columns:
     - {key: payMonth, label: 귀속월}

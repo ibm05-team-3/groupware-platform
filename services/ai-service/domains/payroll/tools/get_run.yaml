@@ -1,5 +1,6 @@
 
 name: payroll.get_run
+label: 급여 정산 상세 조회
 table:
   columns:
     - {key: name, label: 급여 항목}
