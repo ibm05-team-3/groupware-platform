@@ -13,17 +13,19 @@ from app.engine.merge_validation import validate_answer
 
 
 def shortcut_answer(results: list[dict[str, Any]], ctx: RunContext) -> str | None:
-    """모든 결과가 성공한 등록 바로가기일 때만 고정 문구를 만든다."""
-    if not results or ctx.registry is None:
-        return None
-    descriptions = []
+    """성공 결과가 모두 직접 안내 또는 등록 바로가기일 때 문장만 모아 모델 없이 반환한다."""
+    answers = []
     for result in results:
-        definition = ctx.registry.tools.get(result["target"])
-        if result["status"] != "OK" or definition is None or definition.kind != "shortcut":
+        if result["status"] != "OK":
             return None
-        descriptions.append(definition.description)
-    return "\n".join(f"{description}은(는) 화면에서 할 수 있어요. 아래 버튼으로 이동하세요."
-                     for description in descriptions)
+        if answer := result.get("answer"):
+            answers.append(answer)
+            continue
+        definition = ctx.registry.tools.get(result["target"]) if ctx.registry else None
+        if definition is None or definition.kind != "shortcut":
+            return None
+        answers.append(f"{definition.description}은(는) 화면에서 할 수 있어요. 아래 버튼으로 이동하세요.")
+    return "\n".join(answers) or None
 
 
 async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
@@ -43,7 +45,9 @@ async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
         elif counts['ok_count']:
             settings = get_settings()
             try:
-                inputs = merging.build_input(payload, ctx, settings)
+                # 1) 도구가 확정한 안내는 모델이 재해석하지 않도록 요약 입력에서 제외한다.
+                inputs = merging.build_input({**payload, 'results': [r for r in results if not r.get('answer')]},
+                                             ctx, settings)
             except (TypeError, ValueError):
                 inputs = None
             if inputs and inputs['tool_results']:
@@ -60,7 +64,8 @@ async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
         # 1) 작업 0개는 기존 chat의 임시 답변 경로를 보존한다. 분류 결과도 덮어쓰지 않는다.
         if results:
             answer, status, cards = assemble_answer(results, ctx, summary)
-            merged = {'merged_answer': shortcut if shortcut is not None else answer,
+            direct_answers = [r['answer'] for r in results if r['status'] == 'OK' and r.get('answer')]
+            merged = {'merged_answer': shortcut if shortcut is not None else '\n'.join([*direct_answers, answer]),
                       'merged_status': status, 'merged_cards': cards}
     output = {'mode': mode, **counts, 'card_count': len(merged.get('merged_cards', []))}
     if reason:

@@ -1,0 +1,21 @@
+# 위치 질문은 공통 검색으로 받고, 메뉴 공개 범위는 도구가 호출자 JWT로 검사한다.
+name: sitemap.search
+description: >-
+  그룹웨어 화면의 위치나 메뉴 경로를 묻는 질문에 메뉴 이름과 이동 카드를 안내한다.
+  어디서, 어디 있어, 어떻게 들어가, 메뉴나 화면을 찾아 달라는 질문에는 이 도구 하나를 고른다.
+  검색어 query에는 사용자 질문의 메뉴 이름과 업무 표현을 원문대로 전달한다. 메뉴를 찾는 데
+  월·직원·문서 번호가 필요하지 않다. 데이터 조회나 변경을 직접 요청하면 그 업무에 맞는 후보를 고른다.
+kind: python
+handler: app.tools.sitemap:search
+permission: null
+requires_confirmation: false
+result_format: tool_result
+input_schema: {query: string}
+output_schema: {items: array, hiddenByPermission: boolean}
+examples:
+  - "명세서 어디서 보내?"
+  - "연차 신청 화면 어디 있어?"
+  - "급여 체계는 어디서 만들어?"
+  - "결재선 설정 메뉴 찾아줘"
+  - "내 근태 달력 어떻게 들어가?"
+  - "역할 배정하는 메뉴가 어디야?"

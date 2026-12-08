@@ -151,6 +151,7 @@ class ToolDefinition(Definition):
     handler: str | None = None
     output_schema: dict[str, Any] | None = None
     shortcut: Shortcut | None = None
+    result_format: Literal["output", "tool_result"] = "output"
 
     @model_validator(mode="before")
     @classmethod
@@ -165,6 +166,8 @@ class ToolDefinition(Definition):
     @model_validator(mode="after")
     def validate_execution(self) -> "ToolDefinition":
         """로더 → 실행 방식별 필수값 검사. YAML 등록만으로 어떤 도구도 실행하지 않는다."""
+        if self.result_format == "tool_result" and self.kind != "python":
+            raise ValueError("구조화 결과 형식은 python 도구에서만 사용하세요.")
         if self.kind == "shortcut":
             if (self.shortcut is None or self.requires_confirmation or self.permission is None
                     or self.handler is not None or self.request is not None or self.output_schema is not None):
