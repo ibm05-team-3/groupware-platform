@@ -15,8 +15,6 @@ public interface RecordRepository extends JpaRepository<AttendanceRecord, Long> 
 
     Optional<AttendanceRecord> findByTenantIdAndEmpIdAndWorkDate(UUID tenantId, Long empId, LocalDate workDate);
 
-    List<AttendanceRecord> findByTenantIdAndEmpIdInAndWorkDateBetween(UUID tenantId, java.util.Collection<Long> empIds, LocalDate start, LocalDate end);
-
     List<AttendanceRecord> findByTenantIdAndWorkDateBetween (UUID tenantId, LocalDate start, LocalDate end);
 
 }

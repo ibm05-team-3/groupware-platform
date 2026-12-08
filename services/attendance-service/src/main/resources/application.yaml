@@ -16,9 +16,10 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-  kafka:
-    consumer:
-      auto-offset-reset: earliest
+
+    kafka:
+      consumer:
+        auto-offset-reset: earliest
 
   # datasource, jpa는 그대로
 # eureka.client.enabled: false 블록은 삭제 (Eureka 주소는 config의 application-dev.yaml에서 받아옴)
