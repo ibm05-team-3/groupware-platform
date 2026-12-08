@@ -32,6 +32,22 @@ eureka:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
 
+# Prometheus 가 인증 없이 긁는 주소만 연다. health·prometheus 외 액추에이터는 기본값(비공개) 그대로.
+management:
+  endpoint:
+    health:
+      show-details: never
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http:
+          server:
+            requests: true
+
 ---
 # 로컬: DB 설치 없이 H2 파일 DB (PostgreSQL 호환 모드, 테이블 자동 생성)
 # 서버를 다시 켜도 데이터가 남는다. 처음부터 다시 하려면 서버를 끄고 build/h2 폴더를 지운다 (그러면 샘플 데이터가 다시 들어감)
