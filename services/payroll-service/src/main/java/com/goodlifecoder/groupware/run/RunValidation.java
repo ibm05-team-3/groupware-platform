@@ -35,6 +35,15 @@ final class RunValidation {
     if (run.status() != expected) throw stepLocked();
   }
 
+  /** 근태 조회 전과 저장 잠금 후 같은 순서로 확정 여부, 정산 구분, 단계를 확인한다. */
+  static void attendanceImport(Run run) {
+    writable(run);
+    if (run.policy().extra()) {
+      throw RunProblem.conflict("NOT_SUPPORTED_FOR_EXTRA", "추가 급여에는 근태 반영 단계가 없습니다.");
+    }
+    stage(run, Step.ATTENDANCE);
+  }
+
   static RunProblem stepLocked() {
     return RunProblem.conflict("STEP_LOCKED", "현재 단계에서는 이 값을 변경할 수 없습니다.");
   }
