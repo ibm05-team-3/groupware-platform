@@ -77,6 +77,20 @@ public class EmployeeController {
         return employeeService.get(employeeId);
     }
 
+    /** 내 인사정보 (직원 본인 조회 화면): 로그인 계정에 연결된 직원 상세. 비고는 빠짐. 없으면 404 */
+    @GetMapping("/employees/me")
+    @RequirePermission("hr:getMyEmployeeDetail")
+    public EmployeeDetailResponse myDetail() {
+        return employeeService.findMyDetail(currentUser.id());
+    }
+
+    /** 내 사진. 없으면 404 */
+    @GetMapping("/employees/me/profile-image")
+    @RequirePermission("hr:getMyProfileImage")
+    public ResponseEntity<byte[]> myProfileImage() {
+        return imageResponse(employeeService.myProfileImage(currentUser.id()));
+    }
+
     /** 로그인한 계정에 연결된 이 회사 직원의 이름. 없으면 404 */
     @GetMapping("/employees/me/name")
     @RequirePermission("hr:getMyName")
@@ -109,7 +123,10 @@ public class EmployeeController {
     @GetMapping("/employees/{employeeId}/profile-image")
     @RequirePermission("hr:getEmployeeProfileImage")
     public ResponseEntity<byte[]> profileImage(@PathVariable("employeeId") Long employeeId) {
-        ProfileImageStorage.StoredImage image = employeeService.profileImage(employeeId);
+        return imageResponse(employeeService.profileImage(employeeId));
+    }
+
+    private static ResponseEntity<byte[]> imageResponse(ProfileImageStorage.StoredImage image) {
         return ResponseEntity.ok()
                 .contentType(image.mediaType())
                 .header("X-Content-Type-Options", "nosniff")
