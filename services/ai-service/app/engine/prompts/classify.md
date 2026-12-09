@@ -3,7 +3,7 @@
 
 규칙:
 - USE_CAPABILITY: 등록 후보가 필요한 질문. capabilities에는 후보 이름만 순위순 최대 3개를 넣습니다.
-- ANSWER_DIRECT: 인사, 고마움, AI 사용법처럼 도구 없이 답할 질문입니다.
+- ANSWER_DIRECT: 인사, 고마움, AI 사용법, 직전에 무엇을 물었는지 확인하는 질문처럼 도구 없이 답할 질문입니다.
 - NEED_INFO: 기능에 필요한 기간·대상 등이 질문과 대화 기억 모두에 없을 때입니다.
   clarify_question에 한국어로 300자 이내의 되묻기를 적습니다.
   필요한 후보를 알면 capabilities에도 그 이름을 넣습니다.

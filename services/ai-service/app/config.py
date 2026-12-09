@@ -22,18 +22,19 @@ class Settings(BaseSettings):
     llm_model_dispatch: str = ""
     llm_model_plan: str = ""
     llm_model_merge: str = ""
-    merge_timeout_seconds: float = Field(default=8.0, gt=0, allow_inf_nan=False)
+    merge_timeout_seconds: float = Field(default=12.0, gt=0, allow_inf_nan=False)
+    answer_direct_timeout_seconds: float = Field(default=10.0, gt=0, allow_inf_nan=False)
     merge_max_input_chars: int = Field(default=12000, gt=0)
-    plan_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
+    plan_timeout_seconds: float = Field(default=10.0, gt=0, allow_inf_nan=False)
     plan_execution_timeout_seconds: float = Field(default=30.0, gt=0, allow_inf_nan=False)
-    dispatch_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
+    dispatch_timeout_seconds: float = Field(default=10.0, gt=0, allow_inf_nan=False)
     tool_timeout_seconds: float = Field(default=3.0, gt=0, allow_inf_nan=False)
     mcp_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
     mcp_servers: dict[Annotated[str, Field(pattern=r"^[a-z][a-z0-9]*$")], AnyHttpUrl] = Field(default_factory=dict)
     agent_timeout_seconds: float = Field(default=20.0, gt=0, allow_inf_nan=False)
     tool_max_response_bytes: int = Field(default=1048576, gt=0)
     confirmation_ttl_seconds: int = Field(default=600, gt=0)
-    classify_timeout_seconds: float = Field(default=5.0, gt=0, allow_inf_nan=False)
+    classify_timeout_seconds: float = Field(default=10.0, gt=0, allow_inf_nan=False)
     port: int = 8100
     eureka_server_url: str = ''
     eureka_instance_host: str = ''

@@ -265,6 +265,34 @@ class AuthServiceLoginTest {
     }
 
     @Test
+    void reissueTenantAccessReplacesOnlyThisTenantSession() {
+        when(sessions.find("sid")).thenReturn(Optional.of(
+                new BrowserSession(SUB, "old-refresh", "old-access", 9_000_000_000_000L, LoginEntrance.TENANT, TENANT_ID)));
+        when(userDetails.loadUserById(SUB)).thenReturn(details());
+        when(loginTokens.tenantClaims(USER_ID, TENANT_ID)).thenReturn(Optional.of(tenantClaims()));
+
+        authService.reissueTenantAccess("sid", USER_ID, TENANT_ID);
+
+        verify(refreshTokens).deleteTokenHash("old-refresh");
+        BrowserSession saved = replacedSession();
+        assertThat(saved.entrance()).isEqualTo(LoginEntrance.TENANT);
+        assertThat(saved.tenantId()).isEqualTo(TENANT_ID);
+        assertThat(saved.accessToken()).isEqualTo("access");
+        assertThat(issuedClaims()).isEqualTo(tenantClaims());
+    }
+
+    @Test
+    void reissueTenantAccessLeavesAnotherSessionAlone() {
+        when(sessions.find("sid")).thenReturn(Optional.of(
+                new BrowserSession(SUB, "old-refresh", "old-access", 9_000_000_000_000L, LoginEntrance.PLATFORM, null)));
+
+        authService.reissueTenantAccess("sid", USER_ID, TENANT_ID);
+
+        verify(sessions, never()).save(eq("sid"), any());
+        verify(tokens, never()).issueAccessToken(any(), any());
+    }
+
+    @Test
     void tenantRefreshClosesTheSessionWhenTheMembershipIsGone() {
         when(sessions.find("sid")).thenReturn(Optional.of(expired(LoginEntrance.TENANT, TENANT_ID)));
         when(refreshTokens.findAndDelete("old-refresh")).thenReturn(Optional.of(SUB));

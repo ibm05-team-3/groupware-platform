@@ -124,7 +124,7 @@ class ToolRunner:
                     handler = ctx.registry.handlers[definition.handler]
                     sub = SubResult.model_validate(await handler(checked, ctx.for_agent(definition)))
                     result = ToolResult(status=sub.status, output=sub.output, cards=sub.cards,
-                                        citations=sub.citations,
+                                        citations=sub.citations, answer=sub.answer,
                                         reason=sub.reason, need_info=sub.status == "NEED_INFO")
                 elif definition.kind == "shortcut":
                     shortcut = definition.shortcut
@@ -141,7 +141,10 @@ class ToolRunner:
                     raw_args = private_value(checked, ctx, restore=True)
                     raw = (await handler(raw_args, ctx) if inspect.iscoroutinefunction(handler)
                            else await asyncio.to_thread(handler, raw_args, ctx))
-                    result = raw if isinstance(raw, ToolResult) else ToolResult(status="OK", output=raw)
+                    if isinstance(raw, ToolResult) or definition.result_format == "tool_result":
+                        result = ToolResult.model_validate(raw)
+                    else:
+                        result = ToolResult(status="OK", output=raw)
                 else:
                     from app.engine.mcp_client import call
                     result = await call(definition.request['server'], definition.request['tool'],
@@ -152,6 +155,7 @@ class ToolRunner:
                 result.reason = safe_reason(result.reason)
             else:
                 result.reason = private_value(result.reason, ctx)
+            result.answer = private_value(result.answer, ctx)
             result.output = private_value(result.output, ctx)
             result.cards = private_value(result.cards, ctx)
             # GP-75: 에이전트 근거도 같은 마스킹 경로를 지나 Merger의 citation 카드로 이동한다.

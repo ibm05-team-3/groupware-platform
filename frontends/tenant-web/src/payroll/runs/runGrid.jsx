@@ -50,6 +50,7 @@ export function runColumns({ step, elements, editable, errors, onToggle, config 
     ...person, department,
     ...attendanceFields.map(([field, headerName]) => ({
       field, headerName, minWidth: 92, flex: 1, type: 'numericColumn',
+      headerTooltip: field === 'nightHours' ? '직접 입력' : undefined,
       editable: ({ data }) => editable && data.included,
       cellEditor: 'agNumberCellEditor', cellDataType: 'number',
       cellEditorParams: { min: 0, max: field === 'workDays' ? 31 : 744, precision: 2 },

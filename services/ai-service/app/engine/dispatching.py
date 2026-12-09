@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.auth.context import RunContext
 from app.config import Settings
 from app.engine.classification import bounded_memory
-from app.llm import get_chat_model
+from app.llm import get_chat_model, log_llm_error
 from app.registry.input_schema import forbidden_key, parse_input_schema
 from app.engine.runner import private_value
 from app.registry.schemas import Definition
@@ -103,7 +103,8 @@ async def extract(payload: dict[str, Any], ctx: RunContext, definition: Definiti
         model = get_chat_model(model=settings.llm_model_dispatch.strip() or settings.gemini_model,
                                max_retries=0).with_structured_output(DispatchOutput, method='json_schema')
         messages = build_messages(payload, ctx, definition, today or seoul_today())
-    except Exception:
+    except Exception as exc:
+        log_llm_error("DISPATCH", exc)
         return None, 'LLM_ERROR'
     for attempt in range(2):
         # 1) 요청 직전마다 호출 수를 기록하며 SDK 내부 재시도는 사용하지 않는다.
@@ -118,6 +119,7 @@ async def extract(payload: dict[str, Any], ctx: RunContext, definition: Definiti
             messages = [*messages, ('human', '정해진 출력 형식으로 다시 작성하세요. 모르는 값은 missing에 넣으세요.')]
         except TimeoutError:
             return None, 'DISPATCH_TIMEOUT'
-        except Exception:
+        except Exception as exc:
+            log_llm_error("DISPATCH", exc)
             return None, 'LLM_ERROR'
     return None, 'DISPATCH_INVALID'

@@ -6,6 +6,7 @@
 import ScreenPage from './pages/ScreenPage'
 import MonitoringPage from './features/dashboard/pages/MonitoringPage'
 import UsersPage from './pages/UsersPage'
+import CustomersPage from './pages/CustomersPage'
 
 /** 관리자 사이드 메뉴와 그 메뉴가 여는 화면. */
 export const navigation = [
@@ -23,9 +24,14 @@ export const navigation = [
     label: '운영',
     items: [
       {
-        label: '회원 관리',
+        label: '가입자 관리',
         to: '/operations/users',
         page: UsersPage,
+      },
+      {
+        label: '테넌트 관리',
+        to: '/operations/customers',
+        page: CustomersPage,
       },
     ],
   },

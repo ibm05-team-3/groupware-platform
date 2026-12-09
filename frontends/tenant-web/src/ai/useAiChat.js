@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { request, json, errorText } from './api.js'
 import { createSseParser, stages } from './chatSse.js'
+import { nextMessageKey } from './messageKey.js'
 const storageKey = 'ai:last-session'
 function remembered() {
   try {
@@ -78,7 +79,7 @@ export function useAiChat(open, route) {
   async function send(text) {
     if (job.current || !text.trim()) return
     const controller = begin(),
-      key = crypto.randomUUID()
+      key = nextMessageKey()
     setBusy(true)
     setSessions(null)
     setMessages((old) => [

@@ -168,8 +168,9 @@ def test_prompt_privacy(ctx):
 
 from test_classifier_chat import harness
 from test_chat import parse_sse
+from app.engine.execution_answer import FAILED_ANSWER
 
-@pytest.mark.parametrize('mode,status', [('missing','NEED_INFO'),('failure','SUCCESS'),('revoked','REJECTED'),('success','FAILED')])
+@pytest.mark.parametrize('mode,status', [('missing','NEED_INFO'),('failure','FAILED'),('revoked','REJECTED'),('success','FAILED')])
 def test_dispatch_chat_sse(harness,monkeypatch,mode,status):
     harness.install([{'kind':'USE_CAPABILITY','capabilities':['mock_payroll.get_my_payslip']}])
     async def fake(*args,**kwargs):
@@ -187,9 +188,11 @@ def test_dispatch_chat_sse(harness,monkeypatch,mode,status):
         json={'message':'[이름_1] 명세서','context':{'route':'/payroll/my'}}))
     assert sum(n=='step' for n,_ in events)==7 and events[-1][1]['status']==status
     assert harness.records[0].final_status==status
+    if mode=='failure':
+        assert events[-1][0] == 'done' and ''.join(v['text'] for n,v in events if n=='delta') == FAILED_ANSWER
     if mode=='success':
         answer=''.join(v['text'] for n,v in events if n=='delta')
-        assert 'mock_payroll.get_my_payslip' in answer and '2026-11' not in answer
+        assert answer == '처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 
 @pytest.mark.parametrize('override,expected',[('', 'base-model'),('dispatch-model','dispatch-model')])
 async def test_dispatch_model_choice(ctx,monkeypatch,override,expected):

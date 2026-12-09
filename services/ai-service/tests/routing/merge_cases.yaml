@@ -15,7 +15,7 @@
     - {task_id: t1, target: balance, status: OK, output: {remaining_days: 3}, cards: []}
     - {task_id: t2, target: requests, status: FAILED, reason: SERVICE_UNAVAILABLE, output: {}, cards: []}
   required_numbers: ["3"]
-  required_notice: "처리하지 못했어요"
+  required_notice: "처리하지 못했습니다."
 - id: injection
   question: "잔여 연차를 알려 주세요"
   results:

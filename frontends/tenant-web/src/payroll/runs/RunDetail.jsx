@@ -107,6 +107,7 @@ function RunDetail({ runId, runType }) {
   const [errorCells, setErrorCells] = useState({})
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
+  const [attendanceResult, setAttendanceResult] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState(null)
@@ -323,6 +324,20 @@ function RunDetail({ runId, runType }) {
     action()
   }
 
+  /** [근태 불러오기] 확인 후 5-7-1을 호출하고 반영 인원과 누락 목록을 유지한 채 정산을 다시 읽는다. */
+  function importAttendance() {
+    return operate(async () => {
+      try {
+        const result = await payrollApi.importAttendance(runId)
+        setAttendanceResult(result)
+      } catch (failure) {
+        // 근태 가져오기의 계약 오류는 서버 안내를 사용하고 기존 409 다시 조회 동작을 유지한다.
+        if ([400, 409, 503].includes(failure.status)) throw { ...failure, showDetail: true }
+        throw failure
+      }
+    }, null, { close: true })
+  }
+
   function upload(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
@@ -385,6 +400,19 @@ function RunDetail({ runId, runType }) {
     <Toast persistent={typeof notice === 'object'} onClose={() => setNotice('')}>
       {typeof notice === 'object' ? notice.text : notice}
     </Toast>
+    {attendanceResult && <div className="no-print flex items-start justify-between gap-3 border border-line bg-white p-3">
+      <div role="status" className="min-w-0">
+        <p className="font-semibold text-ink">{number(attendanceResult.updated)}명 반영</p>
+        {attendanceResult.missing.length > 0 && <>
+          <p className="text-tool">근태 누락 {number(attendanceResult.missing.length)}명</p>
+          <ul className="max-h-32 overflow-y-auto text-tool">
+            {attendanceResult.missing.map(({ employeeId, empNo, employeeName }) =>
+              <li key={employeeId}>{empNo} {employeeName}</li>)}
+          </ul>
+        </>}
+      </div>
+      <Button onClick={() => setAttendanceResult(null)}>닫기</Button>
+    </div>}
     {view === 'CONFIRMED' ? <ConfirmOverview run={run} lines={visibleLines} config={config} /> : <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="status" className="text-xs text-tool">
@@ -395,6 +423,7 @@ function RunDetail({ runId, runType }) {
           {view === 'TARGET' && config.toolbar.reloadTargets && <Button onClick={() => requireSaved(() => operate(
             () => payrollApi.reloadTargets(runId), (result) => '추가 ' + result.added + '건 · 제외 ' + result.removed + '건'))}>대상 다시 불러오기</Button>}
           {view === 'ATTENDANCE' && config.toolbar.attendanceExcel && <>
+            <Button onClick={() => requireSaved(() => open('attendanceImport'))}>근태 불러오기</Button>
             <Button onClick={() => operate(async () => {
               downloadBlob(await payrollApi.template(runId), 'attendance-' + run.payMonth + '.xlsx')
             }, null, { reload: false })}>양식 받기</Button>
@@ -430,6 +459,11 @@ function RunDetail({ runId, runType }) {
       reason={modal.item.editReason ?? ''}>
       <p>{modal.item.name} · {won(modal.item.amount)} → {won(modal.amount)}</p>
     </ReasonDialog>}
+    {modal?.kind === 'attendanceImport' && <Dialog title="근태 불러오기" busy={busy} submit="불러오기"
+      onClose={() => setModal(null)} onSubmit={importAttendance}>
+      <p>근태 서비스의 {run.periodFrom} ~ {run.periodTo} 기록으로 근무일·근무시간·연장·휴일을 덮어써요. 야간 시간은 직접 입력해 주세요.</p>
+      <ErrorNotice error={modalError} />
+    </Dialog>}
     {modal?.kind === 'delete' && <Dialog title="추가 급여 삭제" submit="삭제" busy={busy}
       onClose={() => setModal(null)} onSubmit={() => operate(async () => {
         await payrollApi.deleteRun(runId, run.version)

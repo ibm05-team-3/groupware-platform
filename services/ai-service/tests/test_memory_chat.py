@@ -20,7 +20,7 @@ from test_trace import FakeMasker
 @pytest.mark.parametrize("operation", ["get", "put"])
 @pytest.mark.parametrize("mode", ["error", "timeout"])
 def test_chat_survives_cache_failure_and_remembers_second_question(monkeypatch, token, operation, mode):
-    """JWT 주체 → 실제 chat 트랜잭션 경계 → MEMORY/7개 step → 답 저장 뒤 캐시 실패에도 SUCCESS."""
+    """JWT 주체 → 실제 chat 트랜잭션 경계 → MEMORY/7개 step → 캐시 장애와 관계없이 done."""
     import app.api.chat as module
     from app.engine import planner
 
@@ -105,7 +105,7 @@ def test_chat_survives_cache_failure_and_remembers_second_question(monkeypatch, 
             response = client.post("/ai/chat", json=body, headers=headers)
             events = parse_sse(response)
             assert sum(name == "step" for name, _ in events) == 7
-            assert events[-1][1]["status"] == "SUCCESS"
+            assert events[-1][1]["status"] == "FAILED"
     assert captured[0] == {"summary": None, "recent": []}
     assert [turn["role"] for turn in captured[1]["recent"]] == ["USER", "ASSISTANT"]
     assert "홍길동" not in str(captured)

@@ -6,9 +6,10 @@ import { canSeeMembership } from '../tenantMenu'
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
 const MENUS = [
-  { to: '/members', label: '인사정보관리' },
-  { to: '/payroll', label: '급여 관리' },
-  { to: '/attendance', label: '근태 관리' },
+  // 화면은 /hr 아래다. /members 는 인사정보로 보내는 예전 주소라 여기 두면 헤더가 꺼진다.
+  { to: '/hr', label: '인사관리' },
+  { to: '/payroll', label: '급여관리' },
+  { to: '/attendance', label: '근태관리' },
   { to: '/approvals', label: '전자결재' },
   { to: '/iam', label: '멤버쉽' },
 ]
@@ -159,13 +160,22 @@ function SubdomainHeader() {
   return (
     <header className="border-b border-line bg-label px-4 py-3 sm:px-8 md:px-12">
       <div className="flex items-center justify-between gap-3">
-        <nav className="flex flex-wrap gap-1" aria-label="테넌트 메뉴">
-          {menus.map((item) => (
-            <NavLink key={item.to} to={item.to} className={({ isActive }) => linkClass(isActive)}>
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <NavLink
+            to="/"
+            end
+            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            <span className="font-logo text-lg font-bold tracking-wide text-brand">GROUPWARE</span>
+          </NavLink>
+          <nav className="flex flex-wrap gap-1" aria-label="테넌트 메뉴">
+            {menus.map((item) => (
+              <NavLink key={item.to} to={item.to} className={({ isActive }) => linkClass(isActive)}>
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
         <TenantProfile />
       </div>
     </header>

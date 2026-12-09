@@ -46,3 +46,9 @@
   capability: payroll.go_pay_policy
   route: /payroll/structures
   args: {}
+- id: GP109-03
+  question: 지난달보다 실지급 왜 바뀌었어?
+  capability: payroll.net_change
+  route: /payroll/my-payslips
+  args: {}
+  absent: [month, employee_name]

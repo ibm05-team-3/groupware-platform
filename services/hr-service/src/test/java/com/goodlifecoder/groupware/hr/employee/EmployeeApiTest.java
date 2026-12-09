@@ -252,7 +252,7 @@ class EmployeeApiTest extends ApiTestSupport {
         long employeeId = createEmployee(tenant, "000101", "홍길동", devTeamId, leaderId, staffGradeId);
         long otherId = createEmployee(tenant, "000102", "김철수", devTeamId, null, staffGradeId);
         UUID userId = UUID.randomUUID();
-        String url = "/internal/hr/employees/%d/user-id";
+        String url = "/internal/hr/invited-members/employees/%d/user-id";
         String body = "{\"userId\": \"" + userId + "\"}";
 
         put(tenant, url.formatted(employeeId), body)
@@ -338,7 +338,7 @@ class EmployeeApiTest extends ApiTestSupport {
     void myName() throws Exception {
         long employeeId = createEmployee(tenant, "000101", "홍길동", devTeamId, leaderId, staffGradeId);
         UUID userId = UUID.randomUUID();
-        put(tenant, "/hr/employees/" + employeeId + "/user-id", "{\"userId\": \"" + userId + "\"}")
+        put(tenant, "/internal/hr/employees/" + employeeId + "/user-id", "{\"userId\": \"" + userId + "\"}")
                 .andExpect(status().isOk());
         String url = "/hr/employees/me/name";
 
@@ -353,7 +353,7 @@ class EmployeeApiTest extends ApiTestSupport {
     void updateUserId() throws Exception {
         long employeeId = createEmployee(tenant, "000101", "홍길동", devTeamId, leaderId, staffGradeId);
         long otherId = createEmployee(tenant, "000102", "김철수", devTeamId, null, staffGradeId);
-        String url = "/hr/employees/%d/user-id";
+        String url = "/internal/hr/employees/%d/user-id";
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
 
@@ -382,7 +382,7 @@ class EmployeeApiTest extends ApiTestSupport {
     void deleteUserId() throws Exception {
         long employeeId = createEmployee(tenant, "000101", "홍길동", devTeamId, leaderId, staffGradeId);
         UUID userId = UUID.randomUUID();
-        String url = "/hr/employees/%d/user-id";
+        String url = "/internal/hr/employees/%d/user-id";
         put(tenant, url.formatted(employeeId), "{\"userId\": \"" + userId + "\"}").andExpect(status().isOk());
 
         delete(tenant, url.formatted(employeeId))

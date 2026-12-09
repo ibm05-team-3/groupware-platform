@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { grantTenantRole, loadRoleAssignments, revokeTenantRole } from './membershipApi.js'
+import Icon from '../../hr/components/Icon'
+import PageHeader, { headerButton } from './PageHeader.jsx'
 
 /**
  * 멤버쉽 역할 배정.
@@ -240,6 +242,12 @@ function PermissionAssignPage() {
     setOpenKey(null)
   }
 
+  function resetSearch() {
+    setQuery('')
+    setAppliedQuery('')
+    setOpenKey(null)
+  }
+
   function onQueryChange(event) {
     const next = event.target.value
     setQuery(next)
@@ -281,42 +289,48 @@ function PermissionAssignPage() {
 
   return (
     <div className="flex min-h-full flex-col bg-white text-ink">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
-        <h1 className="text-base font-bold">역할 배정</h1>
-        <p className="text-[11px] text-tool">멤버쉽 &gt; 역할 배정</p>
-      </div>
+      <PageHeader title="역할 배정" path={['멤버쉽', '역할 배정']}>
+        <button type="submit" form="role-assign-search" className={`${headerButton} gap-1`}>
+          <Icon name="search" size={13} />
+          조회
+        </button>
+        <button type="button" onClick={resetSearch} className={`${headerButton} gap-1`}>
+          <Icon name="reset" size={13} />
+          초기화
+        </button>
+      </PageHeader>
 
       {alert ? (
-        <div className={`border-b px-4 py-2 text-xs ${alert.tone === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-700'}`}>
+        <div className={`border-b py-2 text-xs ${alert.tone === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-700'}`}>
           {alert.text}
         </div>
       ) : null}
 
-      <form onSubmit={onSearch} className="flex flex-wrap items-center gap-2 border-b border-line bg-label px-4 py-2">
-        <label htmlFor="role-member-search" className="text-xs font-semibold text-tool">검색</label>
-        <input
-          id="role-member-search"
-          type="search"
-          value={query}
-          onChange={onQueryChange}
-          placeholder="가입자id 또는 직원 이름"
-          className="h-7 w-64 max-w-full rounded border border-line bg-white px-2 text-xs text-ink outline-none focus:border-brand"
-        />
-        <button type="submit" className="inline-flex h-7 items-center rounded border border-line bg-white px-2.5 text-xs font-medium text-ink hover:bg-label">
-          검색
-        </button>
+      <form id="role-assign-search" onSubmit={onSearch} className="mt-1.5 flex min-h-9 flex-wrap border-y border-t-ink/70 border-b-line">
+        <label htmlFor="role-member-search" className="flex w-32 shrink-0 items-center justify-center border-r border-line bg-label text-[12.5px] font-bold">검색</label>
+        <div className="flex flex-1 flex-wrap items-center gap-2 px-2 py-1">
+          <input
+            id="role-member-search"
+            type="search"
+            value={query}
+            onChange={onQueryChange}
+            placeholder="가입자id 또는 직원 이름"
+            className="h-7 w-64 max-w-full rounded border border-line bg-white px-2 text-xs text-ink outline-none focus:border-brand"
+          />
+        </div>
       </form>
 
-      <div className="flex items-center justify-between px-4 py-2">
-        <p className="text-xs font-bold">가입자 {ready ? visibleRows.length : 0}건</p>
+      <div className="mt-4 mb-1.5 flex items-end">
+        <h2 className="whitespace-nowrap text-[16px] font-extrabold">가입자 목록</h2>
+        <span className="ml-2 whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 text-[12px] font-bold text-orange-500">{ready ? visibleRows.length : 0}건</span>
         {phase === 'error' ? (
-          <button type="button" className="inline-flex h-7 items-center rounded border border-line bg-white px-2.5 text-xs font-medium text-ink hover:bg-label" onClick={() => { setAlert(null); setPhase('loading'); setLoadKey((value) => value + 1) }}>
+          <button type="button" className="ml-auto inline-flex h-7 items-center rounded border border-line bg-white px-2.5 text-xs font-medium text-ink hover:bg-label" onClick={() => { setAlert(null); setPhase('loading'); setLoadKey((value) => value + 1) }}>
             다시 불러오기
           </button>
         ) : null}
       </div>
 
-      <div className="px-4 pb-6">
+      <div>
         <table className="w-full min-w-[760px] border-collapse text-xs">
           <thead>
             <tr className="bg-[#f3f5f9] text-center text-[11px] font-semibold text-tool">

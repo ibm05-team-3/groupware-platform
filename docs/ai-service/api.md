@@ -129,6 +129,26 @@ data: {"status":"SUCCESS","messageId":123}
 - 이전 대화 기억(최근 10턴 + 긴 대화 요약)은 서버가 자동으로 붙인다 (GP-74). 요청에 넣지 않는다.
 - 답변 문장은 결과 통합(GP-75)이 만든다 — 결과에 없는 숫자는 쓰지 않고, 카드·안내·종료 상태는 코드가 정한다.
 
+**사이트맵 바로가기 (GP-66)**
+
+같은 채팅 API에 `{"message":"명세서 어디서 보내?","context":{"route":"/payroll"}}`를 보내고, 테넌트 JWT에 `payroll:getPayslips` 또는 `payroll:*`가 있으면 다음 이벤트가 포함됩니다.
+
+```text
+event: delta
+data: {"text":"급여 관리 > 급여 명"}
+
+event: delta
+data: {"text":"세서에서 할 수 있어요"}
+
+event: delta
+data: {"text":"."}
+
+event: card
+data: {"type":"shortcut","title":"급여 관리 > 급여 명세서","path":"/payroll/payslips"}
+```
+
+1순위 메뉴에 권한이 없을 때는 권한 안내 문장과 `done`의 `SUCCESS`가 옵니다. 검색 결과가 없을 때는 다른 말로 물어봐 달라는 안내가 옵니다. 두 경우의 SSE에는 메뉴 제목이나 경로를 담은 카드가 없습니다.
+
 ### 1-2. 내 대화 목록
 
 `GET /ai-service/ai/chat/sessions?limit=50&offset=0`
@@ -238,6 +258,8 @@ data: {"status":"SUCCESS","messageId":123}
 
 ### 3-1. 상태 확인
 `GET /ai-service/health` → `{ "status": "ok" }` (인증 없음, DB 상태는 보지 않음, Eureka 상태 확인에 사용)
+
+`GET /actuator/prometheus` → Prometheus 텍스트 (인증 없음, DB 쿼리 없음). 모니터링은 서비스 포트의 이 경로를 긁는다. Gateway `/ai-service/**`는 인증된 요청만 통과한다.
 
 ### 3-2. 팀 뼈대 경로 (정리 대상)
 - `/tasks`, `/compliance/reports`: 기존 응답 그대로, **JWT 검증 추가** (GP-103). 새 화면은 쓰지 않는다.

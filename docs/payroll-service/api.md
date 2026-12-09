@@ -690,7 +690,22 @@ EXTRA는 409 `NOT_SUPPORTED_FOR_EXTRA`다. TARGET의 포함 체크로 조정한�
 - ATTENDANCE에서만 업로드한다. 첫 시트의 첫 행은 사번 | 이름 | 근무일 | 근무시간 | 연장 | 야간 | 휴일이다. 이름은 읽지 않는다. 최대 5MB와 본문 2,000행의 .xlsx만 허용하며 근태 숫자 범위는 5-5와 같다.
 - 빈 셀은 유지한다. 제외 줄은 `skipped`, 없는 사번은 `notFound`로 반환한다. 성공은 200 `{ "updated": 46, "skipped": 1, "notFound": ["E9999"] }`다.
 - 형식·수치·중복 오류는 400 `INVALID_EXCEL` 및 `errors[{rowIndex,field,code}]`다. `rowIndex`는 머리행을 1로 세는 엑셀 행 번호다. 하나라도 오류면 전체가 롤백된다.
-- `GET …/attendance/template.xlsx`(`payroll:editRun`)는 포함 줄을 사번순으로 현재 값과 함께 내려준다. 파일명은 `attendance-{payMonth}.xlsx`다. 근태 서비스 자동 연동은 확인 필요다.
+- `GET …/attendance/template.xlsx`(`payroll:editRun`)는 포함 줄을 사번순으로 현재 값과 함께 내려준다. 파일명은 `attendance-{payMonth}.xlsx`다.
+
+### 5-7-1. 근태 불러오기 (GP-108)
+
+`POST /payroll-service/payroll/runs/{runId}/attendance/import` · `payroll:editRun` · 테넌트 토큰 · 요청 본문 없음. 서비스 직접 경로는 `/payroll/runs/{runId}/attendance/import`다.
+
+```json
+{ "updated": 1, "skipped": 3, "missing": [{ "employeeId": 1003, "empNo": "E1003", "employeeName": "박나무" }] }
+```
+
+- 200 응답의 `updated`는 반영한 포함 직원 수, `skipped`는 제외 직원 수다. `missing`은 근태 서비스 응답에서 빠진 포함 직원이다. 기존 값이 있어도 목록에는 표시하며, 현재 줄의 근태 값과 누락 판정은 유지한다.
+- 정산에 저장된 시작일과 종료일 사이를 양 끝 포함으로 조회한다. 근무일·근무시간·연장·휴일을 덮어쓰며 야간은 직접 입력·엑셀로 관리한다. 포함 직원이 없으면 근태 서비스 호출 없이 200을 반환한다.
+- 가져오기는 외부 조회 뒤 정산 행을 잠가 상태와 버전을 확인한다. 반영된 줄은 기존 근태 저장으로 누락 여부와 버전을 갱신한다. 저장한 줄이 있을 때 정산 버전을 갱신한다. 단계 이력은 단계 이동 때 기록한다.
+- 400 `VALIDATION_FAILED`(근태 조회 파라미터), 401 `AUTHENTICATION_REQUIRED`, 403 `ACCESS_DENIED`, 404 `RESOURCE_NOT_FOUND`(토큰 회사에 없는 정산).
+- 409 `STEP_LOCKED`(다른 단계), `RUN_ALREADY_CONFIRMED`(확정·발송), `NOT_SUPPORTED_FOR_EXTRA`, `VERSION_CONFLICT`(조회 중 저장이 발생).
+- 503 `SERVICE_UNAVAILABLE`(근태 접속·시간 초과·서버 오류). “근태 정보를 불러오지 못했어요. 엑셀이나 직접 입력을 써 주세요”를 안내한다.
 
 ### 5-8. 다시 계산
 
@@ -947,7 +962,7 @@ Request `{ "force": false, "reason": null, "version": 6 }`
 | `GET /hr-service/internal/hr/employees/{id}/leave-periods?from=&to=` | `hr:getEmployeeSummary` | 휴직 기간 (일할 계산 — 2차 검토) |
 | `GET /hr-service/hr/departments` · `GET /hr-service/hr/grades` | `hr:listDepartments` · `hr:listGrades` | 조회 조건 콤보 |
 | `GET /hr-service/internal/hr/employees/me` | `hr:getMyEmployee` | 6-6·6-7 본인 직원 객체. 미연결 404는 `MY_EMPLOYEE_NOT_LINKED`, 호출 실패는 503 `SERVICE_UNAVAILABLE` |
-| attendance-service (8084) 직원별 기간 근로시간 요약 | 확인 필요 | 5-2 ② 근태 반영 (`LINKED`) |
+| `GET /attendance-service/internal/attendance/period-summaries?from=YYYY-MM-DD&to=YYYY-MM-DD&employeeIds=1001,1002` | 테넌트 토큰 | 5-7-1. 실제 정산 기간과 포함 직원 ID를 200개씩 보내 근무일·근무시간·연장·휴일을 반영 |
 | (알림) 명세서 발송 알림·메일 | 확인 필요 | 6-4 |
 
 - 직원 응답 필드: `id, userId, empNo, name, status, hireDate, resignDate, departmentId·Name, positionId·Name, gradeId·Name, employmentTypeCode`. 생년월일·주소·연락처는 오지 않는다.
@@ -956,6 +971,7 @@ Request `{ "force": false, "reason": null, "version": 6 }`
 - 연결·읽기 제한은 각각 3초다. HR 오류는 상태 코드만 사용한다. 404 상세는 급여의 `EMPLOYEE_NOT_FOUND`, 401·403은 403 `ACCESS_DENIED`, 연결·타임아웃·5xx는 503 `SERVICE_UNAVAILABLE`이다.
 - 계정 연결 전 `userId`는 null이고, 퇴사자의 부서·직위도 null이다. 보관 기간이 지난 퇴사자는 `id·status` 외 모두 null이다. `employmentTypeCode`는 테넌트별 `EMPLOYMENT_TYPE` 공통코드 문자열을 그대로 전달한다(예: `"20"`). 상세·개인 저장·일괄 배정은 HR에서 반환한 퇴사자를 기존과 같이 처리한다.
 - hr는 입사·퇴사 등 이벤트를 보내지 않는다(퇴사 `hr.employee.resigned`만 있음). 급여는 필요할 때 위 API로 조회하고, 확정 때 스냅샷한다.
+- 근태 명세 v0.1(한성현, 2026-12-08) 기준이다. Eureka의 `http://attendance-service`에 Gateway를 거치지 않고 `/internal/attendance/period-summaries`를 호출한다. 검증된 사용자 Bearer를 그대로 전달한다. 근태는 토큰 회사로 제한하며 퇴근 기록이 있는 날만 집계한다. 소정 근로시간은 `workHours`, 연장과 휴무일 근무는 `overtimeHours`, 주휴일·공휴일 근무는 `holidayHours`다. 야간과 응답에서 빠진 직원의 근태는 직접 입력이나 엑셀로 보완한다. 기준 `dev`(`73fb3ac`)에서는 기간 조회 코드가 머지 전이므로 실제 서비스 간 호출은 확인 필요다.
 
 ### 9-2. 다른 서비스 → payroll
 
@@ -986,3 +1002,4 @@ Request `{ "force": false, "reason": null, "version": 6 }`
 | 2026-12-04 | v0.2.6 | GP-34 확정 정산 명세서 발급·앱 공개 및 본인 열람 이력. PDF·이메일 보류 |
 | 2026-12-06 | v0.2.7 | GP-42 확정 급여대장·월별 비교·연간 누계·엑셀과 GP-41 급여 대시보드 구현 |
 | 2026-12-07 | v0.2.8 | GP-40 추가 정산 단계·입력·간이 공제, 명세서 E 연번 및 미확정 삭제 |
+| 2026-12-08 | v0.2.9 | GP-108 정산 ② 근태 불러오기와 근태 기간 조회 계약 추가 |

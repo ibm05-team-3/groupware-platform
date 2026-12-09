@@ -48,3 +48,15 @@ def test_default_model_without_environment_or_dotenv(monkeypatch: pytest.MonkeyP
     """개인 .env를 읽지 않고 환경 변수를 제거해 코드 기본 모델만 확인한다."""
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
     assert Settings(_env_file=None).gemini_model == "gemini-3.5-flash-lite"
+
+
+def test_default_timeouts_without_environment_or_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
+    """셸이나 개인 설정의 덮어쓰기 없이 단계별 제한 시간 기본값을 검증한다."""
+    expected = {
+        "classify": 10.0, "dispatch": 10.0, "plan": 10.0, "answer_direct": 10.0,
+        "merge": 12.0, "summary": 5.0, "tool": 3.0,
+    }
+    for stage in expected:
+        monkeypatch.delenv(f"{stage.upper()}_TIMEOUT_SECONDS", raising=False)
+    settings = Settings(_env_file=None)
+    assert {stage: getattr(settings, f"{stage}_timeout_seconds") for stage in expected} == expected

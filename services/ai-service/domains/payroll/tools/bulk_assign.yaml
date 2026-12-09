@@ -1,11 +1,12 @@
 
 name: payroll.bulk_assign
+label: 급여 일괄 배정
 description: 직원 ID가 모두 확인된 미배정 직원들의 첫 급여 배정을 확인 카드에 올린다
 kind: python
 handler: app.domains.payroll.tools:bulk_assign
 permission: payroll:saveAssignments
 requires_confirmation: true
-routes: ["/payroll/assignments", "/payroll/assignments/**"]
+routes: ["/payroll/assignments"]
 examples: ["확인된 미배정 직원 ID 여러 명을 같은 체계로 일괄 저장 요청"]
 input_schema:
   employee_ids: "integer[]: 미배정 직원 ID 목록의 첫 1~50개"

@@ -1,11 +1,19 @@
 
 name: payroll.compare_month
+label: 월별 급여 비교
+table:
+  columns:
+    - {key: name, label: 항목}
+    - {key: kind, label: 구분, values: {PAYMENT: 지급, DEDUCTION: 공제}}
+    - {key: base, label: 기준월, format: won}
+    - {key: compare, label: 비교월, format: won}
+    - {key: diff, label: 차이, format: won}
 description: 급여 담당자가 회사 또는 부서·직원 ID의 확정 급여를 전월이나 전년 동월과 비교한다
 kind: python
 handler: app.domains.payroll.tools:compare_month
 permission: payroll:getReports
 requires_confirmation: false
-routes: ["/payroll/reports", "/payroll/reports/**"]
+routes: ["/payroll/reports"]
 examples: ["개발팀 이번 달 급여가 지난달보다 얼마나 늘었어?", "전년 동월과 급여 총액 비교해줘"]
 input_schema:
   base_month: "string: 기준 귀속월 YYYY-MM"

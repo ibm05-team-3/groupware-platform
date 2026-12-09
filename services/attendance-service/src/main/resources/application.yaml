@@ -16,15 +16,31 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
-
-    kafka:
-      consumer:
-        auto-offset-reset: earliest
+  kafka:
+    consumer:
+      auto-offset-reset: earliest
 
   # datasource, jpa는 그대로
 # eureka.client.enabled: false 블록은 삭제 (Eureka 주소는 config의 application-dev.yaml에서 받아옴)
 server:
   port: 8084
+
+# Prometheus가 토큰 없이 긁는 주소만 연다. config-server가 없어도 같다.
+# health·prometheus 외 액추에이터는 기본값(비공개) 그대로.
+management:
+  endpoint:
+    health:
+      show-details: never
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http:
+          server:
+            requests: true
 
 
 

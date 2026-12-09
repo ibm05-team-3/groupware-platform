@@ -1,11 +1,20 @@
 
 name: payroll.find_employees
+label: 직원 급여 배정 조회
+table:
+  columns:
+    - {key: empNo, label: 사번}
+    - {key: name, label: 이름}
+    - {key: departmentName, label: 부서}
+    - {key: gradeName, label: 직급}
+    - {key: structureName, label: 급여 체계}
+    - {key: baseAmount, label: 급여 입력액, format: won}
 description: 급여 담당자가 이름·사번 또는 현재 급여 배정 상태로 재직·휴직 직원과 배정 정보를 찾는다
 kind: python
 handler: app.domains.payroll.tools:find_employees
 permission: payroll:getAssignments
 requires_confirmation: false
-routes: ["/payroll/assignments", "/payroll/assignments/**"]
+routes: ["/payroll/assignments"]
 examples: ["급여가 아직 미배정인 직원 보여줘", "직원별 급여에서 김하늘 찾아줘"]
 input_schema:
   q: "string?: 직원 이름 또는 사번"

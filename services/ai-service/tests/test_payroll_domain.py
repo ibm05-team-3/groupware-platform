@@ -50,13 +50,13 @@ def request_details(request):
 
 
 def test_registry_loads_real_definitions_and_limits_dispatcher_candidates(registry):
-    assert set(registry.tools) == {f"payroll.{tool}" for tool in TOOLS}
+    assert {name for name in registry.tools if name.startswith("payroll.")} == {f"payroll.{tool}" for tool in TOOLS}
     assert set(registry.agents) == {"payroll.net_change", "payroll.admin"}
     assert {name for name, definition in registry.tools.items() if definition.requires_confirmation} == {
         "payroll.save_assignment", "payroll.bulk_assign",
     }
     visible = build_candidates(context(registry, None, ("payroll:getMyPayslips",))).items
-    assert {candidate["name"] for candidate in visible} == {
+    assert {item["name"] for item in visible if item["name"].startswith("payroll.")} == {
         "payroll.list_my_payslips", "payroll.get_my_payslip", "payroll.net_change",
     }
 
@@ -222,9 +222,10 @@ async def test_net_change_calculates_top_three_and_added_removed_items(registry)
     assert calls[-2:] == ["/payroll/my-payslips/20", "/payroll/my-payslips/10"]
 
 
-async def test_net_change_one_payslip_is_ok_without_asking_to_clarify(registry):
-    result = await run_agent(registry, "net_change", {}, lambda _: page([{"payslipId": 1, "payMonth": "2026-12"}]))
-    assert result.status == "OK" and result.output["notice"] == "비교할 이전 명세서가 없어요."
+@pytest.mark.parametrize("args", [{}, {"month": "2026-12"}])
+async def test_net_change_one_payslip_is_ok_without_asking_to_clarify(registry, args):
+    result = await run_agent(registry, "net_change", args, lambda _: page([{"payslipId": 1, "payMonth": "2026-12"}]))
+    assert result.status == "OK" and result.output["notice"] == result.answer == "비교할 이전 명세서가 없어요."
 
 
 @pytest.mark.parametrize("count", [0, 1, 6])

@@ -84,21 +84,6 @@ public class EmployeeController {
         return employeeService.findMyName(currentUser.id());
     }
 
-    /** 관리자: 직원에 로그인 계정 연결 (있으면 바꿈) */
-    @PutMapping("/employees/{employeeId}/user-id")
-    @RequirePermission("hr:updateEmployeeUserId")
-    public EmployeeUserIdResponse updateUserId(@PathVariable("employeeId") Long employeeId,
-                                               @Valid @RequestBody EmployeeUserIdRequest request) {
-        return employeeService.updateUserId(employeeId, request.userId());
-    }
-
-    /** 관리자: 직원의 로그인 계정 연결 해제 */
-    @DeleteMapping("/employees/{employeeId}/user-id")
-    @RequirePermission("hr:deleteEmployeeUserId")
-    public EmployeeUserIdResponse deleteUserId(@PathVariable("employeeId") Long employeeId) {
-        return employeeService.deleteUserId(employeeId);
-    }
-
     @GetMapping("/employees/{employeeId}/histories")
     @RequirePermission("hr:listEmployeeHistories")
     public List<EmployeeHistoryResponse> histories(@PathVariable("employeeId") Long employeeId) {
