@@ -1,5 +1,6 @@
 package com.goodlifecoder.groupware.hr.commoncode;
 
+import com.goodlifecoder.groupware.hr.appointment.AppointmentKind;
 import com.goodlifecoder.groupware.hr.appointment.AppointmentRepository;
 import com.goodlifecoder.groupware.hr.appointment.AppointmentStatus;
 import com.goodlifecoder.groupware.hr.common.dto.BatchSaveRequest;
@@ -33,10 +34,38 @@ public class CommonCodeService {
     private final EmployeeRepository employeeRepository;
     private final AppointmentRepository appointmentRepository;
 
+    /** 새 회사 기본 그룹: 그룹코드는 프로그램이 의미를 알고 쓰는 값(CommonCodeGroups)이라 처음부터 넣는다. {그룹코드, 이름} */
+    private static final String[][] DEFAULT_GROUPS = {
+            {CommonCodeGroups.APPOINTMENT_TYPE, "발령구분"}, {CommonCodeGroups.WORK_LOCATION, "근무지역"},
+            {CommonCodeGroups.RESEARCH_ADMIN, "연구행정구분"},
+            {CommonCodeGroups.EMPLOYMENT_TYPE, "직원구분"}, {CommonCodeGroups.JOB_FAMILY, "직종"},
+            {CommonCodeGroups.RECRUIT_TYPE, "채용방법"},
+            {CommonCodeGroups.WORKPLACE, "사업장"}, {CommonCodeGroups.EDUCATION_LEVEL, "최종학력"},
+            {CommonCodeGroups.FAMILY_RELATION, "가족관계"}, {CommonCodeGroups.DEGREE, "학위구분"},
+            {CommonCodeGroups.LANGUAGE, "외국어"}, {CommonCodeGroups.WORK_STATUS, "근무상태"}};
+
+    private record DefaultCode(String groupCode, String code, String name, int sortOrder, String ref1, String remark) {
+    }
+
+    /**
+     * 새 회사 기본 코드: 참조1·코드 값이 프로그램 값과 맞아야 동작하는 것만 (발령구분 채용·퇴직·휴직·복직, 근무상태).
+     * 전보·승진 같은 일반 발령과 나머지 그룹의 코드는 회사마다 달라 넣지 않는다
+     */
+    private static final List<DefaultCode> DEFAULT_CODES = List.of(
+            new DefaultCode(CommonCodeGroups.APPOINTMENT_TYPE, "A0", "채용", 10, AppointmentKind.HIRE.name(), "확정 때 직원 등록"),
+            new DefaultCode(CommonCodeGroups.APPOINTMENT_TYPE, "80", "퇴직", 40, AppointmentKind.RESIGN.name(), null),
+            new DefaultCode(CommonCodeGroups.APPOINTMENT_TYPE, "70", "휴직", 50, AppointmentKind.LEAVE.name(), null),
+            new DefaultCode(CommonCodeGroups.APPOINTMENT_TYPE, "75", "복직", 60, AppointmentKind.RETURN.name(), null),
+            new DefaultCode(CommonCodeGroups.WORK_STATUS, EmployeeStatus.ACTIVE.name(), "근무", 10, null, null),
+            new DefaultCode(CommonCodeGroups.WORK_STATUS, EmployeeStatus.ON_LEAVE.name(), "휴직", 20, null, null),
+            new DefaultCode(CommonCodeGroups.WORK_STATUS, EmployeeStatus.RESIGNED.name(), "퇴직", 30, null, null));
+
     // ===================== 그룹 =====================
 
+    @Transactional // 새 회사면 기본값을 넣으므로 readOnly 아님
     public List<CommonCodeGroupResponse> listGroups(UseYnFilter useYn, String keyword) {
         UUID tenantId = TenantContext.getTenantId();
+        insertDefaultsIfNewTenant(tenantId);
         return groupRepository.findAllByTenantIdOrderBySortOrderAscGroupCodeAsc(tenantId).stream()
                 .filter(group -> useYn.matches(group.isUseYn()))
                 .filter(group -> Keyword.matches(keyword, group.getGroupCode(), group.getName()))
@@ -78,8 +107,10 @@ public class CommonCodeService {
     // ===================== 상세 코드 =====================
 
     /** 여러 그룹을 한 번에 (화면의 선택 목록 여러 개를 한 요청으로 채우기 위해) */
+    @Transactional // 새 회사면 기본값을 넣으므로 readOnly 아님
     public List<CommonCodeResponse> listCodes(Collection<String> groupCodes, UseYnFilter useYn) {
         UUID tenantId = TenantContext.getTenantId();
+        insertDefaultsIfNewTenant(tenantId);
         return codeRepository.findAllByTenantIdAndGroupCodeInOrderByGroupCodeAscSortOrderAscCodeAsc(tenantId, groupCodes)
                 .stream()
                 .filter(code -> useYn.matches(code.isUseYn()))
@@ -171,6 +202,23 @@ public class CommonCodeService {
             String who = CommonCodeGroups.APPOINTMENT_TYPE.equals(code.getGroupCode()) ? "작성중 발령" : "재직·휴직 직원";
             throw new BusinessException("%s이 쓰고 있는 코드라 삭제·사용 중지할 수 없습니다: %s(%s)"
                     .formatted(who, code.getName(), value));
+        }
+    }
+
+    /**
+     * 공통코드 그룹이 하나도 없는 회사(새 테넌트)가 처음 조회할 때 기본 그룹·코드를 넣는다.
+     * 회사 생성 이벤트를 받지 않으므로 첫 조회 때 넣는다. 그룹이 하나라도 있으면 회사가 이미 관리 중이라 건드리지 않는다.
+     * 그룹을 전부 지운 회사도 다시 들어가는데, 그룹은 프로그램 고정값이라 그대로 둔다
+     */
+    private void insertDefaultsIfNewTenant(UUID tenantId) {
+        if (groupRepository.existsByTenantId(tenantId)) {
+            return;
+        }
+        for (int i = 0; i < DEFAULT_GROUPS.length; i++) {
+            groupRepository.insertIfAbsent(tenantId, DEFAULT_GROUPS[i][0], DEFAULT_GROUPS[i][1], (i + 1) * 10);
+        }
+        for (DefaultCode c : DEFAULT_CODES) {
+            codeRepository.insertIfAbsent(tenantId, c.groupCode(), c.code(), c.name(), c.sortOrder(), c.ref1(), c.remark());
         }
     }
 
