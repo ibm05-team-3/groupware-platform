@@ -155,22 +155,22 @@ export default function AppointmentPage() {
     [loadItems],
   )
 
-  /** 조회조건대로 발령 목록을 읽어 위 그리드에 넣는다 */
-  const loadHeaderList = useCallback(async (p = period) => {
+  /** 조회조건대로 발령 목록을 읽어 위 그리드에 넣는다. p·f 를 주면 그 조건으로 (초기화처럼 화면 값이 아직 안 바뀐 때) */
+  const loadHeaderList = useCallback(async (p = period, f = { typeCode, status }) => {
     const list = await hrApi.appointments({
       from: `${p.from}-01`,
       to: lastDay(p.to),
-      typeCode: typeCode || undefined,
-      status: status || undefined,
+      typeCode: f.typeCode || undefined,
+      status: f.status || undefined,
     })
     loadHeaders(list)
     return list
   }, [period, typeCode, status, loadHeaders])
 
   const search = useCallback(
-    async (keepId?: number | null, keepItemId?: number | null, p?: typeof period) => {
+    async (keepId?: number | null, keepItemId?: number | null, p?: typeof period, f?: { typeCode: string; status: AppointmentStatus | '' }) => {
       try {
-        const list = await loadHeaderList(p)
+        const list = await loadHeaderList(p, f)
         const current = list.find((a) => a.id === keepId) ?? list[0] ?? null
         setSelected(current ? ({ ...current, _key: `id-${current.id}` } as EditRow<HeaderRow>) : null)
         await loadItemsOf(current, keepItemId)
@@ -494,9 +494,11 @@ export default function AppointmentPage() {
           icon="reset"
           onClick={() => {
             if (!confirmDiscard(hasChanges)) return
-            setPeriod(defaultPeriod())
+            const initial = defaultPeriod()
+            setPeriod(initial)
             setTypeCode('')
             setStatus('')
+            search(undefined, undefined, initial, { typeCode: '', status: '' }) // 화면 조건은 다음 렌더에 바뀌므로 처음 조건을 직접 넘긴다
           }}
         >
           초기화
