@@ -3,21 +3,23 @@ label: 발령 대상자 조회
 table:
   columns:
     - {key: appointmentDate, label: 발령일}
+    - {key: title, label: 발령명}
     - {key: appointmentTypeName, label: 발령구분}
     - {key: empNo, label: 사번}
     - {key: name, label: 이름}
     - {key: departmentName, label: 부서}
     - {key: positionName, label: 직위}
     - {key: recruitTypeName, label: 채용구분}
-description: 인사 담당자가 기간 안에 확정된 발령의 대상자(여러 명)를 발령구분으로 조회한다. 입사자는 발령구분 채용, 퇴사자는 퇴직, 그 밖에 승진·전보·휴직·복직. 채용구분(신입·경력 등)으로도 거른다. 기간은 최대 1년
+description: 인사 담당자가 기간 안에 확정된 발령의 대상자(여러 명)를 발령명(발령 제목)이나 발령구분으로 조회한다. 입사자는 발령구분 채용, 퇴사자는 퇴직, 그 밖에 승진·전보·휴직·복직. 채용구분(신입·경력 등)으로도 거른다. 기간은 최대 1년
 kind: python
 handler: app.domains.hr.tools:list_appointment_people
 permission: hr:listAppointmentItems
 requires_confirmation: false
 routes: ["/hr/**"]
-examples: ["2026년 하반기 신입 입사자 누구야?", "이번 달 퇴사자 알려줘", "올해 승진한 사람 보여줘"]
+examples: ["2026년 하반기 신입 입사자 누구야?", "발령명이 '2026년 하반기 신입채용'인 발령에 누구 있어?", "이번 달 퇴사자 알려줘", "올해 승진한 사람 보여줘"]
 input_schema:
-  start_date: "string: 발령일 시작 YYYY-MM-DD. 하반기는 07-01, 연도를 말하지 않으면 올해"
-  end_date: "string: 발령일 끝 YYYY-MM-DD. 하반기는 12-31. 시작일부터 1년 이내"
+  start_date: "string?: 발령일 시작 YYYY-MM-DD. 하반기는 07-01, 연도를 말하지 않으면 올해. 발령명만 말하면 비움(올해 전체)"
+  end_date: "string?: 발령일 끝 YYYY-MM-DD. 하반기는 12-31. 시작일부터 1년 이내. 발령명만 말하면 비움"
+  title: "string?: 발령명(발령 제목) 일부. 사용자가 발령명을 말하면 그 글자 그대로 넣고 appointment_type·recruit_type 은 비운다"
   appointment_type: "string?: 발령구분 이름. 입사는 채용, 퇴사는 퇴직, 그 밖에 승진·전보·휴직·복직. 없으면 전체"
   recruit_type: "string?: 채용구분 이름 (예: 신입, 경력)"

@@ -1,6 +1,7 @@
 """인사 도메인(GP-65) 등록, 권한별 후보, hr API 계약을 합성 데이터로 검증한다."""
 
 import json
+from datetime import date
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -121,7 +122,7 @@ async def test_appointment_people_joins_confirmed_documents_and_filters_type_and
     assert calls[0] == ("/hr/appointments", {"from": "2026-07-01", "to": "2026-12-31", "status": "CONFIRMED"})
     # 승진 문서(8)의 대상자는 부르지 않는다
     assert [path for path, _ in calls if path.endswith("/items")] == ["/hr/appointments/7/items"]
-    assert result.output["people"] == [{"appointmentDate": "2026-09-01", "appointmentTypeName": "채용",
+    assert result.output["people"] == [{"appointmentDate": "2026-09-01", "title": None, "appointmentTypeName": "채용",
                                         "empNo": "000101", "name": "합성 신입", "departmentName": "개발팀",
                                         "positionName": "사원", "recruitTypeName": "신입", "docNo": "A-7"}]
 
@@ -154,3 +155,29 @@ async def test_appointment_people_shows_code_when_common_codes_denied_and_uses_b
     assert result.status == "OK"
     person = result.output["people"][0]
     assert (person["departmentName"], person["positionName"], person["recruitTypeName"]) == ("인사팀", "대리", "EXP")
+
+
+async def test_appointment_people_matches_title_ignoring_spaces_and_defaults_to_this_year(registry):
+    documents = [{"id": 5, "docNo": "A-5", "appointmentDate": "2026-08-01", "appointmentTypeName": "채용",
+                  "title": "2026년 하반기 신입채용"},
+                 {"id": 6, "docNo": "A-6", "appointmentDate": "2026-03-01", "appointmentTypeName": "채용",
+                  "title": "2026년 상반기 경력채용"}]
+    calls = []
+
+    def respond(request):
+        calls.append((request.url.path, dict(request.url.params)))
+        if request.url.path == "/hr/appointments":
+            return httpx.Response(200, json=documents)
+        if request.url.path == "/hr/common-codes":
+            return httpx.Response(200, json=[])
+        return httpx.Response(200, json=[{"empNo": "000201", "employeeName": "합성 입사"}])
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        runner = ToolRunner(client, settings())
+        result = await runner.execute(registry.tools["hr.list_appointment_people"],
+                                      {"title": "2026년 하반기 신입 채용"}, context(registry, runner))
+    year = date.today().year
+    assert result.status == "OK"
+    assert calls[0][1] == {"from": f"{year}-01-01", "to": f"{year}-12-31", "status": "CONFIRMED"}
+    assert [path for path, _ in calls if path.endswith("/items")] == ["/hr/appointments/5/items"]
+    assert [(p["title"], p["name"]) for p in result.output["people"]] == [("2026년 하반기 신입채용", "합성 입사")]
