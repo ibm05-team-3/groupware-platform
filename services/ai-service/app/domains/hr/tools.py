@@ -68,21 +68,28 @@ def parse_date(value) -> date | None:
         return None
 
 
+def contains(text, wanted) -> bool:
+    """띄어쓰기를 무시한 부분 일치 ("신입 채용" = "신입채용"). 조건이 없으면 통과."""
+    return "".join((wanted or "").split()) in "".join((text or "").split())
+
+
 async def list_appointment_people(args: dict, ctx: RunContext) -> ToolResult:
-    """기간 안 확정 발령 → 발령구분(이름 일부)으로 거른 문서마다 대상자 → 한 목록. 채용구분 코드는 이름으로 바꿔 거른다."""
-    start, end = parse_date(args.get("start_date")), parse_date(args.get("end_date"))
+    """기간 안 확정 발령 → 발령명·발령구분(일부)으로 거른 문서마다 대상자 → 한 목록. 채용구분 코드는 이름으로 바꿔 거른다."""
+    # 기간을 말하지 않으면(발령명만 말한 경우 등) 올해 전체
+    this_year = date.today().year
+    start = parse_date(args.get("start_date") or f"{this_year}-01-01")
+    end = parse_date(args.get("end_date") or f"{this_year}-12-31")
     if start is None or end is None or not 0 <= (end - start).days <= MAX_DAYS:
         return ToolResult(status="FAILED", reason="BAD_REQUEST")
     found = await hr_request(ctx, _APPOINTMENTS, {"from": start.isoformat(), "to": end.isoformat(), "status": "CONFIRMED"})
     if found.status != "OK":
         return found
-    kind = (args.get("appointment_type") or "").strip()
-    documents = [doc for doc in found.output["data"] if kind in (doc.get("appointmentTypeName") or "")]
+    documents = [doc for doc in found.output["data"] if contains(doc.get("title"), args.get("title"))
+                 and contains(doc.get("appointmentTypeName"), args.get("appointment_type"))]
     documents.sort(key=lambda doc: doc["appointmentDate"], reverse=True)
     # 채용구분 이름은 공통코드에서. 못 읽어도 코드 그대로 보여 준다
     codes = await hr_request(ctx, _CODES, {"groupCodes": "RECRUIT_TYPE", "useYn": "ALL"})
     recruit_names = {code["code"]: code["name"] for code in codes.output["data"]} if codes.status == "OK" else {}
-    recruit = (args.get("recruit_type") or "").strip()
     people = []
     for doc in documents[:MAX_DOCUMENTS]:
         items = await hr_request(ctx, _ITEMS, {"appointment_id": doc["id"]})
@@ -90,10 +97,11 @@ async def list_appointment_people(args: dict, ctx: RunContext) -> ToolResult:
             return items
         for item in items.output["data"]:
             recruit_name = recruit_names.get(item.get("recruitTypeCode"), item.get("recruitTypeCode"))
-            if recruit and recruit not in (recruit_name or ""):
+            if not contains(recruit_name, args.get("recruit_type")):
                 continue
             # 퇴직처럼 발령 후 값이 없는 발령은 발령 전 부서·직위를 보여 준다
-            people.append({"appointmentDate": doc["appointmentDate"], "appointmentTypeName": doc["appointmentTypeName"],
+            people.append({"appointmentDate": doc["appointmentDate"], "title": doc.get("title"),
+                           "appointmentTypeName": doc["appointmentTypeName"],
                            "empNo": item.get("empNo"), "name": item.get("employeeName"),
                            "departmentName": item.get("targetDepartmentName") or item.get("currentDepartmentName"),
                            "positionName": item.get("targetPositionName") or item.get("currentPositionName"),
