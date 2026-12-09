@@ -1,6 +1,6 @@
 /** 휴일 관리: GET /attendance/holidays?year=, POST /attendance/holidays */
 import { useState } from 'react'
-import { HOLIDAY_TYPES, createHoliday, fetchHolidays, useLoad } from './attendanceApi'
+import { HOLIDAY_TYPES, createHoliday, fetchHolidays, importHolidays, useLoad } from './attendanceApi'
 import { Loading, PageHead } from './CalendarParts'
 
 const DOW = '일월화수목금토'
@@ -13,6 +13,7 @@ export default function HolidayPage() {
   const { data: rows, error, reload } = useLoad(() => fetchHolidays(year), [year])
   const [form, setForm] = useState(EMPTY)
   const [saveError, setSaveError] = useState('')
+  const [notice, setNotice] = useState('')
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
   const add = async () => {
@@ -27,12 +28,18 @@ export default function HolidayPage() {
     }
   }
 
+  const importPublic = () => importHolidays(year).then(
+    ({ added }) => { setNotice(`${year}년 공휴일 ${added}건을 추가했습니다.`); setSaveError(''); reload() },
+    (e) => { setNotice(''); setSaveError(e.message) },
+  )
+
   return (
     <div>
       <PageHead title="휴일 관리" desc="공휴일과 회사 휴일을 등록합니다. 등록된 날은 근태 달력에 휴일로 표시됩니다.">
         <select className={input} value={year} onChange={(e) => setYear(Number(e.target.value))}>
           {[NOW - 1, NOW, NOW + 1].map((y) => <option key={y} value={y}>{y}년</option>)}
         </select>
+        <button type="button" className="rounded border border-line bg-white px-3 py-1.5 hover:bg-label" onClick={importPublic}>공휴일 불러오기</button>
       </PageHead>
 
       <div className="mb-4 flex flex-wrap items-end gap-2 rounded-lg border border-line bg-label px-4 py-3">
@@ -46,6 +53,8 @@ export default function HolidayPage() {
         <button type="button" disabled={!form.date || !form.name.trim()} className="rounded bg-brand px-4 py-1.5 text-white disabled:opacity-40" onClick={add}>추가</button>
         {saveError && <span className="text-red-500">{saveError}</span>}
       </div>
+
+      {notice && <p className="mb-3 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700">{notice}</p>}
 
       {!rows ? <Loading error={error} /> : (
         <table className="w-full overflow-hidden rounded-lg border border-line text-left">
