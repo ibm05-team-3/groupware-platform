@@ -29,7 +29,7 @@ public class WorkAssignment {
     private  Long workTypeId;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 10)
+    @Column(nullable = false, length = 10)  // COMPANY, EMPLOYEE
     private TargetType targetType;
 
     @Column

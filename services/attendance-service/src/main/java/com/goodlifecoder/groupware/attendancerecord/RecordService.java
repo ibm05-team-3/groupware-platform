@@ -19,6 +19,7 @@ import java.util.*;
 public class RecordService {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul"); // work_date 는 한국 날짜
+    private static final String DEFAULT_WORK_TYPE = "기본 근무";   // 배정이 없을 때 쓰는 회사 기본 근무유형
 
     private final RecordRepository records;
     private final AssignmentRepository assignments;
@@ -34,9 +35,10 @@ public class RecordService {
         LocalDate today = now.atZoneSameInstant(KST).toLocalDate();
         if (records.existsByTenantIdAndEmpIdAndWorkDate(tenantId, empId, today))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 출근했습니다");
-        Long workTypeId = assignments.findWorkTypeIds(tenantId, empId, today).stream().findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "근무 배정이 없습니다"));
-        WorkType wt = workTypes.findById(workTypeId).orElseThrow();
+        WorkType wt = assignments.findWorkTypeIds(tenantId, empId, today).stream().findFirst()
+                .map(id -> workTypes.findById(id).orElseThrow())
+                .orElseGet(() -> defaultWorkType(tenantId));   // 배정이 없으면 회사 기본 근무
+        Long workTypeId = wt.getId();
 
         OffsetDateTime scheduledInAt = today.atTime(wt.getStartTime()).atZone(KST).toOffsetDateTime();
         OffsetDateTime scheduledOutAt = today.atTime(wt.getEndTime()).atZone(KST).toOffsetDateTime();
@@ -50,6 +52,13 @@ public class RecordService {
     }
 
 
+
+    /** 회사 기본 근무유형. 없으면 만든다: 09~18시, 점심 12~13시, 지각 허용 10분 */
+    private WorkType defaultWorkType(UUID tenantId) {
+        return workTypes.findByTenantIdAndName(tenantId, DEFAULT_WORK_TYPE).orElseGet(() -> workTypes.save(WorkType.builder()
+                .tenantId(tenantId).name(DEFAULT_WORK_TYPE).startTime(LocalTime.of(9, 0)).endTime(LocalTime.of(18, 0))
+                .breakStartTime(LocalTime.of(12, 0)).breakEndTime(LocalTime.of(13, 0)).lateGraceMinutes(10).build()));
+    }
 
     @Transactional
     public AttendanceRecord clockOut(UUID tenantId) {

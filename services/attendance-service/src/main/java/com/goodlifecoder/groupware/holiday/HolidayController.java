@@ -5,6 +5,7 @@ import com.goodlifecoder.groupware.security.entity.TokenUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
@@ -26,6 +27,7 @@ public class HolidayController {
     private final RestClient publicHolidays = RestClient.create("https://holidays.hyunbin.page");
 
     @PostMapping("/holidays")
+    @PreAuthorize("@perm.has(authentication, 'saveHolidays')")
     @ResponseStatus(HttpStatus.CREATED)
     public CompanyHoliday create (@AuthenticationPrincipal TokenUser user, @RequestBody HolidayRequest req){
         UUID tenant= user.requireTenantId();
@@ -44,6 +46,7 @@ public class HolidayController {
 
     /** 공휴일 불러오기: 해당 연도 공휴일 중 아직 없는 날만 저장한다. */
     @PostMapping("/holidays/import")
+    @PreAuthorize("@perm.has(authentication, 'saveHolidays')")
     public Map<String, Integer> importPublic(@AuthenticationPrincipal TokenUser user, @RequestParam int year) {
         UUID tenant = user.requireTenantId();
         Map<String, List<String>> days;
