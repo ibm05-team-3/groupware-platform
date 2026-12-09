@@ -31,7 +31,7 @@ import java.util.List;
  * - 공용 결재선 생성/수정/삭제: approval:manageCommonLine (Service 내부에서도 이중 검증)
  */
 @RestController
-@RequestMapping("/api/v1/approvals/lines")
+@RequestMapping("/approvals/lines")
 @RequiredArgsConstructor
 public class ApprovalLineController {
 

@@ -8,7 +8,7 @@
  */
 
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
-const APPROVAL_API_BASE = `${BACKEND_API_BASE_URL}/approval-service/api/v1/approvals`
+const APPROVAL_API_BASE = `${BACKEND_API_BASE_URL}/approval-service/approval`
 
 /**
  * 백엔드 GlobalExceptionHandler가 반환하는 표준 에러 응답을 감싸는 예외 클래스.

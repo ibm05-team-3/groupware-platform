@@ -23,6 +23,12 @@ export const DEFAULT_ITEM_LIST_OPTIONS = {
   sum_key: 'amount',
 }
 
+/**
+ * 결재선 하나에 지정할 수 있는 결재자 최대 인원.
+ * approval-service 의 ApprovalDocumentUpsertRequest·ApprovalLineUpsertRequest @Size(max) 값과 같아야 한다.
+ */
+export const MAX_APPROVERS = 10
+
 /** 결재 문서 상태별 라벨 및 배지 스타일 */
 export const DOCUMENT_STATUS_META = {
   DRAFT: { label: '임시저장', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200' },

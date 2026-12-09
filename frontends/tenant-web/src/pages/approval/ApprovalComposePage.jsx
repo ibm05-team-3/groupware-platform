@@ -21,44 +21,19 @@ import {
   updateDocument,
   uploadAttachment,
 } from './approvalApi'
-import { formatFileSize } from './approvalConstants'
+import { formatFileSize, MAX_APPROVERS } from './approvalConstants'
+import AiDraftAssistant from './AiDraftAssistant.jsx'
+import { applyDraft } from './aiDraftApply.js'
+import { countWeekdays, isHalfDayLeave } from './approvalDates.js'
 import DatePickerInput from './DatePickerInput'
+import NumberInput from './NumberInput'
+import EmployeePickerModal from './EmployeePickerModal'
 
 /** 시작일-종료일 쌍으로 묶어 달력에 기간 하이라이트와 최소일 제약을 적용할 필드 키 매핑 */
 const DATE_RANGE_PAIRS = [
   { startKey: 'start_date', endKey: 'end_date' },
   { startKey: 'departure_date', endKey: 'return_date' },
 ]
-
-function parseIsoDate(isoString) {
-  if (typeof isoString !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(isoString)) return null
-  const [y, m, d] = isoString.split('-').map(Number)
-  const date = new Date(y, m - 1, d)
-  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null
-  return date
-}
-
-/** 시작일~종료일 사이의 주말(토·일)을 제외한 평일 일수를 계산한다. */
-function countWeekdays(startIso, endIso) {
-  const start = parseIsoDate(startIso)
-  const end = parseIsoDate(endIso)
-  if (!start || !end || end < start) return null
-
-  let count = 0
-  const cursor = new Date(start.getTime())
-  while (cursor <= end) {
-    const day = cursor.getDay()
-    if (day !== 0 && day !== 6) {
-      count += 1
-    }
-    cursor.setDate(cursor.getDate() + 1)
-  }
-  return count
-}
-
-function isHalfDayLeave(leaveType) {
-  return typeof leaveType === 'string' && leaveType.includes('반차')
-}
 
 function createEmptyItemRow(columns) {
   const row = {}
@@ -118,8 +93,8 @@ function ApprovalComposePage() {
   const [approvers, setApprovers] = useState([])
   const [references, setReferences] = useState([])
 
-  const [approverInput, setApproverInput] = useState('')
-  const [referenceInput, setReferenceInput] = useState('')
+  /** 직원 선택 모달이 채우는 칸. null 이면 닫힘 ('approvers' | 'references') */
+  const [pickerTarget, setPickerTarget] = useState(null)
 
   const [existingAttachments, setExistingAttachments] = useState([])
   const [removedAttachmentIds, setRemovedAttachmentIds] = useState([])
@@ -324,6 +299,13 @@ function ApprovalComposePage() {
     })
   }
 
+  /** AI 초안 → 제목과 입력칸에 반영. AI가 돌려주지 않은 칸은 그대로 둔다. */
+  function handleApplyDraft(draft) {
+    if (!formDetail) return
+    if (draft.title) setTitle(draft.title)
+    setFormData((prev) => applyDraft(formDetail.fields, prev, draft))
+  }
+
   function handleItemListChange(field, nextRows) {
     setFormData((prev) => {
       const updated = { ...prev, [field.fieldKey]: nextRows }
@@ -336,26 +318,33 @@ function ApprovalComposePage() {
     })
   }
 
-  function handleAddParticipant(target, rawInput, clearInput) {
+  /**
+   * 직원 선택 모달에서 체크한 직원들을 결재자 또는 참조자로 한꺼번에 추가한다.
+   * 이미 결재선에 있는 직원은 건너뛰고, 결재자가 MAX_APPROVERS 명을 넘게 되면 아무도 추가하지 않는다.
+   */
+  function handleAddEmployees(target, employees) {
     setErrorMessage('')
-    const id = Number(rawInput.trim())
-    if (!Number.isInteger(id) || id <= 0) {
-      setErrorMessage('직원 ID는 1 이상의 정수로 입력해 주세요.')
-      return
+    const usedIds = new Set([...approvers, ...references].map((p) => p.employeeId))
+    const items = []
+    for (const employee of employees) {
+      if (usedIds.has(employee.id)) continue
+      usedIds.add(employee.id)
+      items.push({
+        employeeId: employee.id,
+        label: formatParticipantLabel(employee.name, employee.departmentName, employee.positionName),
+      })
     }
-    const exists = approvers.some((p) => p.employeeId === id)
-        || references.some((p) => p.employeeId === id)
-    if (exists) {
-      setErrorMessage(`직원 #${id}은(는) 이미 결재선에 포함되어 있습니다.`)
-      return
-    }
-    const item = { employeeId: id, label: `직원 #${id}` }
+    if (items.length === 0) return
+
     if (target === 'approvers') {
-      setApprovers((prev) => [...prev, item])
+      if (approvers.length + items.length > MAX_APPROVERS) {
+        setErrorMessage(`결재자는 최대 ${MAX_APPROVERS}명까지 지정할 수 있습니다.`)
+        return
+      }
+      setApprovers((prev) => [...prev, ...items])
     } else {
-      setReferences((prev) => [...prev, item])
+      setReferences((prev) => [...prev, ...items])
     }
-    clearInput('')
   }
 
   function moveApprover(index, delta) {
@@ -410,6 +399,10 @@ function ApprovalComposePage() {
     }
     if (!title.trim()) {
       setErrorMessage('문서 제목을 입력해 주세요.')
+      return
+    }
+    if (approvers.length > MAX_APPROVERS) {
+      setErrorMessage(`결재자는 최대 ${MAX_APPROVERS}명까지 지정할 수 있습니다.`)
       return
     }
     if (submit && approvers.length === 0) {
@@ -507,6 +500,12 @@ function ApprovalComposePage() {
 
         <div className="grid gap-5 lg:grid-cols-[1fr_320px] lg:items-start">
           <div className="grid gap-5 rounded-lg border border-line bg-white p-5">
+            <AiDraftAssistant
+                formDetail={loadingForm ? null : formDetail}
+                disabled={submitting}
+                onApply={handleApplyDraft}
+            />
+
             <label className="grid gap-1.5 text-xs font-semibold text-ink">
               결재 양식 *
               <select
@@ -583,17 +582,30 @@ function ApprovalComposePage() {
                                     <tr key={rowIndex}>
                                       {columns.map((col) => (
                                           <td key={col.key} className="p-2">
-                                            <input
-                                                type={col.type === 'NUMBER' ? 'number' : 'text'}
-                                                value={row[col.key] ?? ''}
-                                                onChange={(e) => {
-                                                  const nextRows = rows.map((r, i) =>
-                                                      i === rowIndex ? { ...r, [col.key]: e.target.value } : r
-                                                  )
-                                                  handleItemListChange(field, nextRows)
-                                                }}
-                                                className="w-full rounded border border-line px-2 py-1.5 text-sm outline-none focus:border-brand"
-                                            />
+                                            {col.type === 'NUMBER' ? (
+                                                <NumberInput
+                                                    value={row[col.key] ?? ''}
+                                                    onChange={(nextValue) => {
+                                                      const nextRows = rows.map((r, i) =>
+                                                          i === rowIndex ? { ...r, [col.key]: nextValue } : r
+                                                      )
+                                                      handleItemListChange(field, nextRows)
+                                                    }}
+                                                    className="w-full rounded border border-line px-2 py-1.5 text-right text-sm outline-none focus:border-brand"
+                                                />
+                                            ) : (
+                                                <input
+                                                    type="text"
+                                                    value={row[col.key] ?? ''}
+                                                    onChange={(e) => {
+                                                      const nextRows = rows.map((r, i) =>
+                                                          i === rowIndex ? { ...r, [col.key]: e.target.value } : r
+                                                      )
+                                                      handleItemListChange(field, nextRows)
+                                                    }}
+                                                    className="w-full rounded border border-line px-2 py-1.5 text-sm outline-none focus:border-brand"
+                                                />
+                                            )}
                                           </td>
                                       ))}
                                       <td className="p-2 text-center">
@@ -684,7 +696,7 @@ function ApprovalComposePage() {
                       )
                     }
 
-                    const inputType = field.fieldType === 'NUMBER' ? 'number' : 'text'
+                    const isNumberField = field.fieldType === 'NUMBER'
                     const showLeaveAutoHint = hasLeaveDaysAutoCalc && field.fieldKey === 'days'
 
                     return (
@@ -697,13 +709,20 @@ function ApprovalComposePage() {
                         </span>
                       )}
                     </span>
-                          <input
-                              type={inputType}
-                              step={field.fieldType === 'NUMBER' ? 'any' : undefined}
-                              value={value ?? ''}
-                              onChange={(e) => handleFieldChange(field.fieldKey, e.target.value)}
-                              className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-normal outline-none focus:border-brand focus:ring-1 focus:ring-brand"
-                          />
+                          {isNumberField ? (
+                              <NumberInput
+                                  value={value ?? ''}
+                                  onChange={(nextValue) => handleFieldChange(field.fieldKey, nextValue)}
+                                  className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-normal outline-none focus:border-brand focus:ring-1 focus:ring-brand"
+                              />
+                          ) : (
+                              <input
+                                  type="text"
+                                  value={value ?? ''}
+                                  onChange={(e) => handleFieldChange(field.fieldKey, e.target.value)}
+                                  className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-normal outline-none focus:border-brand focus:ring-1 focus:ring-brand"
+                              />
+                          )}
                         </label>
                     )
                   })}
@@ -810,30 +829,15 @@ function ApprovalComposePage() {
             </label>
 
             <div className="grid gap-2">
-              <p className="text-xs font-semibold text-ink">결재자 ({approvers.length}) *</p>
-              <div className="flex gap-1.5">
-                <input
-                    type="number"
-                    min={1}
-                    placeholder="결재자 직원 ID"
-                    value={approverInput}
-                    onChange={(e) => setApproverInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        handleAddParticipant('approvers', approverInput, setApproverInput)
-                      }
-                    }}
-                    className="min-w-0 flex-1 rounded-md border border-line px-2.5 py-1.5 text-xs outline-none focus:border-brand"
-                />
-                <button
-                    type="button"
-                    onClick={() => handleAddParticipant('approvers', approverInput, setApproverInput)}
-                    className="shrink-0 rounded-md border border-brand px-2.5 py-1.5 text-xs font-semibold text-brand hover:bg-brand/10"
-                >
-                  추가
-                </button>
-              </div>
+              <p className="text-xs font-semibold text-ink">결재자 ({approvers.length}/{MAX_APPROVERS}) *</p>
+              <button
+                  type="button"
+                  onClick={() => setPickerTarget('approvers')}
+                  disabled={approvers.length >= MAX_APPROVERS}
+                  className="w-full rounded-md border border-dashed border-brand px-2.5 py-1.5 text-xs font-semibold text-brand hover:bg-brand/10 disabled:cursor-not-allowed disabled:border-line disabled:text-tool disabled:hover:bg-transparent"
+              >
+                ＋ 결재자 추가
+              </button>
 
               {approvers.length === 0 ? (
                   <p className="rounded-md bg-label py-3 text-center text-xs text-tool">
@@ -885,31 +889,19 @@ function ApprovalComposePage() {
 
             <div className="grid gap-2 border-t border-line pt-3">
               <p className="text-xs font-semibold text-ink">참조자 ({references.length})</p>
-              <div className="flex gap-1.5">
-                <input
-                    type="number"
-                    min={1}
-                    placeholder="참조자 직원 ID"
-                    value={referenceInput}
-                    onChange={(e) => setReferenceInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        handleAddParticipant('references', referenceInput, setReferenceInput)
-                      }
-                    }}
-                    className="min-w-0 flex-1 rounded-md border border-line px-2.5 py-1.5 text-xs outline-none focus:border-brand"
-                />
-                <button
-                    type="button"
-                    onClick={() => handleAddParticipant('references', referenceInput, setReferenceInput)}
-                    className="shrink-0 rounded-md border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-label"
-                >
-                  추가
-                </button>
-              </div>
+              <button
+                  type="button"
+                  onClick={() => setPickerTarget('references')}
+                  className="w-full rounded-md border border-dashed border-line px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-label"
+              >
+                ＋ 참조자 추가
+              </button>
 
-              {references.length > 0 && (
+              {references.length === 0 ? (
+                  <p className="rounded-md bg-label py-3 text-center text-xs text-tool">
+                    지정된 참조자가 없습니다.
+                  </p>
+              ) : (
                   <ul className="grid gap-1.5">
                     {references.map((item) => (
                         <li
@@ -936,6 +928,16 @@ function ApprovalComposePage() {
             </div>
           </aside>
         </div>
+
+        {pickerTarget && (
+            <EmployeePickerModal
+                target={pickerTarget}
+                approvers={approvers}
+                references={references}
+                onAddMany={handleAddEmployees}
+                onClose={() => setPickerTarget(null)}
+            />
+        )}
       </div>
   )
 }

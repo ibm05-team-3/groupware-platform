@@ -14,7 +14,7 @@ import java.util.Map;
  * @param formId               결재 양식 ID (수정 시에는 기존 양식 ID와 동일해야 함)
  * @param title                결재 문서 제목
  * @param formData             양식 입력 필드별 작성 값 (JSON 객체)
- * @param approverEmployeeIds  순차 결재자 직원 ID 목록 (임시저장 시 비어 있을 수 있음, 상신 시 최소 1명 필수)
+ * @param approverEmployeeIds  순차 결재자 직원 ID 목록 (임시저장 시 비어 있을 수 있음, 상신 시 최소 1명 필수, 최대 10명)
  * @param referenceEmployeeIds 참조자 직원 ID 목록 (선택)
  * @param submit               true면 즉시 상신(IN_PROGRESS), false면 임시저장(DRAFT)
  * @param redraftOfId          반려 문서 '복사해서 다시 기안' 시 원본 문서 ID (신규 기안이면 null)
@@ -31,6 +31,7 @@ public record ApprovalDocumentUpsertRequest(
 
         Map<String, Object> formData,
 
+        @Size(max = 10, message = "결재자는 최대 10명까지 지정할 수 있습니다.")
         List<@NotNull(message = "결재자 직원 ID는 필수입니다.") @Positive(message = "결재자 직원 ID는 양수여야 합니다.") Long> approverEmployeeIds,
 
         List<@NotNull(message = "참조자 직원 ID는 필수입니다.") @Positive(message = "참조자 직원 ID는 양수여야 합니다.") Long> referenceEmployeeIds,

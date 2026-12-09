@@ -2,48 +2,45 @@
  * 전자결재 영역 공통 레이아웃.
  * 좌측에 전자결재 하위 메뉴(결재함·새 결재 작성·결재선 관리·양식 관리)를 두고
  * 우측 본문에 각 화면(<Outlet />)을 렌더링한다.
+ * 사이드바 스타일은 index.css 의 side-menu 를 쓴다(근태·멤버쉽과 같음).
  *
  * @author 문경완
  */
 
 import { NavLink, Outlet } from 'react-router'
 
-const SIDEBAR_MENUS = [
-    { to: '/approvals/inbox', label: '결재함' },
-    { to: '/approvals/new', label: '새 결재 작성' },
-    { to: '/approvals/lines', label: '결재선 관리' },
-    { to: '/approvals/forms', label: '양식 관리' },
+const MENUS = [
+    ['전자결재', [
+        ['/approvals/inbox', '결재함'],
+        ['/approvals/new', '새 결재 작성'],
+    ]],
+    ['관리', [
+        ['/approvals/lines', '결재선 관리'],
+        ['/approvals/forms', '양식 관리'],
+    ]],
 ]
 
-function menuClass(isActive) {
-    return `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-        isActive
-            ? 'bg-brand text-white'
-            : 'text-ink hover:bg-brand/10'
-    }`
-}
+const menuClass = ({ isActive }) => (isActive ? 'menu-item active' : 'menu-item')
 
 function ApprovalLayout() {
     return (
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-8 md:flex-row">
-            <aside className="w-full shrink-0 md:w-52">
-                <div className="rounded-lg border border-line bg-label p-3">
-                    <p className="px-3 pb-2 text-xs font-semibold tracking-wide text-tool">전자결재</p>
-                    <nav aria-label="전자결재 메뉴" className="grid gap-1">
-                        {SIDEBAR_MENUS.map((item) => (
-                            <NavLink
-                                key={item.to}
-                                to={item.to}
-                                className={({ isActive }) => menuClass(isActive)}
-                            >
-                                {item.label}
-                            </NavLink>
-                        ))}
-                    </nav>
-                </div>
+        <div className="flex min-h-full flex-1">
+            <aside className="side-menu">
+                <nav aria-label="전자결재 메뉴">
+                    {MENUS.map(([group, items]) => (
+                        <div key={group} className="menu-section">
+                            <div className="menu-group">{group}</div>
+                            {items.map(([to, label]) => (
+                                <NavLink key={to} to={to} className={menuClass}>
+                                    {label}
+                                </NavLink>
+                            ))}
+                        </div>
+                    ))}
+                </nav>
             </aside>
 
-            <section className="min-w-0 flex-1">
+            <section className="min-w-0 flex-1 px-4 py-6 sm:px-8">
                 <Outlet />
             </section>
         </div>

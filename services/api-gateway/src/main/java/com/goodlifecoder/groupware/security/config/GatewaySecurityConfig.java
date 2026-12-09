@@ -85,6 +85,7 @@ public class GatewaySecurityConfig {
                         .pathMatchers("/payroll-service/**").authenticated()
                         .pathMatchers("/hr-service/internal/**").denyAll()
                         .pathMatchers("/hr-service/**").authenticated()
+                        .pathMatchers("/approval-service/**").authenticated()
 
                         // 7. 정의되지 않은 모든 경로는 차단
                         .anyExchange().denyAll()

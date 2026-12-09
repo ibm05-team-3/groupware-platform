@@ -391,8 +391,10 @@ function ApprovalFormManagePage() {
                           maxLength={20}
                           placeholder="예: VAC, EXP, TRP"
                           value={formState.code}
+                          readOnly={formState.id !== null}
+                          title={formState.id !== null ? '양식 코드는 생성 후 변경할 수 없습니다.' : undefined}
                           onChange={(e) => setFormState((prev) => ({ ...prev, code: e.target.value.toUpperCase() }))}
-                          className="w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-sm font-normal uppercase outline-none focus:border-brand focus:ring-1 focus:ring-brand"
+                          className="w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-sm font-normal uppercase outline-none read-only:cursor-not-allowed read-only:bg-label read-only:text-tool focus:border-brand focus:ring-1 focus:ring-brand"
                       />
                     </label>
                   </div>
