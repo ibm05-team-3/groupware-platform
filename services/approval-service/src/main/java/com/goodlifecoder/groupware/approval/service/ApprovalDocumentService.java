@@ -30,15 +30,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.*;
 
 /**
  * 전자결재 문서 작성·상신·결재함 조회·승인·반려·회수 서비스.
@@ -158,13 +152,14 @@ public class ApprovalDocumentService {
 
         if (request.submit()) {
             validateRequiredFields(form.getFields(), request.formData());
+            validateFieldValues(form.getFields(), request.formData());
             if (request.approverEmployeeIds().isEmpty()) {
                 throw ApiException.badRequest("APPROVER_REQUIRED", "상신하려면 결재자를 최소 1명 이상 지정해야 합니다.");
             }
         }
 
         Map<Long, EmployeeInfo> approverInfoMap = validateAndLoadParticipants(
-                principal, request.approverEmployeeIds(), request.referenceEmployeeIds()
+                principal, drafter.employeeId(), request.approverEmployeeIds(), request.referenceEmployeeIds()
         );
 
         ApprovalDocument doc = ApprovalDocument.createDraft(
@@ -227,13 +222,14 @@ public class ApprovalDocumentService {
             ApprovalForm form = formRepository.findByTenantIdAndId(tenantId, doc.getFormId())
                     .orElseThrow(() -> ApiException.notFound("FORM_NOT_FOUND", "결재 양식을 찾을 수 없습니다."));
             validateRequiredFields(form.getFields(), request.formData());
+            validateFieldValues(form.getFields(), request.formData());
             if (request.approverEmployeeIds().isEmpty()) {
                 throw ApiException.badRequest("APPROVER_REQUIRED", "상신하려면 결재자를 최소 1명 이상 지정해야 합니다.");
             }
         }
 
         Map<Long, EmployeeInfo> approverInfoMap = validateAndLoadParticipants(
-                principal, request.approverEmployeeIds(), request.referenceEmployeeIds()
+                principal, drafter.employeeId(), request.approverEmployeeIds(), request.referenceEmployeeIds()
         );
 
         doc.updateDraft(request.title().trim(), request.formData(), request.approverEmployeeIds().size());
@@ -324,7 +320,7 @@ public class ApprovalDocumentService {
                     doc.getDocNo(),
                     doc.getFormCode(),
                     doc.getDrafterEmployeeId(),
-                    Map.copyOf(doc.getFormData()),
+                    Collections.unmodifiableMap(new HashMap<>(doc.getFormData())),
                     now
             ));
         }
@@ -456,6 +452,70 @@ public class ApprovalDocumentService {
         }
     }
 
+    /** 양식 날짜 범위 쌍 (시작 키, 종료 키). 둘 다 DATE 필드로 정의돼 있을 때만 선후 관계를 검사한다. */
+    private static final List<String[]> DATE_RANGE_KEYS = List.of(
+            new String[]{"start_date", "end_date"},
+            new String[]{"departure_date", "return_date"}
+    );
+
+    /**
+     * 상신 시점에 입력값이 필드 유형과 맞는지 검증한다. (필수 여부는 validateRequiredFields 가 먼저 확인)
+     * - NUMBER: 숫자만 허용 (키가 days 이면 0보다 커야 함)
+     * - DATE: ISO 형식(yyyy-MM-dd)만 허용
+     * - SELECT: 정의된 선택지 중 하나만 허용
+     * - 시작일/종료일 쌍: 시작일이 종료일보다 늦으면 거부
+     * 승인 후 Kafka 로 전달되는 값을 구독 서비스가 그대로 파싱하므로 여기서 형식을 보장한다.
+     */
+    private void validateFieldValues(List<ApprovalFormFieldSpec> fields, Map<String, Object> formData) {
+        if (fields == null) {
+            return;
+        }
+        Map<String, LocalDate> parsedDates = new HashMap<>();
+        for (ApprovalFormFieldSpec field : fields) {
+            Object value = formData.get(field.fieldKey());
+            if (isMissingValue(value)) {
+                continue;
+            }
+            switch (field.fieldType()) {
+                case NUMBER -> {
+                    if (!(value instanceof Number number) || !Double.isFinite(number.doubleValue())) {
+                        throw invalidField(field, "숫자만 입력할 수 있습니다");
+                    }
+                    if ("days".equals(field.fieldKey()) && number.doubleValue() <= 0) {
+                        throw invalidField(field, "0보다 커야 합니다");
+                    }
+                }
+                case DATE -> {
+                    try {
+                        parsedDates.put(field.fieldKey(), LocalDate.parse(String.valueOf(value)));
+                    } catch (DateTimeParseException ex) {
+                        throw invalidField(field, "날짜 형식(yyyy-MM-dd)이 올바르지 않습니다");
+                    }
+                }
+                case SELECT -> {
+                    boolean allowed = field.optionsJson() instanceof List<?> options
+                            && options.stream().anyMatch(option -> String.valueOf(option).equals(String.valueOf(value)));
+                    if (!allowed) {
+                        throw invalidField(field, "선택지에 없는 값입니다");
+                    }
+                }
+                default -> {
+                }
+            }
+        }
+        for (String[] range : DATE_RANGE_KEYS) {
+            LocalDate start = parsedDates.get(range[0]);
+            LocalDate end = parsedDates.get(range[1]);
+            if (start != null && end != null && start.isAfter(end)) {
+                throw ApiException.badRequest("DATE_RANGE_INVALID", "시작일이 종료일보다 늦을 수 없습니다.");
+            }
+        }
+    }
+
+    private static ApiException invalidField(ApprovalFormFieldSpec field, String reason) {
+        return ApiException.badRequest("INVALID_FIELD_VALUE", reason + ": " + field.fieldName());
+    }
+
     private static boolean isMissingValue(Object value) {
         if (value == null) return true;
         if (value instanceof String str) return str.isBlank();
@@ -465,7 +525,11 @@ public class ApprovalDocumentService {
     }
 
     private Map<Long, EmployeeInfo> validateAndLoadParticipants(
-            Principal principal, List<Long> approverIds, List<Long> referenceIds) {
+            Principal principal, Long drafterEmployeeId, List<Long> approverIds, List<Long> referenceIds) {
+        // 기안자 본인이 결재자가 되면 혼자 상신·승인할 수 있으므로 막는다.
+        if (approverIds.contains(drafterEmployeeId)) {
+            throw ApiException.badRequest("SELF_APPROVER_NOT_ALLOWED", "기안자 본인은 결재자로 지정할 수 없습니다.");
+        }
         Set<Long> uniqueIds = new LinkedHashSet<>();
         for (Long id : approverIds) {
             if (!uniqueIds.add(id)) {

@@ -16,7 +16,13 @@ const MENU = [
     ],
   },
   { group: '조직관리', items: [{ to: '/hr/org-charts', label: '조직도' }] },
-  { group: '인사정보관리', items: [{ to: '/hr/employees', label: '인사정보' }] },
+  {
+    group: '인사정보관리',
+    items: [
+      { to: '/hr/employees', label: '인사정보' },
+      { to: '/hr/my-info', label: '내 인사정보' },
+    ],
+  },
   { group: '발령관리', items: [{ to: '/hr/appointments', label: '발령등록' }] },
 ]
 

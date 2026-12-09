@@ -7,7 +7,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createLine, deleteLine, listLines, updateLine } from './approvalApi'
-import { formatDate } from './approvalConstants'
+import { formatDate, MAX_APPROVERS } from './approvalConstants'
+import EmployeePickerModal from './EmployeePickerModal'
 
 function createEmptyEditor() {
   return {
@@ -24,13 +25,18 @@ function formatStepLabel(step) {
   return details ? `${step.employeeName} (${details})` : step.employeeName
 }
 
+function formatParticipantLabel(name, departmentName, positionName) {
+  const meta = [departmentName, positionName].filter(Boolean).join(' · ')
+  return meta ? `${name} (${meta})` : name
+}
+
 function ApprovalLineManagePage() {
   const [lines, setLines] = useState([])
   const [loading, setLoading] = useState(true)
   const [editorOpen, setEditorOpen] = useState(false)
   const [editor, setEditor] = useState(createEmptyEditor)
-  const [approverInput, setApproverInput] = useState('')
-  const [referenceInput, setReferenceInput] = useState('')
+  /** 직원 선택 모달이 채우는 칸. null 이면 닫힘 ('approvers' | 'references') */
+  const [pickerTarget, setPickerTarget] = useState(null)
   const [saving, setSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [noticeMessage, setNoticeMessage] = useState('')
@@ -60,8 +66,7 @@ function ApprovalLineManagePage() {
     setErrorMessage('')
     setNoticeMessage('')
     setEditor(createEmptyEditor())
-    setApproverInput('')
-    setReferenceInput('')
+    setPickerTarget(null)
     setEditorOpen(true)
   }
 
@@ -81,31 +86,33 @@ function ApprovalLineManagePage() {
         label: formatStepLabel(step),
       })),
     })
-    setApproverInput('')
-    setReferenceInput('')
+    setPickerTarget(null)
     setEditorOpen(true)
   }
 
-  function handleAddParticipant(targetField, rawInput, clearInput) {
+  /**
+   * 직원 선택 모달에서 체크한 직원들을 결재자 또는 참조자로 한꺼번에 추가한다.
+   * 이미 결재선에 있는 직원은 건너뛰고, 결재자가 MAX_APPROVERS 명을 넘게 되면 아무도 추가하지 않는다.
+   */
+  function handleAddEmployees(targetField, employees) {
     setErrorMessage('')
-    const id = Number(rawInput.trim())
-    if (!Number.isInteger(id) || id <= 0) {
-      setErrorMessage('직원 ID는 1 이상의 정수로 입력해 주세요.')
+    const usedIds = new Set([...editor.approvers, ...editor.references].map((p) => p.employeeId))
+    const items = []
+    for (const employee of employees) {
+      if (usedIds.has(employee.id)) continue
+      usedIds.add(employee.id)
+      items.push({
+        employeeId: employee.id,
+        label: formatParticipantLabel(employee.name, employee.departmentName, employee.positionName),
+      })
+    }
+    if (items.length === 0) return
+
+    if (targetField === 'approvers' && editor.approvers.length + items.length > MAX_APPROVERS) {
+      setErrorMessage(`결재자는 최대 ${MAX_APPROVERS}명까지 지정할 수 있습니다.`)
       return
     }
-
-    const exists = editor.approvers.some((p) => p.employeeId === id)
-        || editor.references.some((p) => p.employeeId === id)
-    if (exists) {
-      setErrorMessage(`직원 #${id}은(는) 이미 결재선(결재자 또는 참조자)에 등록되어 있습니다.`)
-      return
-    }
-
-    setEditor((prev) => ({
-      ...prev,
-      [targetField]: [...prev[targetField], { employeeId: id, label: `직원 #${id}` }],
-    }))
-    clearInput('')
+    setEditor((prev) => ({ ...prev, [targetField]: [...prev[targetField], ...items] }))
   }
 
   function moveApprover(index, delta) {
@@ -133,6 +140,10 @@ function ApprovalLineManagePage() {
 
     if (editor.approvers.length === 0) {
       setErrorMessage('결재자는 최소 1명 이상 지정해야 합니다.')
+      return
+    }
+    if (editor.approvers.length > MAX_APPROVERS) {
+      setErrorMessage(`결재자는 최대 ${MAX_APPROVERS}명까지 지정할 수 있습니다.`)
       return
     }
 
@@ -247,30 +258,15 @@ function ApprovalLineManagePage() {
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="grid gap-2.5 rounded-lg border border-line bg-label/50 p-3">
-                  <p className="text-xs font-semibold text-ink">결재자 (순차 진행) *</p>
-                  <div className="flex gap-2">
-                    <input
-                        type="number"
-                        min={1}
-                        placeholder="결재자 직원 ID 입력 (예: 101)"
-                        value={approverInput}
-                        onChange={(e) => setApproverInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault()
-                            handleAddParticipant('approvers', approverInput, setApproverInput)
-                          }
-                        }}
-                        className="min-w-0 flex-1 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none focus:border-brand"
-                    />
-                    <button
-                        type="button"
-                        onClick={() => handleAddParticipant('approvers', approverInput, setApproverInput)}
-                        className="shrink-0 rounded-md border border-brand bg-white px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand/10"
-                    >
-                      추가
-                    </button>
-                  </div>
+                  <p className="text-xs font-semibold text-ink">결재자 (순차 진행) {editor.approvers.length}/{MAX_APPROVERS} *</p>
+                  <button
+                      type="button"
+                      onClick={() => setPickerTarget('approvers')}
+                      disabled={editor.approvers.length >= MAX_APPROVERS}
+                      className="w-full rounded-md border border-dashed border-brand bg-white px-2.5 py-1.5 text-xs font-semibold text-brand hover:bg-brand/10 disabled:cursor-not-allowed disabled:border-line disabled:text-tool disabled:hover:bg-white"
+                  >
+                    ＋ 결재자 추가
+                  </button>
 
                   {editor.approvers.length === 0 ? (
                       <p className="py-3 text-center text-xs text-tool">결재자를 1명 이상 추가해 주세요.</p>
@@ -320,29 +316,13 @@ function ApprovalLineManagePage() {
 
                 <div className="grid gap-2.5 rounded-lg border border-line bg-label/50 p-3">
                   <p className="text-xs font-semibold text-ink">참조자 (선택)</p>
-                  <div className="flex gap-2">
-                    <input
-                        type="number"
-                        min={1}
-                        placeholder="참조자 직원 ID 입력 (예: 103)"
-                        value={referenceInput}
-                        onChange={(e) => setReferenceInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault()
-                            handleAddParticipant('references', referenceInput, setReferenceInput)
-                          }
-                        }}
-                        className="min-w-0 flex-1 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none focus:border-brand"
-                    />
-                    <button
-                        type="button"
-                        onClick={() => handleAddParticipant('references', referenceInput, setReferenceInput)}
-                        className="shrink-0 rounded-md border border-brand bg-white px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand/10"
-                    >
-                      추가
-                    </button>
-                  </div>
+                  <button
+                      type="button"
+                      onClick={() => setPickerTarget('references')}
+                      className="w-full rounded-md border border-dashed border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-ink hover:bg-label"
+                  >
+                    ＋ 참조자 추가
+                  </button>
 
                   {editor.references.length === 0 ? (
                       <p className="py-3 text-center text-xs text-tool">지정된 참조자가 없습니다.</p>
@@ -477,6 +457,16 @@ function ApprovalLineManagePage() {
             </tbody>
           </table>
         </div>
+
+        {editorOpen && pickerTarget && (
+            <EmployeePickerModal
+                target={pickerTarget}
+                approvers={editor.approvers}
+                references={editor.references}
+                onAddMany={handleAddEmployees}
+                onClose={() => setPickerTarget(null)}
+            />
+        )}
       </div>
   )
 }

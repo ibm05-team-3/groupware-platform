@@ -32,7 +32,7 @@ import java.util.List;
  * - 생성/수정/상태전환(POST/PUT/PATCH): approval:manageForm (관리자, approval:* 포함)
  */
 @RestController
-@RequestMapping("/api/v1/approvals/forms")
+@RequestMapping("/approval/forms")
 @RequiredArgsConstructor
 public class ApprovalFormController {
 

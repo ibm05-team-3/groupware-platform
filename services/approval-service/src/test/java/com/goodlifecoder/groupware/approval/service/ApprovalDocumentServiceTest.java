@@ -292,6 +292,97 @@ class ApprovalDocumentServiceTest {
                 });
     }
 
+    @Test
+    void 기안자_본인을_결재자로_지정하면_400_예외가_발생한다() {
+        Principal drafter = new Principal(TENANT_A, DRAFTER_UID, List.of("approval:writeDocument"), "Bearer t");
+        ApprovalForm form = vacForm(List.of());
+
+        when(employeeClient.getMe(drafter)).thenReturn(new EmployeeInfo(10L, "김민서", "영업팀", "사원"));
+        when(formRepository.findByTenantIdAndId(TENANT_A, 1L)).thenReturn(Optional.of(form));
+
+        ApprovalDocumentUpsertRequest request = new ApprovalDocumentUpsertRequest(
+                1L, "연차 신청", Map.of(), List.of(10L), List.of(), true, null, null
+        );
+
+        assertThatThrownBy(() -> service.createDocument(drafter, request))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(apiEx.getCode()).isEqualTo("SELF_APPROVER_NOT_ALLOWED");
+                });
+        verify(documentRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void 상신시_날짜_형식이_틀리면_400_예외가_발생한다() {
+        assertSubmitRejected(
+                List.of(new ApprovalFormFieldSpec("start_date", "시작일", ApprovalFieldType.DATE, null, true, 1)),
+                Map.of("start_date", "2026/12/01"),
+                "INVALID_FIELD_VALUE"
+        );
+    }
+
+    @Test
+    void 상신시_숫자_필드에_숫자가_아닌_값이면_400_예외가_발생한다() {
+        assertSubmitRejected(
+                List.of(new ApprovalFormFieldSpec("days", "일수", ApprovalFieldType.NUMBER, null, true, 1)),
+                Map.of("days", "abc"),
+                "INVALID_FIELD_VALUE"
+        );
+    }
+
+    @Test
+    void 상신시_휴가_일수가_0이하면_400_예외가_발생한다() {
+        assertSubmitRejected(
+                List.of(new ApprovalFormFieldSpec("days", "일수", ApprovalFieldType.NUMBER, null, true, 1)),
+                Map.of("days", 0),
+                "INVALID_FIELD_VALUE"
+        );
+    }
+
+    @Test
+    void 상신시_SELECT_값이_선택지에_없으면_400_예외가_발생한다() {
+        assertSubmitRejected(
+                List.of(new ApprovalFormFieldSpec("leave_type", "휴가 유형", ApprovalFieldType.SELECT, List.of("연차", "병가"), true, 1)),
+                Map.of("leave_type", "특별휴가"),
+                "INVALID_FIELD_VALUE"
+        );
+    }
+
+    @Test
+    void 상신시_시작일이_종료일보다_늦으면_400_예외가_발생한다() {
+        assertSubmitRejected(
+                List.of(
+                        new ApprovalFormFieldSpec("start_date", "시작일", ApprovalFieldType.DATE, null, true, 1),
+                        new ApprovalFormFieldSpec("end_date", "종료일", ApprovalFieldType.DATE, null, true, 2)
+                ),
+                Map.of("start_date", "2026-12-10", "end_date", "2026-12-09"),
+                "DATE_RANGE_INVALID"
+        );
+    }
+
+    private void assertSubmitRejected(List<ApprovalFormFieldSpec> fields, Map<String, Object> formData, String expectedCode) {
+        Principal drafter = new Principal(TENANT_A, DRAFTER_UID, List.of("approval:writeDocument"), "Bearer t");
+        ApprovalForm form = vacForm(fields);
+
+        when(employeeClient.getMe(drafter)).thenReturn(new EmployeeInfo(10L, "김민서", "영업팀", "사원"));
+        when(formRepository.findByTenantIdAndId(TENANT_A, 1L)).thenReturn(Optional.of(form));
+
+        ApprovalDocumentUpsertRequest request = new ApprovalDocumentUpsertRequest(
+                1L, "신청", formData, List.of(101L), List.of(), true, null, null
+        );
+
+        assertThatThrownBy(() -> service.createDocument(drafter, request))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(apiEx.getCode()).isEqualTo(expectedCode);
+                });
+        verify(documentRepository, never()).saveAndFlush(any());
+    }
+
     private static ApprovalForm vacForm(List<ApprovalFormFieldSpec> fields) {
         ApprovalForm form = ApprovalForm.create(TENANT_A, "VAC", "휴가 신청서", null, fields, DRAFTER_UID);
         ReflectionTestUtils.setField(form, "id", 1L);

@@ -27,7 +27,7 @@ import java.nio.charset.StandardCharsets;
  * 결재 문서 첨부파일 업로드 · 다운로드 · 삭제 REST API 컨트롤러.
  */
 @RestController
-@RequestMapping("/api/v1/approvals/documents/{documentId}/attachments")
+@RequestMapping("/approval/documents/{documentId}/attachments")
 @RequiredArgsConstructor
 public class ApprovalAttachmentController {
 

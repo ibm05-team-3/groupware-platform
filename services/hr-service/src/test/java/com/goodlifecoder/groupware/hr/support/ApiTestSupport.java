@@ -33,7 +33,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.url=jdbc:p6spy:h2:mem:hrdb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;LOCK_TIMEOUT=10000;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create",
         // 테스트 사진은 따로 (로컬 서버 사진 폴더 build/storage 에 쌓이지 않게)
-        "hr.storage.dir=build/test-storage"
+        "hr.storage.dir=build/test-storage",
+        // 로그인 회원은 테스트마다 헤더로 정한다 (로컬 고정 회원이 끼면 "회원 없음 → 401" 을 검증할 수 없음)
+        "hr.user.fixed-id="
 })
 @AutoConfigureMockMvc
 @Import(TestTenantConfig.class)

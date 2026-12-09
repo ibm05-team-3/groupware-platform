@@ -94,8 +94,12 @@ public class ApprovalFormService {
         String normalizedCode = normalizeCode(request.code());
         String trimmedName = request.name().trim();
 
-        if (formRepository.existsByTenantIdAndCodeAndIdNot(tenantId, normalizedCode, formId)) {
-            throw ApiException.conflict("FORM_CODE_DUPLICATED", "이미 사용 중인 양식 코드입니다: " + normalizedCode);
+        // 양식 코드는 문서번호 접두사이자 Kafka 구독 서비스(근태 등)의 양식 판별 키이므로 생성 후 변경할 수 없다.
+        if (!normalizedCode.equals(form.getCode())) {
+            throw ApiException.badRequest(
+                    "FORM_CODE_IMMUTABLE",
+                    "양식 코드는 생성 후 변경할 수 없습니다. 필요하면 새 양식을 만들어 주세요."
+            );
         }
         validateDefaultLine(tenantId, request.defaultLineId());
         List<ApprovalFormFieldSpec> fieldSpecs = validateAndBuildFields(request.fields());

@@ -72,6 +72,7 @@ export const hrApi = {
     size?: number
   }) => api.get<PageResponse<EmployeeSummary>>(`${BASE}/employees`, query),
   employee: (id: number) => api.get<EmployeeDetail>(`${BASE}/employees/${id}`),
+  myEmployee: () => api.get<EmployeeDetail>(`${BASE}/employees/me`), // 로그인 계정에 연결된 직원 (비고 없음)
   saveEmployeePersonal: (id: number, body: Row) => api.put<EmployeeDetail>(`${BASE}/employees/${id}/personal`, body),
   uploadEmployeePhoto: (id: number, file: File) => {
     const form = new FormData()

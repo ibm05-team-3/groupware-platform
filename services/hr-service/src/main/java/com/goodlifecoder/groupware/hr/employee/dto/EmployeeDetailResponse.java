@@ -72,4 +72,14 @@ public record EmployeeDetailResponse(
                 p.getAddressDetail(), p.getAddressEn(), p.getMarriedYn(), p.getNationality(),
                 employee.getCreatedAt(), employee.getUpdatedAt());
     }
+
+    /** 직원 본인 조회용: 인사 담당이 적는 비고는 뺀다 */
+    public EmployeeDetailResponse withoutRemark() {
+        return new EmployeeDetailResponse(
+                id, empNo, name, nameEn, nameHanja, status, hireDate, resignDate,
+                departmentId, departmentName, positionId, positionName, gradeId, gradeName, jobId, jobName,
+                employmentTypeCode, jobFamilyCode, recruitTypeCode, workplaceCode, extensionNo, duty, null, profileImageKey,
+                gender, birthDate, calendarType, educationLevelCode, schoolDept, major, mobile, emergencyPhone, email,
+                zipCode, address, addressDetail, addressEn, marriedYn, nationality, createdAt, updatedAt);
+    }
 }
