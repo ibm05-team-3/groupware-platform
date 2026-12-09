@@ -124,7 +124,7 @@ class ToolRunner:
                     handler = ctx.registry.handlers[definition.handler]
                     sub = SubResult.model_validate(await handler(checked, ctx.for_agent(definition)))
                     result = ToolResult(status=sub.status, output=sub.output, cards=sub.cards,
-                                        citations=sub.citations,
+                                        citations=sub.citations, answer=sub.answer,
                                         reason=sub.reason, need_info=sub.status == "NEED_INFO")
                 elif definition.kind == "shortcut":
                     shortcut = definition.shortcut

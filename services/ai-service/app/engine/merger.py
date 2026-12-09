@@ -7,8 +7,8 @@ from typing import Any
 
 from app.auth.context import RunContext
 from app.config import get_settings
-from app.engine import merging
-from app.engine.execution_answer import assemble_answer
+from app.engine import answer_direct, merging
+from app.engine.execution_answer import FAILED_ANSWER, assemble_answer
 from app.engine.merge_validation import validate_answer
 
 
@@ -29,7 +29,7 @@ def shortcut_answer(results: list[dict[str, Any]], ctx: RunContext) -> str | Non
 
 
 async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
-    """USE_CAPABILITY의 OK만 요약한다. 최종 답변은 payload에, trace에는 모드/개수만 전달한다."""
+    """도구 결과를 요약하거나 직접 답변을 만든다. trace에는 모드/개수만 전달한다."""
     if ctx.trace is None:
         raise RuntimeError('실행 기록기가 필요합니다.')
     results = payload.get('results') or []
@@ -37,7 +37,13 @@ async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
               for name, status in [('ok_count', 'OK'), ('failed_count', 'FAILED'), ('skipped_count', 'SKIPPED')]}
     mode, reason, summary = 'SKIPPED', None, None
     merged = {}
-    if payload.get('intent', {}).get('kind') == 'USE_CAPABILITY':
+    kind = payload.get('intent', {}).get('kind')
+    if kind == 'ANSWER_DIRECT':
+        answer, reason = await answer_direct.generate(payload, ctx, get_settings())
+        mode = 'LLM' if answer else 'TEMPLATE'
+        merged = {'merged_answer': answer or FAILED_ANSWER,
+                  'merged_status': 'SUCCESS' if answer else 'FAILED', 'merged_cards': []}
+    elif kind == 'USE_CAPABILITY':
         mode, reason = 'TEMPLATE', 'NO_OK_RESULTS'
         shortcut = shortcut_answer(results, ctx)
         if shortcut is not None:
@@ -61,7 +67,7 @@ async def run(payload: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
                         mode = 'LLM'
             else:
                 reason = 'MERGE_INVALID'
-        # 1) 작업 0개는 기존 chat의 임시 답변 경로를 보존한다. 분류 결과도 덮어쓰지 않는다.
+        # 2) 실행 결과가 비어 있으면 채팅이 공통 실패 안내와 done FAILED를 보낸다.
         if results:
             answer, status, cards = assemble_answer(results, ctx, summary)
             direct_answers = [r['answer'] for r in results if r['status'] == 'OK' and r.get('answer')]

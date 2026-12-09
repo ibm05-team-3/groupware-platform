@@ -1,8 +1,24 @@
 """[LLM 팩토리] 요약/의도 분류 → 환경의 모델·키 → Gemini 클라이언트. 비밀 값은 출력하지 않는다."""
 
+import logging
+
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from app.config import get_settings
+
+logger = logging.getLogger(__name__)
+
+
+def log_llm_error(stage: str, exc: Exception) -> None:
+    """모델 오류 → 단계·예외 클래스·유효한 HTTP 코드만 로그에 남긴다."""
+    candidates = (getattr(exc, "status_code", None),
+                  getattr(getattr(exc, "response", None), "status_code", None),
+                  getattr(exc, "code", None))
+    status = next((int(code) for code in candidates if isinstance(code, int) and 100 <= code <= 599), None)
+    if status is None:
+        logger.warning("LLM_ERROR stage=%s exception=%s", stage, type(exc).__name__)
+    else:
+        logger.warning("LLM_ERROR stage=%s exception=%s http_status=%d", stage, type(exc).__name__, status)
 
 
 def message_text(message: object) -> str:

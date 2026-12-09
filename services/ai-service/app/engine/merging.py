@@ -16,7 +16,7 @@ from app.auth.context import RunContext
 from app.config import Settings
 from app.engine.classification import bounded_memory
 from app.engine.runner import private_value
-from app.llm import get_chat_model
+from app.llm import get_chat_model, log_llm_error
 
 PROMPT = (Path(__file__).parent / 'prompts/merge.md').read_text(encoding='utf-8')
 OMITTED = '…(생략)'
@@ -108,7 +108,8 @@ async def generate(inputs: dict[str, Any], ctx: RunContext, settings: Settings) 
         messages = build_messages(inputs)
         model = get_chat_model(model=settings.llm_model_merge.strip() or settings.gemini_model,
                                max_retries=0).with_structured_output(MergeOutput, method='json_schema')
-    except Exception:
+    except Exception as exc:
+        log_llm_error("MERGE", exc)
         return None, 'LLM_ERROR'
     for attempt in range(2):
         await ctx.trace.increment_llm_calls()
@@ -125,6 +126,7 @@ async def generate(inputs: dict[str, Any], ctx: RunContext, settings: Settings) 
             messages = [*messages, ('human', '지정된 answer 문자열 형식으로 다시 작성하세요. 데이터에 없는 정보는 만들지 마세요.')]
         except TimeoutError:
             return None, 'MERGE_TIMEOUT'
-        except Exception:
+        except Exception as exc:
+            log_llm_error("MERGE", exc)
             return None, 'LLM_ERROR'
     return None, 'MERGE_INVALID'

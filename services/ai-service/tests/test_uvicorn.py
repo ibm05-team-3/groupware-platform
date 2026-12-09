@@ -27,9 +27,12 @@ def test_uvicorn_health_dev_sse_and_database(database, tenant_ids, token, tmp_pa
         port = listener.getsockname()[1]
     environment = {**os.environ, "AUTH_MODE": "dev", "DEV_JWT_PUBLIC_KEY": str(public),
                    "PYTHONUTF8": "1"}
+    # 별도 서버 프로세스도 테스트 셸 설정만 사용한다.
+    launch = ("import runpy; from app.config import Settings; Settings.model_config.update(env_file=None); "
+              "runpy.run_module('uvicorn', run_name='__main__')")
     with (tmp_path / "uvicorn.log").open("w+", encoding="utf-8") as output:
         process = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1",
+            [sys.executable, "-c", launch, "app.main:app", "--host", "127.0.0.1",
              "--port", str(port), "--loop", "app.db:loop_factory", "--no-access-log"],
             env=environment, stdout=output, stderr=output,
             creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
@@ -59,7 +62,7 @@ def test_uvicorn_health_dev_sse_and_database(database, tenant_ids, token, tmp_pa
                         elif line.startswith("data: "):
                             events.append((event_name, json.loads(line[6:])))
                 assert events[0][0] == "run" and events[-1][0] == "done"
-                assert events[-1][1]["status"] == "SUCCESS"
+                assert events[-1][1]["status"] == "FAILED"
                 run_id = UUID(events[0][1]["runId"])
                 session_id = UUID(events[0][1]["sessionId"])
                 for table, column, value, expected in (

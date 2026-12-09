@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.engine import planner
+from app.engine.execution_answer import FAILED_ANSWER
 from app.engine.graph import STAGES
 from app.main import create_app
 from test_trace import FakeMasker
@@ -63,12 +64,12 @@ def test_sse_and_all_four_tables(chat_client, identity, database, tenant_ids):
     assert names[1:8] == ["step"] * 7
     assert set(names[8:-1]) == {"delta"} and len(names[8:-1]) > 1
     assert [data["stage"] for name, data in events if name == "step"] == [stage for stage, _ in STAGES]
-    assert "".join(data["text"] for name, data in events if name == "delta") == "아직 준비 중인 기능입니다: 기준 구조 질문"
+    assert "".join(data["text"] for name, data in events if name == "delta") == FAILED_ANSWER
     run_id, session_id = events[0][1]["runId"], events[0][1]["sessionId"]
-    assert events[-1][1]["status"] == "SUCCESS"
+    assert events[-1][1]["status"] == "FAILED"
     row = database.execute("SELECT * FROM ai_agent_runs WHERE tenant_id=%s AND id=%s",
                            (tenant_ids[0], UUID(run_id))).fetchone()
-    assert row["final_status"] == "SUCCESS" and row["llm_calls"] == 0
+    assert row["final_status"] == "FAILED" and row["llm_calls"] == 0
     assert database.execute("SELECT count(*) AS n FROM ai_chat_sessions WHERE tenant_id=%s AND id=%s",
                             (tenant_ids[0], UUID(session_id))).fetchone()["n"] == 1
     assert database.execute("SELECT count(*) AS n FROM ai_chat_messages WHERE tenant_id=%s AND session_id=%s",
@@ -76,7 +77,7 @@ def test_sse_and_all_four_tables(chat_client, identity, database, tenant_ids):
     steps = database.execute("SELECT seq,status FROM ai_agent_run_steps WHERE tenant_id=%s AND run_id=%s ORDER BY seq",
                              (tenant_ids[0], UUID(run_id))).fetchall()
     assert [row["seq"] for row in steps] == list(range(1, 8))
-    assert steps[0]["status"] == "FAILED"  # 키 없음은 CLASSIFY만 실패하고 기본 답변은 성공한다.
+    assert steps[0]["status"] == "FAILED"  # 키 없음으로 분류 실패. 안내 저장과 done은 정상 처리한다.
     assert steps[2]["status"] == "SKIPPED"  # 분류 FALLBACK은 배정하지 않는다.
     assert steps[3]["status"] == "SKIPPED"
     assert steps[1]["status"] == "SKIPPED"
@@ -105,7 +106,7 @@ def test_other_tenant_or_user_cannot_read_continue_or_feedback(chat_client, iden
 def test_fake_masker_all_persistence_and_display(chat_client, identity, database, tenant_ids):
     chat_client.app.state.masker = FakeMasker()
     events = parse_sse(send(chat_client, identity["owner"], message="홍길동 질문"))
-    assert "홍길동" in "".join(data["text"] for name, data in events if name == "delta")
+    assert "".join(data["text"] for name, data in events if name == "delta") == FAILED_ANSWER
     run_id, session_id = UUID(events[0][1]["runId"]), events[0][1]["sessionId"]
     rows = chat_client.get(f"/ai/chat/sessions/{session_id}/messages", headers=identity["owner"]).json()["items"]
     assert [row["role"] for row in rows] == ["USER", "ASSISTANT"]

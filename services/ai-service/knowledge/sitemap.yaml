@@ -6,7 +6,7 @@ entries:
   - title: 급여 대시보드
     path: /payroll
     breadcrumb: 급여 관리 > 급여 대시보드
-    synonyms: [급여 현황, 월별 급여 요약, 급여 홈]
+    synonyms: [급여 현황, 월별 급여 요약, 급여 홈, 급여 화면으로 가줘]
     tasks: [귀속월별 급여 현황과 남은 업무 확인]
     permissions: ["payroll:getDashboard"]
   - title: 급여 정산

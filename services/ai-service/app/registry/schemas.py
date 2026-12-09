@@ -32,9 +32,34 @@ class SubResult(BaseModel):
     output: dict[str, Any] = Field(default_factory=dict)
     citations: list[dict[str, Any]] = Field(default_factory=list)
     reason: str | None = None
+    answer: str | None = None
     cards: list[dict[str, Any]] = Field(default_factory=list)
 
     _valid_cards = field_validator("cards")(validate_cards)
+
+
+class TableColumn(BaseModel):
+    """자동 표에 표시할 결과 필드와 한글 표제·값 표시를 정의한다."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    key: Annotated[str, Field(pattern=r"\S")]
+    label: Annotated[str, Field(pattern=r"\S")]
+    format: Literal["won", "number"] | None = None
+    values: dict[str, str] = Field(default_factory=dict)
+
+
+class TableDefinition(BaseModel):
+    """자동 표가 패널의 열 제한과 표제별 셀 계약을 따르도록 검증한다."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    columns: list[TableColumn] = Field(min_length=1, max_length=10)
+
+    @field_validator("columns")
+    @classmethod
+    def distinct_columns(cls, columns: list[TableColumn]) -> list[TableColumn]:
+        if len({col.key for col in columns}) != len(columns) or len({col.label for col in columns}) != len(columns):
+            raise ValueError("표 열의 키와 표제는 각각 중복될 수 없습니다.")
+        return columns
 
 
 class Definition(BaseModel):
@@ -42,10 +67,12 @@ class Definition(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
     name: str = Field(min_length=1, max_length=100, pattern=NAME_PATTERN)
+    label: str | None = Field(default=None, min_length=1, max_length=30, pattern=r"\S")
     description: str = Field(min_length=1)
     permission: str | None
     requires_confirmation: bool
     input_schema: dict[str, Any]
+    table: TableDefinition | None = None
     routes: list[str] = Field(default_factory=list, max_length=20)
     examples: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
         default_factory=list, max_length=10,

@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.engine.memory import MemoryContext
 from app.engine.intent import OUT_OF_SCOPE_ANSWER
+from app.engine.execution_answer import FAILED_ANSWER
 from app.main import create_app
 from test_chat import parse_sse
 from test_classifier import FIXTURE_ROOT, RecordingTrace, ScriptedModel
@@ -93,9 +94,8 @@ def harness(monkeypatch, token):
     ({"kind": "NEED_INFO", "clarify_question": "[이름_1]님, 어느 달을 조회할까요?"},
      "NEED_INFO", "홍길동님, 어느 달을 조회할까요?"),
     ({"kind": "OUT_OF_SCOPE"}, "REJECTED", OUT_OF_SCOPE_ANSWER),
-    ({"kind": "ANSWER_DIRECT"}, "SUCCESS", "아직 준비 중인 기능입니다: 홍길동 질문"),
     ({"kind": "USE_CAPABILITY", "capabilities": ["mock_payroll.get_my_payslip"]},
-     "FAILED", "mock_payroll.get_my_payslip: 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."),
+     "FAILED", "처리하지 못했습니다. 잠시 후 다시 시도해 주세요."),
 ])
 def test_chat_result_and_masked_prompt(harness, output, status, answer):
     model = harness.install([output])
@@ -120,14 +120,50 @@ def test_chat_result_and_masked_prompt(harness, output, status, answer):
     ([RuntimeError("PRIVATE_LLM_ERROR")], "LLM_ERROR", 1),
     ([{"kind": "BAD"}, {"kind": "BAD"}], "CLASSIFY_INVALID", 2),
 ])
-def test_fallback_chat_succeeds(harness, outputs, reason, calls):
+def test_fallback_chat_sends_failed_done(harness, outputs, reason, calls):
     if outputs is not None:
         harness.install(outputs)
     events = parse_sse(harness.client.post("/ai/chat", headers=harness.headers,
                       json={"message": "기본 답변 검사", "context": {"route": "/"}}))
     assert sum(name == "step" for name, _ in events) == 7
-    assert events[-1][1]["status"] == "SUCCESS"
+    assert events[-1][0] == "done" and events[-1][1]["status"] == "FAILED"
+    assert "".join(data["text"] for name, data in events if name == "delta") == FAILED_ANSWER
     trace = harness.records[0]
     assert trace.calls == calls and trace.labels == ["FALLBACK"]
     assert trace.steps[0]["status"] == "FAILED" and trace.steps[0]["reason"] == reason
     assert "PRIVATE_LLM_ERROR" not in str(trace.steps) + str(events)
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_direct_answer_only_uses_masked_question_and_memory(harness, monkeypatch, caplog, failure):
+    """직접 답변 생성·표시 복원과 실패 done, 모델 오류 로그의 내용 경계를 검사한다."""
+    from app.engine import answer_direct
+    from unittest.mock import AsyncMock
+
+    class ModelError(RuntimeError):
+        status_code = 429
+
+    model = AsyncMock()
+    if failure:
+        model.ainvoke.side_effect = ModelError("홍길동 PRIVATE_PROMPT PRIVATE_RESPONSE")
+    else:
+        model.ainvoke.return_value = SimpleNamespace(content="직전에 [이름_1]님 명세서를 물으셨어요.")
+    monkeypatch.setattr(answer_direct, "get_chat_model", lambda **kwargs: model)
+    harness.install([{"kind": "ANSWER_DIRECT"}])
+    events = parse_sse(harness.client.post("/ai/chat", headers=harness.headers,
+                       json={"message": "홍길동 방금 뭐 물어봤지?", "context": {"route": "/private-route"}}))
+    assert sum(name == "step" for name, _ in events) == 7
+    assert events[-1][0] == "done"
+    assert events[-1][1]["status"] == harness.records[0].final_status == ("FAILED" if failure else "SUCCESS")
+    assert "".join(data["text"] for name, data in events if name == "delta") == (
+        FAILED_ANSWER if failure else "직전에 홍길동님 명세서를 물으셨어요.")
+    assert "홍길동" not in str(harness.saved)
+    trace = harness.records[0]
+    assert trace.calls == 2 and len(trace.steps) == 7
+    prompt = str(model.ainvoke.await_args)
+    assert "[이름_1]" in prompt and "2026-11" in prompt
+    for secret in ("홍길동", "/private-route", trace.ctx.authorization, str(trace.ctx.tenant_id)):
+        assert secret not in prompt + caplog.text
+    assert "PRIVATE_PROMPT" not in caplog.text and "PRIVATE_RESPONSE" not in caplog.text
+    if failure:
+        assert "LLM_ERROR stage=ANSWER_DIRECT exception=ModelError http_status=429" in caplog.text

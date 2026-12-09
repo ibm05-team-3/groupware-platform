@@ -1,4 +1,5 @@
 name: payroll.go_run_confirm
+label: 급여 정산 화면 이동
 description: 직접 요청한 급여 정산 확정·단계 잠금·해제
 kind: shortcut
 permission: payroll:getRuns

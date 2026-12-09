@@ -53,6 +53,13 @@ def test_valid_registry_and_sample_ignored(tmp_path):
     AGENT.replace("test_registry:echo", "missing.module:run"),
     AGENT.replace("requires_confirmation: false", "requires_confirmation: 'false'"),
     AGENT.replace("permission: null", "permission: '*:*'"),
+    AGENT + "label: ''\n",
+    AGENT + "label: '   '\n",
+    AGENT + f"label: {'가' * 31}\n",
+    AGENT + "table: {columns: []}\n",
+    AGENT + "table: {columns: [{key: amount, label: 금액, format: currency}]}\n",
+    AGENT + "table: {columns: [{key: a, label: 중복}, {key: b, label: 중복}]}\n",
+    AGENT + "table: {columns: [{key: a, label: 빈칸, values: {CODE: 123}}]}\n",
 ])
 def test_invalid_yaml_rejected(tmp_path, content):
     (tmp_path / "agents").mkdir()
