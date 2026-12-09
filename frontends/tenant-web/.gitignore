@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# A2M 리포트 도구 엔진 사본 — 배포 금지(git 에 올리지 않음). 배포 때 S3 에서 내려받아 이 자리에 넣는다
+public/report/engine.js
