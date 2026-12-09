@@ -9,6 +9,7 @@ const holidays = [
   { id: 3, holidayDate: '2027-01-01', name: '신정', holidayType: 'PUBLIC' },
 ]
 const edits = {}
+let clock = null // 오늘 내 출퇴근(목업)
 const LEAVE = {
   from: '2026-03-02', to: '2027-03-01', granted: 15, used: 3.5, remaining: 11.5,
   history: [
@@ -25,6 +26,7 @@ function monthDays(month, seed) {
     const date = `${month}-${pad(i + 1)}`
     const dow = new Date(y, m - 1, i + 1).getDay()
     const day = { date, holidayName: holidays.find((h) => h.holidayDate === date)?.name }
+    if (date === today && seed === 1) return clock ? { ...day, record: { id: 0, workDate: date, status: 'NORMAL', ...clock } } : day
     if (date > today || dow === 0 || dow === 6 || day.holidayName) return day
     if ((i + seed) % 13 === 4) return { ...day, leaveType: '연차' }
     const id = seed * 100 + i + 1
@@ -41,8 +43,11 @@ export function mockCall(path, init = {}) {
   if (p === '/records/me') return monthDays(v.get('month'), 1)
   if (p === '/records') return EMPS.map(([empId, name, departmentName]) => ({ empId, name, departmentName, days: monthDays(v.get('month'), empId) }))
   if (p === '/leaves/me') return LEAVE
+  if (p === '/holidays/import') return { added: 0 }
   if (p === '/holidays' && body) return holidays.push({ id: holidays.length + 1, holidayDate: body.date, name: body.name, holidayType: body.type }) && null
   if (p === '/holidays') return holidays.filter((h) => h.holidayDate.startsWith(v.get('year'))).sort((a, b) => a.holidayDate.localeCompare(b.holidayDate))
+  if (p === '/clock-in') { if (clock) throw new Error('이미 출근했습니다'); return (clock = { clockInAt: new Date().toISOString(), clockOutAt: null }) }
+  if (p === '/clock-out') { if (!clock) throw new Error('오늘 출근 기록이 없습니다'); if (clock.clockOutAt) throw new Error('이미 퇴근했습니다'); clock.clockOutAt = new Date().toISOString(); return clock }
   if (p.startsWith('/records/')) edits[p.split('/')[2]] = { clockInAt: body.clockInAt, clockOutAt: body.clockOutAt }
   return null
 }

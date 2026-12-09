@@ -1,17 +1,18 @@
 /** 직원 내 근태 달력: GET /attendance/records/me?month= */
 import { useState } from 'react'
-import { STATUS, fetchMyMonth, useLoad } from './attendanceApi'
+import { STATUS, clockIn, clockOut, fetchMyMonth, useLoad } from './attendanceApi'
 import { Badge, Loading, MonthGrid, MonthNav, PageHead, hm, thisMonth } from './CalendarParts'
 
 export default function MyCalendarPage() {
   const [month, setMonth] = useState(thisMonth())
-  const { data: days, error } = useLoad(() => fetchMyMonth(month), [month])
+  const { data: days, error, reload } = useLoad(() => fetchMyMonth(month), [month])
   const byDate = Object.fromEntries((days ?? []).map((d) => [d.date, d]))
   const count = (days ?? []).reduce((c, d) => { const k = d.leaveType ? 'LEAVE' : d.record?.status; if (k) c[k] = (c[k] ?? 0) + 1; return c }, {})
 
   return (
     <div>
-      <PageHead title="내 근태" desc="한 달 동안의 내 출퇴근 기록을 확인합니다." />
+      <PageHead title="내 근태" desc="오늘 출퇴근을 등록하고, 한 달 동안의 내 출퇴근 기록을 확인합니다." />
+      {days && month === thisMonth() && <ClockBar record={byDate[new Date().toLocaleDateString('sv')]?.record} reload={reload} />}
 
       <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-label px-4 py-3">
         {Object.keys(STATUS).filter((k) => count[k]).map((k) => (
@@ -41,6 +42,25 @@ export default function MyCalendarPage() {
           }}
         />
       )}
+    </div>
+  )
+}
+
+/** 오늘 출퇴근 등록: POST /attendance/clock-in, /clock-out */
+function ClockBar({ record: r, reload }) {
+  const [err, setErr] = useState('')
+  const run = (fn) => { setErr(''); fn().then(reload, (e) => setErr(e.message)) }
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-4 rounded-lg border border-line bg-white px-4 py-3">
+      <b>오늘</b>
+      <span>출근 <b>{hm(r?.clockInAt)}</b></span>
+      <span>퇴근 <b>{hm(r?.clockOutAt)}</b></span>
+      {r && <Badge status={r.status} />}
+      {err && <span role="alert" className="text-red-600">{err}</span>}
+      <div className="ml-auto flex gap-2">
+        <button type="button" disabled={!!r?.clockInAt} className="rounded bg-brand px-4 py-1.5 text-white disabled:opacity-40" onClick={() => run(clockIn)}>출근</button>
+        <button type="button" disabled={!r?.clockInAt || !!r?.clockOutAt} className="rounded border border-line bg-white px-4 py-1.5 hover:bg-label disabled:opacity-40" onClick={() => run(clockOut)}>퇴근</button>
+      </div>
     </div>
   )
 }

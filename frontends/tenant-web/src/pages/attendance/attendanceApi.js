@@ -39,8 +39,12 @@ export const fetchAllMonth = (month) => call(`/records?month=${month}`)
 export const fetchLeaveBalance = () => call('/leaves/me')
 export const fetchHolidays = (year) => call(`/holidays?year=${year}`)
 export const createHoliday = (req) => call('/holidays', send('POST', req))
+/** 공휴일 불러오기 → { added } */
+export const importHolidays = (year) => call(`/holidays/import?year=${year}`, { method: 'POST' })
 /** CorrectRequest(clockInAt, clockOutAt, reason) */
 export const correctRecord = (id, req) => call(`/records/${id}`, send('PATCH', req))
+export const clockIn = () => call('/clock-in', { method: 'POST' })
+export const clockOut = () => call('/clock-out', { method: 'POST' })
 
 /** load() 결과를 data/error 로 돌려준다. reload() 로 다시 부른다. */
 export function useLoad(load, deps) {
