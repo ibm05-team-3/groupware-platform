@@ -110,18 +110,33 @@ class CommonCodeApiTest extends ApiTestSupport {
         createCodes(tenantA, "WORK_LOCATION", new String[]{"01", "본사"});
         long codeOfA = idOf(get(tenantA, "/hr/common-codes?groupCodes=WORK_LOCATION"), "code", "01");
 
-        get(tenantB, "/hr/common-code-groups").andExpect(jsonPath("$.length()").value(0));
+        // B 는 새 회사라 기본 그룹만 생기고 A 의 코드는 보이지 않는다
         get(tenantB, "/hr/common-codes?groupCodes=WORK_LOCATION").andExpect(jsonPath("$.length()").value(0));
-        // B 에는 그룹이 없으므로 404
-        post(tenantB, "/hr/common-code-groups/WORK_LOCATION/codes/batch", batch("""
-                {"id": %d, "code": "01", "name": "변조", "useYn": true}
-                """.formatted(codeOfA))).andExpect(status().isNotFound());
-        // B 가 같은 그룹을 만들어도 A 의 코드 ID 로는 수정 불가
-        createCodeGroup(tenantB, "WORK_LOCATION", "근무지역");
+        // B 에도 같은 그룹이 있지만 A 의 코드 ID 로는 수정 불가
         post(tenantB, "/hr/common-code-groups/WORK_LOCATION/codes/batch", batch("""
                 {"id": %d, "code": "01", "name": "변조", "useYn": true}
                 """.formatted(codeOfA))).andExpect(status().isNotFound());
 
         get(tenantA, "/hr/common-codes?groupCodes=WORK_LOCATION").andExpect(jsonPath("$[0].name").value("본사"));
+    }
+
+    @Test
+    @DisplayName("새 회사: 첫 조회 때 그룹 12개와 프로그램 고정 코드(발령구분 채용·퇴직·휴직·복직, 근무상태)가 들어간다")
+    void newTenantDefaults() throws Exception {
+        UUID tenant = newTenant();
+        get(tenant, "/hr/common-codes?groupCodes=APPOINTMENT_TYPE")
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[?(@.code == 'A0')].ref1").value("HIRE"))
+                .andExpect(jsonPath("$[?(@.code == '80')].ref1").value("RESIGN"))
+                .andExpect(jsonPath("$[?(@.code == '70')].ref1").value("LEAVE"))
+                .andExpect(jsonPath("$[?(@.code == '75')].ref1").value("RETURN"));
+        get(tenant, "/hr/common-codes?groupCodes=WORK_STATUS").andExpect(jsonPath("$.length()").value(3));
+        get(tenant, "/hr/common-code-groups").andExpect(jsonPath("$.length()").value(12));
+        get(tenant, "/hr/common-codes?groupCodes=WORK_LOCATION").andExpect(jsonPath("$.length()").value(0));
+
+        // 이미 공통코드를 관리 중인 회사(그룹이 하나라도 있음)는 건드리지 않는다
+        UUID existing = newTenant();
+        createCodeGroup(existing, "WORK_LOCATION", "근무지역");
+        get(existing, "/hr/common-code-groups").andExpect(jsonPath("$.length()").value(1));
     }
 }
