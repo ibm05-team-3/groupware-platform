@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
  * - 승인/반려: approval:processDocument
  */
 @RestController
-@RequestMapping("/api/v1/approvals/documents")
+@RequestMapping("/approval/documents")
 @RequiredArgsConstructor
 public class ApprovalDocumentController {
 

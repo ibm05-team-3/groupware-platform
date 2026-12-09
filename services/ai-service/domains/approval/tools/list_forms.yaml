@@ -1,0 +1,9 @@
+name: approval.list_forms
+description: 결재 작성에 쓸 수 있는 양식(휴가 신청서, 지출 결의서 등)의 이름과 사용 여부를 조회한다
+kind: http
+request: {service: approval, method: GET, path: /approval/forms}
+permission: approval:readForm
+requires_confirmation: false
+routes: ["/approvals", "/approvals/**"]
+examples: ["결재 양식 뭐 있어?", "쓸 수 있는 결재 양식 보여줘"]
+input_schema: {}

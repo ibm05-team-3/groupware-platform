@@ -137,4 +137,30 @@ class ApprovalFormServiceTest {
                     assertThat(apiEx.getCode()).isEqualTo("INVALID_FIELD_OPTIONS");
                 });
     }
+
+    @Test
+    void 양식_수정시_코드를_바꾸면_400_예외가_발생하고_저장되지_않는다() {
+        ApprovalForm existing = ApprovalForm.create(
+                TENANT_A, "VAC", "휴가 신청서", null,
+                List.of(new ApprovalFormFieldSpec("reason", "사유", ApprovalFieldType.TEXT, null, false, 1)),
+                USER_ID
+        );
+        ReflectionTestUtils.setField(existing, "id", 10L);
+        ReflectionTestUtils.setField(existing, "version", 1);
+        when(formRepository.findByTenantIdAndId(TENANT_A, 10L)).thenReturn(Optional.of(existing));
+
+        ApprovalFormUpsertRequest request = new ApprovalFormUpsertRequest(
+                "LEV", "휴가 신청서", null, 1,
+                List.of(new ApprovalFormFieldRequest("reason", "사유", ApprovalFieldType.TEXT, null, false, 1))
+        );
+
+        assertThatThrownBy(() -> service.updateForm(TENANT_A, 10L, request))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(apiEx.getCode()).isEqualTo("FORM_CODE_IMMUTABLE");
+                });
+        verify(formRepository, never()).flush();
+    }
 }
