@@ -12,6 +12,7 @@ import DepartmentCodePage from './pages/DepartmentCodePage'
 import EmployeeInfoPage from './pages/EmployeeInfoPage'
 import GradeCodePage from './pages/GradeCodePage'
 import JobCodePage from './pages/JobCodePage'
+import MyInfoPage from './pages/MyInfoPage'
 import OrgChartPage from './pages/OrgChartPage'
 import PositionCodePage from './pages/PositionCodePage'
 
@@ -43,6 +44,7 @@ export default function HrRoutes() {
         <Route path="common-codes" element={<CommonCodePage />} />
         <Route path="org-charts" element={<OrgChartPage />} />
         <Route path="employees" element={<EmployeeInfoPage />} />
+        <Route path="my-info" element={<MyInfoPage />} />
         <Route path="appointments" element={<AppointmentPage />} />
         <Route path="*" element={<Navigate to="/hr/employees" replace />} />
       </Route>

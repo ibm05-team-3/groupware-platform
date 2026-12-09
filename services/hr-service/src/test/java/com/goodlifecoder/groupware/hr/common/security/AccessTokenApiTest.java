@@ -90,6 +90,32 @@ class AccessTokenApiTest extends ApiTestSupport {
         withToken(MockMvcRequestBuilders.delete(url), TestTokens.token(userId, tenant, "hr:deleteEmployeeUserId")).andExpect(status().isOk());
     }
 
+    @Test
+    @DisplayName("내 인사정보: 토큰 sub 에 연결된 직원만, 비고는 빠짐. 권한 없으면 403, 연결 없거나 사진 없으면 404")
+    void myDetail() throws Exception {
+        UUID tenant = newTenant();
+        long departmentId = createDepartment(tenant, "D100", "개발팀", null);
+        long employeeId = createEmployee(tenant, "000101", "홍길동", departmentId, null, null);
+        createEmployee(tenant, "000102", "김철수", departmentId, null, null); // 다른 직원은 안 보임
+        UUID userId = UUID.randomUUID();
+        put(tenant, "/internal/hr/employees/" + employeeId + "/user-id", "{\"userId\": \"" + userId + "\"}")
+                .andExpect(status().isOk());
+        put(tenant, "/hr/employees/" + employeeId + "/personal", "{\"mobile\": \"010-0000-0000\", \"remark\": \"인사 메모\"}")
+                .andExpect(status().isOk());
+
+        withToken("/hr/employees/me", TestTokens.token(userId, tenant, "hr:getMyEmployeeDetail"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(employeeId))
+                .andExpect(jsonPath("$.name").value("홍길동"))
+                .andExpect(jsonPath("$.departmentName").value("개발팀"))
+                .andExpect(jsonPath("$.mobile").value("010-0000-0000"))
+                .andExpect(jsonPath("$.remark").doesNotExist());
+        withToken("/hr/employees/me", TestTokens.token(userId, tenant, "hr:getMyName")).andExpect(status().isForbidden());
+        withToken("/hr/employees/me", TestTokens.token(UUID.randomUUID(), tenant, "hr:getMyEmployeeDetail")).andExpect(status().isNotFound());
+        withToken("/hr/employees/me/profile-image", TestTokens.token(userId, tenant, "hr:getMyProfileImage")).andExpect(status().isNotFound());
+        withToken("/hr/employees/me/profile-image", TestTokens.token(userId, tenant, "hr:getMyEmployeeDetail")).andExpect(status().isForbidden());
+    }
+
     private ResultActions withToken(String url, String token) throws Exception {
         return withToken(MockMvcRequestBuilders.get(url), token);
     }

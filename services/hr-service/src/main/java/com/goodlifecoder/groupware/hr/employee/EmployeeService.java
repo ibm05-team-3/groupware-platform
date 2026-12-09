@@ -91,6 +91,17 @@ public class EmployeeService {
         return new EmployeeNameResponse(findLinkedEmployee(TenantContext.getTenantId(), userId).getName());
     }
 
+    /** 내 인사정보 (직원 본인 조회 화면). 연결된 재직 직원이 없으면 404 */
+    public EmployeeDetailResponse findMyDetail(UUID userId) {
+        UUID tenantId = TenantContext.getTenantId();
+        return toDetail(tenantId, findLinkedEmployee(tenantId, userId)).withoutRemark();
+    }
+
+    /** 내 사진. 연결된 직원이 없거나 사진이 없으면 404 */
+    public ProfileImageStorage.StoredImage myProfileImage(UUID userId) {
+        return loadProfileImage(findLinkedEmployee(TenantContext.getTenantId(), userId).getProfileImageKey());
+    }
+
     public EmployeeDetailResponse get(Long employeeId) {
         UUID tenantId = TenantContext.getTenantId();
         return toDetail(tenantId, findEmployee(tenantId, employeeId));
@@ -202,7 +213,10 @@ public class EmployeeService {
 
     /** 사진 파일. 키는 그 회사 직원 행에서만 꺼내므로 다른 회사 사진은 볼 수 없다 */
     public ProfileImageStorage.StoredImage profileImage(Long employeeId) {
-        String key = findEmployee(employeeId).getProfileImageKey();
+        return loadProfileImage(findEmployee(employeeId).getProfileImageKey());
+    }
+
+    private ProfileImageStorage.StoredImage loadProfileImage(String key) {
         ProfileImageStorage.StoredImage image = key == null ? null : profileImageStorage.load(key);
         if (image == null) {
             throw new NotFoundException("등록된 사진이 없습니다.");

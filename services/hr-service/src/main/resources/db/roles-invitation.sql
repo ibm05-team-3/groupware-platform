@@ -37,7 +37,7 @@ SET permissions = (
     updated_at = now()
 WHERE code = 'invited_member';
 
--- 고객사-직원. 내 직원 id·이름·정보(급여·근태가 부르는 me) 조회, 직원 검색(사번·이름·부서·직위·내선만).
+-- 고객사-직원. 내 직원 id·이름·정보(급여·근태가 부르는 me) 조회, 직원 검색(사번·이름·부서·직위·내선만), 내 인사정보 화면(상세·사진).
 -- 모든 회원이 갖는 역할이 아니다: 직원의 user_id 에 연결된 회원만 갖는다 (Q20 답).
 -- 직원 배정과 초대 수락 연결이 이 행을 넣고, 배정 취소가 지운다.
 INSERT INTO roles (code, scope, permissions, created_at, updated_at)
@@ -48,7 +48,8 @@ VALUES (
           'hr:listGrades', 'hr:getGrade', 'hr:listPositions', 'hr:getPosition',
           'hr:listJobs', 'hr:getJob', 'hr:listCommonCodeGroups', 'hr:listCommonCodes',
           'hr:listFavorites', 'hr:createFavorite', 'hr:deleteFavorite',
-          'hr:getMyId', 'hr:getMyName', 'hr:getMyEmployee', 'hr:listEmployeeDirectory'],
+          'hr:getMyId', 'hr:getMyName', 'hr:getMyEmployee', 'hr:listEmployeeDirectory',
+          'hr:getMyEmployeeDetail', 'hr:getMyProfileImage'],
     now(),
     now()
 )
