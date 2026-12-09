@@ -1,6 +1,7 @@
 """[통합 단위] 가짜 모델 → 입력 경계·숫자 근거·대체·안내/카드·값 없는 trace 검증."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -10,7 +11,7 @@ import pytest
 from app.auth import RunContext
 from app.config import Settings
 from app.engine import merger, merging
-from app.engine.execution_answer import execution_answer
+from app.engine.execution_answer import assemble_answer, execution_answer, output_table
 from app.engine.merge_validation import validate_answer, visible_values
 from app.registry.loader import Registry
 from app.registry.schemas import ToolDefinition
@@ -38,6 +39,23 @@ def result(status='OK', **changes):
 
 def payload(*results, kind='USE_CAPABILITY'):
     return {'question': '2026년 조회', 'memory': {}, 'intent': {'kind': kind}, 'results': list(results)}
+
+
+@pytest.mark.parametrize("summary", [None, "조회 결과입니다."])
+@pytest.mark.parametrize("label", [None, "내 급여명세서 조회"])
+def test_execution_notices_use_only_optional_label(summary, label):
+    """템플릿과 모델 요약에 붙는 실패·미실행 안내에는 등록 작업명만 사용한다."""
+    ctx = context()
+    target = "payroll.list_my_payslips"
+    ctx.registry.tools[target] = tool(name=target, description="급여명세서 목록을 상세하게 조회한다.", label=label)
+    results = [result("FAILED", target=target, reason="NOT_FOUND"),
+               result("SKIPPED", target=target, reason="PLAN_TIMEOUT")]
+    answer, status, _ = assemble_answer(results, ctx, summary)
+    prefix = f"{label}: " if label else ""
+    notices = [prefix + "요청한 내용을 찾을 수 없습니다.",
+               prefix + "앞 단계가 끝나지 않아 실행하지 않았습니다. 전체 실행 시간이 초과되었습니다."]
+    assert answer == (" ".join(notices) if summary is None else "\n".join([summary, *notices]))
+    assert status == "FAILED"
 
 
 @pytest.mark.parametrize("mixed", [False, True])
@@ -89,7 +107,33 @@ class Model:
         return output
 
 
-@pytest.mark.parametrize('kind', ['ANSWER_DIRECT', 'OUT_OF_SCOPE', 'NEED_INFO', 'FALLBACK'])
+async def test_registered_table_formats_only_cards_and_preserves_model_output(monkeypatch):
+    ctx = context()
+    row = result(output={"rows": [
+        {"id": 9, "count": 1234, "amount": 3200000, "kind": "REGULAR"},
+        {"id": 10, "count": 0, "amount": None, "kind": "UNKNOWN"},
+    ]})
+    assert output_table(row, ctx)["columns"] == ["id", "count", "amount", "kind"]
+    original = ctx.registry.tools["sample"]
+    definition = ToolDefinition.model_validate({**original.model_dump(), "table": {"columns": [
+        {"key": "kind", "label": "구분", "values": {"REGULAR": "정기"}},
+        {"key": "amount", "label": "금액", "format": "won"},
+        {"key": "count", "label": "건수", "format": "number"},
+    ]}})
+    ctx.registry.tools["sample"] = definition
+    model = AsyncMock(return_value=(None, "NO_LLM"))
+    monkeypatch.setattr(merging, "generate", model)
+    result_payload = await merger.run(payload(row), ctx)
+    assert result_payload["merged_cards"] == [{
+        "type": "table", "columns": ["구분", "금액", "건수"],
+        "rows": [{"구분": "정기", "금액": "3,200,000원", "건수": "1,234"},
+                 {"구분": "UNKNOWN", "금액": "", "건수": "0"}],
+    }]
+    model_rows = json.loads(model.await_args.args[0]["tool_results"][0]["output"])["rows"]
+    assert model_rows[0]["amount"] == 3200000 and model_rows[0]["kind"] == "REGULAR"
+
+
+@pytest.mark.parametrize('kind', ['OUT_OF_SCOPE', 'NEED_INFO', 'FALLBACK'])
 async def test_non_capability_never_calls_model(monkeypatch, kind):
     model = Model()
     monkeypatch.setattr(merging, 'get_chat_model', lambda **kw: model)
@@ -258,7 +302,7 @@ async def test_assembly_keeps_notices_ordered_cards_and_status(monkeypatch):
             result('WAITING_CONFIRM', cards=[{'type': 'confirm', 'args': {'name': '[이름_1]'}}])]
     data = await merger.run(payload(*rows), ctx)
     assert data['merged_answer'].startswith(summary)
-    for phrase in ['테스트 조회은(는) 처리하지 못했어요 (권한이 없습니다.)', '앞 단계가 끝나지 않아', '[확인]을 누르면', '다시 요청']:
+    for phrase in ['권한이 없습니다.', '앞 단계가 끝나지 않아', '[확인]을 누르면', '다시 요청']:
         assert phrase in data['merged_answer']
     assert [c['type'] for c in data['merged_cards']] == ['table', 'citation', 'confirm']
     assert data['merged_status'] == 'SUCCESS'

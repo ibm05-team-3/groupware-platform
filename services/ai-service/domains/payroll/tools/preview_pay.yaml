@@ -1,5 +1,11 @@
 
 name: payroll.preview_pay
+label: 예상 급여 계산
+table:
+  columns:
+    - {key: name, label: 항목}
+    - {key: amount, label: 금액, format: won}
+    - {key: calcDetail, label: 계산 근거}
 description: 선택한 급여 체계와 월급·연봉·시급 금액으로 고정 지급, 공제와 예상 실수령액을 미리 계산한다
 kind: python
 handler: app.domains.payroll.tools:preview_pay

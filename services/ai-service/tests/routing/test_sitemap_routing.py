@@ -47,9 +47,9 @@ async def test_sitemap_routing_cases() -> None:
 
     # 질문과 권한은 보고서에 복사하지 않는다. 모델 호출이 실패해도 케이스별 결과는 남긴다.
     now = datetime.now(ZoneInfo("Asia/Seoul"))
-    output = CASES_PATH.parent / "results" / f"{now:%Y-%m-%d}.md"
+    output = CASES_PATH.parent / "results" / f"{now:%Y-%m-%d}-sitemap.md"
     output.write_text(
-        f"# GP-66 사이트맵 분류 정답 세트 {now:%Y-%m-%d}\n\n"
+        f"# 사이트맵 분류 정답 세트 {now:%Y-%m-%d}\n\n"
         f"- 실행 시각 {now.isoformat()}\n"
         f"- 분류 모델 {settings.llm_model_classify.strip() or settings.gemini_model}\n"
         f"- 정답 {len(cases) - len(wrong)}/{len(cases)}\n- 분류 요청 수 {calls}\n\n"

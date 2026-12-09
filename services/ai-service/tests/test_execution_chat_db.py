@@ -66,7 +66,7 @@ def execution_db(chat_client, identity, database, tenant_ids, monkeypatch):
 
 
 @pytest.mark.parametrize("statuses,expected", [(["FAILED", "FAILED"], "FAILED"),
-    (["OK", "FAILED"], "SUCCESS"), (["WAITING_CONFIRM", "FAILED"], "SUCCESS"), ([], "SUCCESS")])
+    (["OK", "FAILED"], "SUCCESS"), (["WAITING_CONFIRM", "FAILED"], "SUCCESS"), ([], "FAILED")])
 def test_done_run_and_assistant_message_are_committed(execution_db, statuses, expected):
     """전부 실패도 error 없이 안내 delta·ASSISTANT·runs 상태가 함께 저장되는지 실제 DB에서 확인한다."""
     case = execution_db

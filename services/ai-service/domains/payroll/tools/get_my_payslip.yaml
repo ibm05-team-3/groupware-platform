@@ -1,5 +1,10 @@
 
 name: payroll.get_my_payslip
+label: 내 급여명세서 상세 조회
+table:
+  columns:
+    - {key: name, label: 항목}
+    - {key: amount, label: 금액, format: won}
 description: 목록이나 현재 화면에서 명세서 ID를 알고 있을 때 내 명세서의 항목과 실지급을 조회한다
 kind: http
 request: {service: payroll, method: GET, path: "/payroll/my-payslips/{payslip_id}"}

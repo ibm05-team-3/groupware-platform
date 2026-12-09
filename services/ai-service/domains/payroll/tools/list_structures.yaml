@@ -1,5 +1,11 @@
 
 name: payroll.list_structures
+label: 급여 체계 조회
+table:
+  columns:
+    - {key: name, label: 체계명}
+    - {key: payType, label: 급여 유형, values: {MONTHLY: 월급제, HOURLY: 시급제}}
+    - {key: headcount, label: 배정 인원, format: number}
 description: 급여 담당자가 급여 체계 목록과 월급·시급 종류, 사용 상태를 조회한다
 kind: http
 request: {service: payroll, method: GET, path: /payroll/structures}
