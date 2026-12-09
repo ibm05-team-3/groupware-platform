@@ -7,17 +7,15 @@ import com.goodlifecoder.groupware.hr.commoncode.CommonCodeGroups;
 import com.goodlifecoder.groupware.hr.commoncode.CommonCodeService;
 import com.goodlifecoder.groupware.hr.department.Department;
 import com.goodlifecoder.groupware.hr.employee.record.EmployeeFamilyRepository;
-import com.goodlifecoder.groupware.hr.event.EmployeeResignedEvent;
+import com.goodlifecoder.groupware.hr.event.EmployeeResignedPublisher;
 import com.goodlifecoder.groupware.hr.grade.Grade;
 import com.goodlifecoder.groupware.hr.job.Job;
 import com.goodlifecoder.groupware.hr.position.Position;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +41,7 @@ public class EmployeePersonnelService {
     private final OrganizationReader organization;
     private final ProfileImageStorage profileImageStorage;
     private final CommonCodeService commonCodeService;
-    private final ApplicationEventPublisher eventPublisher;
+    private final EmployeeResignedPublisher resignedPublisher;
 
     /** 주소속 변경 결과: 확정취소 때 되돌리려고 발령 대상자 행에 저장해 둔다 */
     public record AssignmentChange(Long endedAssignmentId, Long createdAssignmentId) {
@@ -161,8 +159,8 @@ public class EmployeePersonnelService {
         profileImageStorage.deleteAfterCommit(employee.getProfileImageKey()); // 사진도 개인정보 → 파일까지 파기
         UUID userId = employee.getUserId(); // resign 이 비우기 전에
         employee.resign(resignDate);
-        if (userId != null) { // 계정이 연결된 직원만 멤버십 해제 요청 (커밋 뒤 Kafka — EmployeeResignedPublisher)
-            eventPublisher.publishEvent(new EmployeeResignedEvent(tenantId, userId, employee.getId(), resignDate, Instant.now()));
+        if (userId != null) { // 계정이 연결된 직원만 멤버십 해제 요청 (같은 트랜잭션에 outbox 저장 → OutboxRelay 가 Kafka 로)
+            resignedPublisher.enqueue(tenantId, userId, employee.getId(), resignDate);
         }
         // 가족사항은 직원 본인이 아닌 제3자의 개인정보라 보관 사유가 없으므로 퇴사 시 파기한다
         // (물리 삭제 금지 규칙의 예외: 다른 데이터가 참조하지 않고, 개인정보 파기가 법적 의무)
