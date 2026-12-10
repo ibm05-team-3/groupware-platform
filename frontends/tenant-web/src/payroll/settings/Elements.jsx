@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { payrollApi } from '../api'
 import { ErrorNotice, ExcelButton, HeaderButton, PageHeading, SearchField, SearchPanel, searchInputClass } from '../components/Controls'
-import Icon from '../../hr/components/Icon'
+import { SectionHeader, ToolButton } from '../../hr/components/ui'
 import EditableGrid from '../components/EditableGrid'
 import useEditableRows from '../components/useEditableRows'
 import useUnsaved from '../components/useUnsaved'
@@ -10,8 +10,6 @@ import Toast from '../components/Toast'
 import { quantity } from '../format'
 import { calculations, categories, elementKinds, moneyValue } from './options'
 import { exportRows } from './exportRows'
-
-const sectionButton = 'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] bg-tool px-2 text-[12px] text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-300'
 
 const required = ['code', 'name', 'kind', 'category', 'calcType']
 const options = { PAYMENT: ['FIXED', 'HOURLY', 'VARIABLE'], DEDUCTION: ['INSURANCE', 'INCOME_TAX', 'OTHER'] }
@@ -172,19 +170,14 @@ export default function Elements() {
     </form>
     <ErrorNotice error={error} className="mt-3" />
     <Toast onClose={() => setMessage('')}>{message}</Toast>
-    <div className="mt-4 mb-1.5 flex h-6 items-end">
-      <h2 className="whitespace-nowrap text-[16px] font-extrabold">항목 목록</h2>
-      <span className="ml-2 whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 text-[12px] font-bold text-orange-500">{loading ? 0 : editor.rows.length}건</span>
-      {editor.changes.length > 0 && <strong className="ml-3 text-xs text-check">변경 {editor.changes.length}건 · 추가 {counts[0]} · 수정 {counts[1]} · 삭제 {counts[2]}</strong>}
-      <div className="no-print ml-auto flex gap-1">
-        <button type="button" disabled={loading || busy} onClick={() => editor.add([fresh])} className={sectionButton}><Icon name="plus" size={12} />행 추가</button>
-        <button type="button" disabled={loading || busy || !checked.size} onClick={() => { editor.toggleDelete(checked); setChecked(new Set()) }} className={sectionButton}><Icon name="minus" size={12} />삭제</button>
-        <ExcelButton disabled={!editor.rows.length || loading} onClick={() => exportRows('payroll-elements',
-          columns.map(({ headerName, field, valueFormatter }) => [headerName, (row) => valueFormatter ?
-            valueFormatter({ value: row[field], data: row }) : typeof row[field] === 'boolean' ? (row[field] ? '예' : '아니오') : row[field]]),
-          editor.rows.filter((row) => row.rowStatus !== 'D'))} />
-      </div>
-    </div>
+    <SectionHeader title="항목 목록" count={loading ? 0 : editor.rows.length} note={editor.changes.length > 0 && <strong className="ml-3 text-xs text-check">변경 {editor.changes.length}건 · 추가 {counts[0]} · 수정 {counts[1]} · 삭제 {counts[2]}</strong>}>
+      <ToolButton icon="plus" disabled={loading || busy} onClick={() => editor.add([fresh])}>행 추가</ToolButton>
+      <ToolButton icon="minus" disabled={loading || busy || !checked.size} onClick={() => { editor.toggleDelete(checked); setChecked(new Set()) }}>삭제</ToolButton>
+      <ExcelButton disabled={!editor.rows.length || loading} onClick={() => exportRows('payroll-elements',
+        columns.map(({ headerName, field, valueFormatter }) => [headerName, (row) => valueFormatter ?
+          valueFormatter({ value: row[field], data: row }) : typeof row[field] === 'boolean' ? (row[field] ? '예' : '아니오') : row[field]]),
+        editor.rows.filter((row) => row.rowStatus !== 'D'))} />
+    </SectionHeader>
     <EditableGrid label="급여 항목 목록" rows={loading ? [] : editor.rows} columns={columns} checked={checked}
       canCheck={(row) => !row.system} onCheck={setChecked} errors={editor.errors} busy={busy || loading} onEdit={change} />
   </>

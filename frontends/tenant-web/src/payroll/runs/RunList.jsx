@@ -3,15 +3,13 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { payrollApi } from '../api'
 import { Badge, Button, Dialog, ErrorNotice, Field, HeaderButton, inputClass, PageHeading, SearchField, SearchPanel, searchInputClass } from '../components/Controls'
-import Icon from '../../hr/components/Icon'
+import { SectionHeader, ToolButton } from '../../hr/components/ui'
 import { Grid } from '../components/Grid'
 import { currentMonth, number } from '../format'
 import CreateExtraRun from './CreateExtraRun'
 import { runTypeConfig } from './runTypeConfig'
 
 const pageSize = 20
-const sectionButton = 'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] bg-tool px-2 text-[12px] text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-300'
-
 const money = (field, headerName) => ({
   field, headerName, minWidth: 117, type: 'numericColumn', valueFormatter: ({ value }) => number(value),
 })
@@ -137,13 +135,9 @@ export default function RunList({ runType = 'REGULAR' }) {
       </SearchPanel>
     </form>
     <ErrorNotice error={error} className="mt-3" />
-    <div className="mt-4 mb-1.5 flex items-end">
-      <h2 className="whitespace-nowrap text-[16px] font-extrabold">{config.listTitle}</h2>
-      <span className="ml-2 whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 text-[12px] font-bold text-orange-500">{number(loading ? 0 : result?.totalElements ?? 0)}건</span>
-      <div className="no-print ml-auto flex gap-1">
-        <button type="button" onClick={() => setCreating(true)} className={sectionButton}><Icon name="plus" size={12} />{config.createLabel}</button>
-      </div>
-    </div>
+    <SectionHeader title={config.listTitle} count={number(loading ? 0 : result?.totalElements ?? 0)}>
+      <ToolButton icon="plus" onClick={() => setCreating(true)}>{config.createLabel}</ToolButton>
+    </SectionHeader>
     <Grid label={config.listTitle} rows={rows ?? []} columns={listColumns(config)} loading={loading}
       onRowClicked={({ data, event }) => { if (data && !event.target.closest('a')) go(data.runId) }} />
     {result?.totalPages > 1 && <div className="mt-3 flex items-center justify-end gap-2">

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { payrollApi } from '../api'
 import { Badge, Button, Dialog, ErrorNotice, HeaderButton, PageHeading, SearchField, SearchPanel, searchInputClass } from '../components/Controls'
-import Icon from '../../hr/components/Icon'
+import { SectionHeader, ToolButton } from '../../hr/components/ui'
 import { Grid } from '../components/Grid'
 import Toast from '../components/Toast'
 import { currentMonth, number } from '../format'
@@ -12,7 +12,6 @@ import PayslipDocument from './PayslipDocument'
 import { isSendable, localTime, slipStatuses } from './payslipFormat'
 
 const empty = []
-const sectionButton = 'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] bg-tool px-2 text-[12px] text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-300'
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/
 const previewRowClass = { 'row-current': ({ data }) => data?.previewing === true }
 const dateColumn = (field, headerName) => ({
@@ -212,21 +211,16 @@ function AdminPayslipList({ initialMonth, initialRunType }) {
     <SendOutcome outcome={outcome} onClose={() => setOutcome(null)} />
     <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="min-w-0">
-        <div className="mt-4 mb-1.5 flex min-h-6 flex-wrap items-end">
-          <h2 className="whitespace-nowrap text-[16px] font-extrabold">급여 명세서 목록</h2>
-          <span className="ml-2 whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 text-[12px] font-bold text-orange-500">{number(loading ? 0 : result?.totalElements ?? 0)}건</span>
-          {(result?.totalPages > 1 || !!rows.length) && <div role="status" className="ml-2 flex flex-wrap items-center gap-2">
-            {result?.totalPages > 1 && <span className="text-xs text-tool">현재 페이지</span>}
-            {!!rows.length && Object.entries(slipStatuses).map(([status, { label, tone }]) => {
-              const count = rows.filter((row) => row.status === status).length
-              return count > 0 && <Badge key={status} tone={tone}>{label} {number(count)}</Badge>
-            })}
-          </div>}
-          <div className="no-print ml-auto flex gap-1">
-            <button type="button" disabled={loading || sending || !eligible.length} onClick={() => { setSendError(null); setConfirming(eligible) }} className={sectionButton}><Icon name="mail" size={12} />발송</button>
-          </div>
-        </div>
-        <section className="payslip-admin-list min-w-0 space-y-2">
+        <SectionHeader title="급여 명세서 목록" count={number(loading ? 0 : result?.totalElements ?? 0)} note={(result?.totalPages > 1 || !!rows.length) && <div role="status" className="ml-2 flex flex-wrap items-center gap-2">
+          {result?.totalPages > 1 && <span className="text-xs text-tool">현재 페이지</span>}
+          {!!rows.length && Object.entries(slipStatuses).map(([status, { label, tone }]) => {
+            const count = rows.filter((row) => row.status === status).length
+            return count > 0 && <Badge key={status} tone={tone}>{label} {number(count)}</Badge>
+          })}
+        </div>}>
+          <ToolButton icon="mail" disabled={loading || sending || !eligible.length} onClick={() => { setSendError(null); setConfirming(eligible) }}>발송</ToolButton>
+        </SectionHeader>
+        <section className="min-w-0 space-y-2">
           {emptyRun?.query === query && emptyRun.run && <p className="flex flex-wrap gap-2 border border-line bg-label p-3">
             아직 발급된 명세서가 없어요.
             <Link to={runTypeConfig(emptyRun.run.runType ?? query.runType).path + '/' + emptyRun.run.runId} className="font-semibold text-brand underline">정산 화면으로</Link>
@@ -242,7 +236,7 @@ function AdminPayslipList({ initialMonth, initialRunType }) {
         </section>
       </div>
       <div className="min-w-0">
-        <h2 className="mt-4 mb-1.5 flex h-6 items-end text-[16px] font-extrabold">급여 명세서 상세</h2>
+        <SectionHeader title="급여 명세서 상세" />
         <section aria-label="급여 명세서 상세" className="min-w-0 space-y-2">
           <ErrorNotice error={receipt?.error} />
           {!!rows.length && !receipt && <p role="status" className="border border-line p-3 text-tool">미리보기를 불러오는 중…</p>}
