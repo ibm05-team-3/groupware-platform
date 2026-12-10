@@ -121,19 +121,19 @@ entries:
   # pages/membership/MembershipLayout.jsx와 tenantMenu.js
   - title: 초대하기
     path: /iam
-    breadcrumb: 멤버쉽 > 초대하기
+    breadcrumb: 멤버십 > 초대하기
     synonyms: [직원 초대, 구성원 초대, 팀원 초대, 회사 초대, 초대 메일]
     tasks: [직원 계정을 이메일로 초대하고 초대 상태 확인]
     permissions: ["user:*", "user:assignTenantRole"]
   - title: 역할 배정
     path: /iam/permissions
-    breadcrumb: 멤버쉽 > 역할 배정
+    breadcrumb: 멤버십 > 역할 배정
     synonyms: [권한 부여, 역할 설정, 권한 배정, 권한 변경, 관리자 역할]
     tasks: [직원에게 배정된 역할을 조회하고 역할 배정 또는 해제]
     permissions: ["user:*", "user:assignTenantRole"]
   - title: 테넌트 설정
     path: /iam/organization
-    breadcrumb: 멤버쉽 > 테넌트 > 테넌트 설정
+    breadcrumb: 멤버십 > 테넌트 > 테넌트 설정
     synonyms: [회사 설정, 회사 정보, 조직 설정, 테넌트 정보, 회사 삭제]
     tasks: [현재 테넌트의 기본 정보 조회와 삭제 신청]
     permissions: ["user:*", "user:assignTenantRole"]
