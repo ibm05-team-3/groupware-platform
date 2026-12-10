@@ -1,6 +1,7 @@
 
 import { useEffect, useId, useRef } from 'react'
 import { Link } from 'react-router'
+import Icon from '../../hr/components/Icon'
 import { appUrl } from '../../tenantHost'
 import { errorText } from '../errors'
 import { labels, steps } from '../format'
@@ -15,18 +16,83 @@ export function Button({ primary = false, children, type = 'button', ...props })
     : ' border-line bg-white text-tool hover:bg-label')}>{children}</button>
 }
 
-/** [화면 머리] 경로·제목·부가 정보와 화면에서 정의한 액션을 배치한다. */
-export function PageHeading({ path, title, meta, actions }) {
-  return <header className="space-y-2.5">
-    <div className="text-tool text-xs">{path}</div>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <h1 className="text-xl font-bold">{title}</h1>{meta}
+/** [엑셀] 인사관리 그리드 위 엑셀 버튼과 같은 회색 작은 버튼. */
+export function ExcelButton({ children = '엑셀', type = 'button', ...props }) {
+  return <button {...props} type={type} className="tool-button inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] bg-tool px-2 text-[12px] text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-300">
+    <Icon name="excel" size={12} />
+    {children}
+  </button>
+}
+
+/** [상단 버튼] 인사관리 조회·초기화·저장과 같은 크기·색·아이콘. */
+export function HeaderButton({ icon, children, type = 'button', ...props }) {
+  return <button {...props} type={type} className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] bg-brand px-2.5 text-[12.5px] font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300">
+    {icon && <Icon name={icon} size={13} />}
+    {children}
+  </button>
+}
+
+/** [도움말] 인사관리 제목 옆 ? 와 같은 설명창. 마우스를 올리거나 키보드로 포커스하면 열린다. */
+function PageHelp({ lines }) {
+  if (!lines?.length) return null
+  return <span className="group relative ml-2 flex no-print">
+    <button type="button" aria-label="도움말" aria-describedby="page-help"
+      className="flex items-center rounded p-0.5 text-slate-300 hover:bg-slate-100 group-hover:text-brand group-focus-within:text-brand">
+      <Icon name="help" size={18} />
+    </button>
+    <div className="absolute left-0 top-full z-50 hidden pt-2 group-hover:block group-focus-within:block">
+      <div id="page-help" role="tooltip" className="w-[420px] rounded border border-line bg-white p-4 text-[13px] shadow-lg">
+        <div className="mb-2 font-bold">도움말</div>
+        <ul className="list-disc space-y-1 pl-5 text-ink/80">
+          {lines.map((line) => <li key={line}>{line}</li>)}
+        </ul>
       </div>
-      {actions && <div className="no-print flex flex-wrap items-center gap-1.5">{actions}</div>}
     </div>
+  </span>
+}
+
+/** "급여 > 화면" 문자열이나 조각 배열을 인사관리 경로와 같은 칸으로 나눈다. */
+function pathItems(path) {
+  if (Array.isArray(path)) return path
+  if (typeof path === 'string') return path.split(' > ').map((item) => item.trim()).filter(Boolean)
+  return []
+}
+
+/** [화면 머리] 제목은 왼쪽, 경로는 인사관리와 같은 위치·크기로 오른쪽에 둔다. */
+export function PageHeading({ path, title, meta, actions, help }) {
+  const items = pathItems(path)
+  return <header className="pt-4">
+    <div className="flex items-center">
+      <h1 className="text-[22px] font-extrabold tracking-tight">{title}</h1>
+      <PageHelp lines={help} />
+      {meta ? <span className="ml-2 flex items-center gap-2">{meta}</span> : null}
+      {items.length > 0 && <div className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-ink/60">
+        <Icon name="home" size={13} />
+        {items.map((item, index) => (
+          <span key={index} className="flex items-center gap-1.5">
+            <Icon name="chevron" size={10} />
+            <span className={index === items.length - 1 ? 'font-bold text-ink' : ''}>{item}</span>
+          </span>
+        ))}
+      </div>}
+    </div>
+    {actions ? <div className="no-print mt-2 flex flex-wrap justify-end gap-1 [&_a]:inline-flex [&_a]:h-7 [&_a]:items-center [&_a]:rounded-[3px] [&_a]:px-2.5 [&_a]:py-0 [&_a]:text-[12.5px] [&_a]:font-semibold [&_button:not(.tool-button)]:inline-flex [&_button:not(.tool-button)]:h-7 [&_button:not(.tool-button)]:items-center [&_button:not(.tool-button)]:rounded-[3px] [&_button:not(.tool-button)]:px-2.5 [&_button:not(.tool-button)]:py-0 [&_button:not(.tool-button)]:text-[12.5px] [&_button:not(.tool-button)]:font-semibold">{actions}</div> : null}
   </header>
 }
+
+/** [조회 표] 인사관리 조회조건과 같은 위쪽 진한 선, 아래 구분선, 회색 라벨 칸. */
+export function SearchPanel({ children }) {
+  return <div className="mt-1.5 flex flex-wrap border-y border-t-ink/70 border-b-line">{children}</div>
+}
+
+export function SearchField({ label, children, fill = false }) {
+  return <div className={'flex min-h-9 flex-1 items-stretch ' + (fill ? 'w-full min-w-0' : 'min-w-72')}>
+    <div className="flex w-32 shrink-0 items-center justify-center border-r border-line bg-label px-2 text-center text-[12.5px] font-bold">{label}</div>
+    <div className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1">{children}</div>
+  </div>
+}
+
+export const searchInputClass = 'h-7 w-full min-w-0 rounded-[3px] border border-line bg-white px-2 text-[12.5px] outline-none focus:border-brand'
 
 /** [조건 칸] 라벨을 화면이 전달한 폼 입력과 연결한다. */
 export function Field({ label, children, labelClass = 'w-[var(--payroll-label-width,6rem)]' }) {
@@ -45,10 +111,10 @@ export function Badge({ status, tone, children }) {
 }
 
 /** [단계 막대] 서버의 완료 상태와 현재 보기를 표시하고, 열 수 있는 단계만 화면에 요청한다. */
-export function StepBar({ actual, view, onSelect, payslipsPath, runPath, stages = steps }) {
+export function StepBar({ actual, view, onSelect, payslipsPath, runPath, stages = steps, className = '' }) {
   const actualIndex = stages.findIndex(([key]) => key === actual)
   const current = actualIndex + Number(actual === 'CONFIRMED' || actual === 'SENT')
-  return <ol className="flex flex-wrap items-center gap-x-4 gap-y-2 border border-line bg-white px-4 py-3">
+  return <ol className={'flex flex-wrap items-center gap-x-4 gap-y-2 border border-line bg-white px-4 py-3' + (className ? ' ' + className : '')}>
     {stages.map(([key, label], index) => {
       const selected = actual === 'SENT' ? false : actual === 'CONFIRMED' ? index === current : view === key
       const available = index <= actualIndex || (key === 'CONFIRMED' && actual === 'REVIEW')
@@ -81,9 +147,9 @@ export function Metric({ label, value, note, emphasis = false }) {
 }
 
 /** [안내] 실패 코드를 표시하고 401일 때만 로그인으로 이동할 수 있게 한다. */
-export function ErrorNotice({ error }) {
+export function ErrorNotice({ error, className = '' }) {
   if (!error) return null
-  return <div role="alert" className="flex flex-wrap items-center gap-2 border border-check bg-check/10 p-3">
+  return <div role="alert" className={'flex flex-wrap items-center gap-2 border border-check bg-check/10 p-3' + (className ? ' ' + className : '')}>
     {errorText(error)}
     {error.status === 401 && <a className="font-semibold text-brand underline" href={appUrl('/login', window.location)}>로그인</a>}
   </div>

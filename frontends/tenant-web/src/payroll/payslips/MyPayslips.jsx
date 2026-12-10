@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { payrollApi } from '../api'
-import { Badge, Button, ErrorNotice, Field, inputClass, PageHeading } from '../components/Controls'
+import { Badge, ErrorNotice, HeaderButton, PageHeading, SearchField, SearchPanel, searchInputClass } from '../components/Controls'
 import { currentMonth, won } from '../format'
 import PayslipDocument from './PayslipDocument'
 import { runKind } from './payslipFormat'
@@ -12,14 +12,15 @@ const listPath = '/payroll/my-payslips'
 /** [내 명세서 목록] 선택 연도의 6-6 응답을 표시한다. 선택 링크가 첫 열람 요청을 시작한다. */
 function MySlipList({ year, selected, response, refreshYear }) {
   const missingLink = response?.error?.code === 'MY_EMPLOYEE_NOT_LINKED'
-  return <aside className="no-print space-y-3 border border-line bg-white p-3">
+  return <aside className="no-print min-w-0 space-y-3 overflow-hidden border border-line bg-white p-3">
     {missingLink ? <p role="alert" className="border border-check bg-check/10 p-3">
       직원 정보와 연결되지 않은 계정이에요. 인사 담당자에게 문의해 주세요.
     </p> : <>
-      <form onSubmit={refreshYear} className="flex flex-nowrap gap-1.5">
-        <Field label="연도" labelClass="w-12 whitespace-nowrap"><input key={year} type="number" name="year" min={1} max={9999} defaultValue={year}
-          className={inputClass} style={{ width: 88 }} required /></Field>
-        <Button type="submit">조회</Button>
+      <form id="my-payslip-year" onSubmit={refreshYear} className="min-w-0">
+        <SearchPanel>
+          <SearchField label="연도" fill><input key={year} type="number" name="year" min={1} max={9999} defaultValue={year}
+            className={searchInputClass} required /></SearchField>
+        </SearchPanel>
       </form>
       <ErrorNotice error={response?.error} />
       {!response && <p role="status" className="text-tool">명세서를 불러오는 중…</p>}
@@ -85,8 +86,9 @@ export default function MyPayslips() {
   }
 
   return <>
-    <PageHeading path="급여 > 내 급여명세서" title="내 급여명세서" />
-    <div className="grid items-start gap-3 md:grid-cols-[250px_minmax(0,1fr)]">
+    <PageHeading path="급여 > 내 급여명세서" title="내 급여명세서" actions={response?.error?.code !== 'MY_EMPLOYEE_NOT_LINKED' &&
+      <HeaderButton icon="search" type="submit" form="my-payslip-year">조회</HeaderButton>} />
+    <div className="mt-3 grid items-start gap-3 md:grid-cols-[250px_minmax(0,1fr)]">
       <MySlipList year={year} selected={payslipId} response={response} refreshYear={refreshYear} />
       {response?.error?.code !== 'MY_EMPLOYEE_NOT_LINKED' && <section aria-label="내 명세서 상세" className="min-w-0">
         {payslipId && <ErrorNotice error={active?.error} />}

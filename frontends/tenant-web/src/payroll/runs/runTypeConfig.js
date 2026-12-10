@@ -5,6 +5,7 @@ import { steps } from '../format'
 const regular = {
   type: 'REGULAR',
   createLabel: '정산 만들기',
+  listTitle: '정산 목록',
   title: '급여 정산',
   path: '/payroll/runs',
   steps,
@@ -21,6 +22,7 @@ const extra = {
   ...regular,
   type: 'EXTRA',
   title: '추가 급여',
+  listTitle: '추가 급여 목록',
   createLabel: '추가 급여 만들기',
   path: '/payroll/extra-runs',
   kinds: { BONUS: '상여', INCENTIVE: '성과급', RETRO: '소급' },

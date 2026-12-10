@@ -20,7 +20,7 @@ const totalColumns = [
 ]
 
 /** [급여대장 결과] 항목 열과 개인별 최종 금액은 7-1 응답 순서·값을 따르고 합계와 소계를 표시한다. */
-export function LedgerTable({ data, label }) {
+export function LedgerTable({ data, label, excel }) {
   const groups = [['PAYMENT', '지급'], ['DEDUCTION', '공제']].flatMap(([kind, headerName]) => {
     const children = data.elements.filter((element) => element.kind === kind).map(({ elementId, name }) => ({
       ...numeric(undefined, name, 128), colId: String(elementId),
@@ -30,16 +30,20 @@ export function LedgerTable({ data, label }) {
   })
   const columns = [{ field: 'payMonth', headerName: '귀속월', width: 105 }, ...personColumns, ...groups, ...totalColumns]
   const totals = { ...data.total, payMonth: '합계' }
-  return <div className="space-y-4">
+  return <>
+    <div className="mt-4 mb-1.5 flex items-end">
+      <h2 className="whitespace-nowrap text-[16px] font-extrabold">급여대장</h2>
+      {excel ? <div className="no-print ml-auto">{excel}</div> : null}
+    </div>
     <Grid label={label} rows={data.rows} columns={columns} totals={totals}
       getRowId={({ data }) => data.runId == null ? 'total' : data.runId + ':' + data.employeeId} />
-    <section className="space-y-2">
-      <h2 className="font-bold">부서별 소계</h2>
+    <section>
+      <h2 className="mt-4 mb-1.5 text-[16px] font-extrabold">부서별 소계</h2>
       <Grid label="부서별 소계" rows={data.departmentSubtotals} getRowId={undefined}
         columns={[{ field: 'departmentName', headerName: '부서', width: 180 },
           numeric('headcount', '인원', 90), ...totalColumns]} />
     </section>
-  </div>
+  </>
 }
 
 /** [월별 비교 결과] 7-2 요약의 두 실지급액과 변동을 표시한다. 각 항목의 증감률도 서버 값으로 강조한다. */
