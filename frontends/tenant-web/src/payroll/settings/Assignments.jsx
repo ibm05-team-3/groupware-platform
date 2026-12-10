@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { payrollApi } from '../api'
-import { Badge, Button, Dialog, ErrorNotice, Metric, PageHeading } from '../components/Controls'
+import { Badge, Button, Dialog, ErrorNotice, ExcelButton, HeaderButton, Metric, PageHeading, SearchField, SearchPanel, searchInputClass } from '../components/Controls'
 import { Grid } from '../components/Grid'
-import MasterDetail from '../components/MasterDetail'
 import Tabs from '../components/Tabs'
 import Toast from '../components/Toast'
 import useUnsaved from '../components/useUnsaved'
@@ -323,29 +322,55 @@ export default function Assignments() {
   return <>
     <PageHeading path="급여 > 직원별 급여" title="직원별 급여" actions={<>
       <Button disabled={busy || !checked.size} onClick={() => { if (permitMove()) { setError(null); setModal('bulk') } }}>일괄 배정</Button>
-      <Button disabled={!rows.length} onClick={() => exportRows('payroll-assignments', exportCols, rows)}>엑셀</Button>
-      <Button primary type="submit" form="assignment-search" disabled={busy}>조회</Button>
-      <Button primary type="submit" form="assignment-edit" disabled={busy || !dirty || !scheme}>저장</Button>
+      <HeaderButton icon="save" type="submit" form="assignment-edit" disabled={busy || !dirty || !scheme}>저장</HeaderButton>
+      <HeaderButton icon="search" type="submit" form="assignment-search" disabled={busy}>조회</HeaderButton>
     </>} />
-    <form id="assignment-search" onSubmit={search} className="grid gap-1 sm:grid-cols-2 xl:grid-cols-4">
-      <SelectField label="부서" name="departmentId" blank="전체" options={Object.fromEntries((lookups.departments ?? []).map(({ id, name }) => [id, name]))} />
-      <SelectField label="고용 형태" name="employmentType" blank="전체" options={Object.fromEntries((lookups.employment ?? []).map(({ code, name }) => [code, name]))} />
-      <SelectField label="배정 상태" name="status" blank="전체" options={statuses} />
-      <InputField label="이름·사번" name="q" />
+    <form id="assignment-search" onSubmit={search}>
+      <SearchPanel>
+        <SearchField label="부서">
+          <select name="departmentId" className={searchInputClass}>
+            <option value="">전체</option>
+            {(lookups.departments ?? []).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </SearchField>
+        <SearchField label="고용 형태">
+          <select name="employmentType" className={searchInputClass}>
+            <option value="">전체</option>
+            {(lookups.employment ?? []).map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
+          </select>
+        </SearchField>
+        <SearchField label="배정 상태">
+          <select name="status" className={searchInputClass}>
+            <option value="">전체</option>
+            {Object.entries(statuses).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select>
+        </SearchField>
+        <SearchField label="이름·사번"><input name="q" className={searchInputClass} /></SearchField>
+      </SearchPanel>
     </form>
-    <ErrorNotice error={employeeError(result?.error)} />
+    <ErrorNotice error={employeeError(result?.error)} className="mt-3" />
     <Toast onClose={() => setMessage('')}>{message}</Toast>
-    <MasterDetail balanced master={<>
-      <p className="text-xs text-tool">총 {number(result?.value?.totalElements ?? 0)}명</p>
-      <Grid label="직원별 급여 목록" loading={!result} rows={rows.map((row) => ({ ...row, current: row.employeeId === selected }))} columns={columns}
-        getRowId={employeeKey} rowClassRules={{ 'row-current': ({ data }) => data.current }}
-        onRowClicked={({ data, event }) => { if (!event.target.closest('input')) select(data.employeeId) }} />
-      {result?.value?.totalPages > 1 && <div className="flex justify-end gap-1.5">
-        <Button disabled={busy || !query.page} onClick={() => pageTo(query.page - 1)}>이전</Button>
-        <span>{query.page + 1} / {result.value.totalPages}</span>
-        <Button disabled={busy || query.page + 1 >= result.value.totalPages} onClick={() => pageTo(query.page + 1)}>다음</Button>
-      </div>}
-    </>}>
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,55fr)_minmax(22rem,45fr)]">
+      <div className="min-w-0">
+        <div className="mt-4 mb-1.5 flex h-6 items-end">
+          <h2 className="whitespace-nowrap text-[16px] font-extrabold">급여정보</h2>
+          <span className="ml-2 whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 text-[12px] font-bold text-orange-500">{result?.value?.totalElements ?? 0}건</span>
+          <div className="no-print ml-auto">
+            <ExcelButton disabled={!rows.length} onClick={() => exportRows('payroll-assignments', exportCols, rows)} />
+          </div>
+        </div>
+        <Grid label="직원별 급여 목록" loading={!result} rows={rows.map((row) => ({ ...row, current: row.employeeId === selected }))} columns={columns}
+          getRowId={employeeKey} rowClassRules={{ 'row-current': ({ data }) => data.current }}
+          onRowClicked={({ data, event }) => { if (!event.target.closest('input')) select(data.employeeId) }} />
+        {result?.value?.totalPages > 1 && <div className="mt-2 flex justify-end gap-1.5">
+          <Button disabled={busy || !query.page} onClick={() => pageTo(query.page - 1)}>이전</Button>
+          <span>{query.page + 1} / {result.value.totalPages}</span>
+          <Button disabled={busy || query.page + 1 >= result.value.totalPages} onClick={() => pageTo(query.page + 1)}>다음</Button>
+        </div>}
+      </div>
+      <div className="min-w-0">
+        <h2 className="mt-4 mb-1.5 flex h-6 items-end text-[16px] font-extrabold">급여상세</h2>
+        <section aria-label="급여상세" className="min-h-0 min-w-0 space-y-3 border border-line bg-white p-4">
       {modal !== 'bulk' && <><ErrorNotice error={employeeError(error)} /><ValidationFields error={error} fields={labels} /></>}
       <ErrorNotice error={lookups.structureError ?? lookups.elementError ?? (structure?.id === structureId ? structure.error : null)} />
       {!draft ? <p className="text-tool">{busy ? '직원 정보를 불러오는 중…' : '직원을 선택해 주세요.'}</p> : <>
@@ -363,7 +388,9 @@ export default function Assignments() {
         </Tabs>
         <PreviewForDraft draft={preview} month={previewMonth} />
       </>}
-    </MasterDetail>
+        </section>
+      </div>
+    </div>
     {modal === 'bulk' && <BulkDialog count={checked.size} structures={lookups.structures.filter(({ use }) => use)}
       onClose={() => { setModal(null); setError(null) }} onSubmit={bulk} busy={busy} error={employeeError(error)} />}
     {modal === 'items' && <ItemPicker title="개인 항목 추가"

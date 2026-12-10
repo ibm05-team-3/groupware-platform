@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { payrollApi } from '../api'
-import { Badge, Button, Dialog, ErrorNotice, Field, inputClass, PageHeading } from '../components/Controls'
+import { Badge, Button, Dialog, ErrorNotice, Field, HeaderButton, inputClass, PageHeading, SearchField, SearchPanel, searchInputClass } from '../components/Controls'
 import { Grid } from '../components/Grid'
+import Icon from '../../hr/components/Icon'
 import EditableGrid from '../components/EditableGrid'
-import MasterDetail from '../components/MasterDetail'
 import Tabs from '../components/Tabs'
 import Toast from '../components/Toast'
 import useEditableRows from '../components/useEditableRows'
@@ -18,6 +18,8 @@ const newStructure = { name: '', payType: 'MONTHLY', annualInput: false, payDayR
 const labels = { name: '체계명', payType: '급여 형태', payDayRule: '지급일', periodStartDay: '정산 기간 시작일',
   attendanceMode: '근태 반영' }
 const tabs = [['base', '기본 설정'], ['PAYMENT', '지급 항목'], ['DEDUCTION', '공제 항목']]
+const sectionButton = 'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] bg-tool px-2 text-[12px] text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-300'
+const saveButton = 'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] bg-brand px-2 text-[12px] font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300'
 const payDays = Object.fromEntries(['THIS_MONTH', 'NEXT_MONTH'].flatMap((part) => Array.from({ length: 28 }, (_, index) => [
   part + '_' + String(index + 1).padStart(2, '0'), (part === 'THIS_MONTH' ? '당월 ' : '익월 ') + (index + 1) + '일',
 ])))
@@ -218,26 +220,52 @@ export default function Structures() {
   ]
 
   return <>
-    <PageHeading path="급여 > 급여 설정 > 급여 체계" title="급여 체계" actions={<>
-      <Button disabled={busy || !listLoaded} onClick={() => open(null)}>신규</Button>
-      <Button disabled={busy || draft?.id == null} onClick={() => { if (permitMove()) { setError(null); setModal('copy') } }}>복사</Button>
-      <Button disabled={busy || draft?.id == null} onClick={() => setModal('delete')}>삭제</Button>
-      <Button primary disabled={busy} type="submit" form="structures-search">조회</Button>
-      <Button primary disabled={busy || !listLoaded || !dirty} type="submit" form="structure-edit">저장</Button>
-    </>} />
-    <form id="structures-search" className="grid gap-1 sm:grid-cols-3" onSubmit={search}>
-      <SelectField label="급여 형태" name="payType" options={payTypes} blank="전체" />
-      <SelectField label="사용 여부" name="use" options={{ true: '사용', false: '미사용' }} blank="전체" />
-      <InputField label="체계명" name="q" />
+    <PageHeading path="급여 > 급여 설정 > 급여 체계" title="급여 체계" actions={
+      <HeaderButton icon="search" disabled={busy} type="submit" form="structures-search">조회</HeaderButton>
+    } />
+    <form id="structures-search" onSubmit={search}>
+      <SearchPanel>
+        <SearchField label="급여 형태">
+          <select name="payType" className={searchInputClass}>
+            <option value="">전체</option>
+            {Object.entries(payTypes).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select>
+        </SearchField>
+        <SearchField label="사용 여부">
+          <select name="use" className={searchInputClass}>
+            <option value="">전체</option>
+            <option value="true">사용</option>
+            <option value="false">미사용</option>
+          </select>
+        </SearchField>
+        <SearchField label="체계명"><input name="q" className={searchInputClass} /></SearchField>
+      </SearchPanel>
     </form>
-    <ErrorNotice error={listingError} />
+    <ErrorNotice error={listingError} className="mt-3" />
     <Toast persistent={message?.persistent} onClose={() => setMessage(null)}>{message?.text}</Toast>
-    <MasterDetail master={<>
-      <p className="text-xs text-tool">총 {number(visible.length)}건</p>
-      {companyEmpty && <p role="status" className="border border-line bg-label p-3">급여 체계가 없어요.</p>}
-      <Grid label="급여 체계 목록" rows={visible.map((row) => ({ ...row, current: row.id === selected }))} columns={listColumns}
-        getRowId={getId} rowClassRules={{ 'row-current': ({ data }) => data.current }} onRowClicked={({ data }) => open(data.id)} />
-    </>}>
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="min-w-0">
+        <div className="mt-4 mb-1.5 flex h-6 items-end">
+          <h2 className="whitespace-nowrap text-[16px] font-extrabold">체계정보</h2>
+          <span className="ml-2 whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 text-[12px] font-bold text-orange-500">{visible.length}건</span>
+          <div className="no-print ml-auto flex gap-1">
+            <button type="button" disabled={busy || !listLoaded} onClick={() => open(null)} className={sectionButton}><Icon name="plus" size={12} />신규</button>
+            <button type="button" disabled={busy || draft?.id == null} onClick={() => { if (permitMove()) { setError(null); setModal('copy') } }} className={sectionButton}><Icon name="copy" size={12} />복사</button>
+            <button type="button" disabled={busy || draft?.id == null} onClick={() => setModal('delete')} className={sectionButton}><Icon name="minus" size={12} />삭제</button>
+          </div>
+        </div>
+        {companyEmpty && <p role="status" className="mb-1.5 border border-line bg-label p-3">급여 체계가 없어요.</p>}
+        <Grid label="급여 체계 목록" rows={visible.map((row) => ({ ...row, current: row.id === selected }))} columns={listColumns}
+          getRowId={getId} rowClassRules={{ 'row-current': ({ data }) => data.current }} onRowClicked={({ data }) => open(data.id)} />
+      </div>
+      <div className="min-w-0">
+        <div className="mt-4 mb-1.5 flex h-6 items-end">
+          <h2 className="whitespace-nowrap text-[16px] font-extrabold">체계상세</h2>
+          <div className="no-print ml-auto flex gap-1">
+            <button type="submit" form="structure-edit" disabled={busy || !listLoaded || !dirty} className={saveButton}><Icon name="save" size={12} />저장</button>
+          </div>
+        </div>
+        <section aria-label="체계상세" className="min-h-0 min-w-0 space-y-3 border border-line bg-white p-4">
       <ErrorNotice error={error?.code === 'DUPLICATE_NAME' ? null : error} />
       <ValidationFields error={error} fields={labels} />
       {!draft ? <p className="text-tool">{busy ? '체계를 불러오는 중…' : '급여 체계를 선택하거나 신규로 만드세요.'}</p> : <>
@@ -264,7 +292,9 @@ export default function Structures() {
           </div>
         </Tabs>
       </>}
-    </MasterDetail>
+        </section>
+      </div>
+    </div>
     {modal === 'items' && <ItemPicker onClose={() => setModal(null)}
       items={catalog.filter((item) => item.kind === tab && !editor.rows.some((row) => row.elementId === item.id))}
       onSelect={(items) => {

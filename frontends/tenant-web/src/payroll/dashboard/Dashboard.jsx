@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { payrollApi } from '../api'
-import { Badge, Button, ErrorNotice, Field, inputClass, Metric, PageHeading, StepBar } from '../components/Controls'
+import { Badge, ErrorNotice, HeaderButton, Metric, PageHeading, SearchField, SearchPanel, searchInputClass, StepBar } from '../components/Controls'
 import { currentMonth, number, percent, quantity, won } from '../format'
 import { runTypeConfig } from '../runs/runTypeConfig'
 
@@ -13,7 +13,7 @@ const runDetails = (runId, type) => runTypeConfig(type).path + '/' + runId
 
 /** [정산 진행] 조회월 정기 정산의 단계를 상세 링크로 표시하고, 정산이 없으면 목록으로 안내한다. */
 function RunProgress({ run }) {
-  return <section aria-label="귀속월 정산 진행">
+  return <section aria-label="귀속월 정산 진행" className="mt-3">
     {run ? <StepBar actual={run.status} view={run.status} runPath={runDetails(run.runId)} /> :
       <div className="flex flex-wrap items-center justify-between gap-2 border border-line p-4">
         <p>이번 달 정산이 아직 없어요.</p>
@@ -134,22 +134,24 @@ export default function Dashboard() {
 
   return <>
     <PageHeading path="급여 > 급여 대시보드" title="급여 대시보드" actions={error?.status !== 403 &&
-      <Button primary type="submit" form="dashboard-search">조회</Button>} />
-    {error?.status !== 403 && <form id="dashboard-search" onSubmit={search} className="max-w-xs">
-      <Field label="귀속월"><input type="month" name="month" defaultValue={query.month} className={inputClass} required /></Field>
+      <HeaderButton icon="search" type="submit" form="dashboard-search">조회</HeaderButton>} />
+    {error?.status !== 403 && <form id="dashboard-search" onSubmit={search}>
+      <SearchPanel>
+        <SearchField label="귀속월"><input type="month" name="month" defaultValue={query.month} className={searchInputClass} required /></SearchField>
+      </SearchPanel>
     </form>}
-    <ErrorNotice error={error} />
-    {error?.status === 403 && <Link to="/payroll/my-payslips" className={linkClass}>내 급여명세서로</Link>}
-    {loading && <p role="status" className="text-tool">조회 중…</p>}
+    <ErrorNotice error={error} className="mt-3" />
+    {error?.status === 403 && <Link to="/payroll/my-payslips" className={'mt-3 block ' + linkClass}>내 급여명세서로</Link>}
+    {loading && <p role="status" className="mt-3 text-tool">조회 중…</p>}
     {data && <>
       <RunProgress run={data.currentRun} />
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <Metric label="총 인건비" value={data.kpi.totalLaborCost == null ? '확정 전' : won(data.kpi.totalLaborCost)} emphasis />
         <Metric label="인원" value={data.kpi.headcount == null ? '확정 전' : number(data.kpi.headcount) + '명'} />
         <Metric label="1인 평균" value={data.kpi.averagePay == null ? '확정 전' : won(data.kpi.averagePay)} />
         <Metric label="전월 대비" value={data.kpi.changeRate == null ? '확정 전' : percent(data.kpi.changeRate)} />
       </div>
-      <div className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="mt-3 grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <LaborTrend trend={data.trend} />
         <DepartmentCosts departments={data.byDepartment} />
         <DashboardTodo todo={data.todo} />

@@ -1,14 +1,23 @@
 
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { downloadBlob, payrollApi } from '../api'
-import { Button, ErrorNotice, Field, inputClass, PageHeading } from '../components/Controls'
+import { ErrorNotice, ExcelButton, HeaderButton, PageHeading, SearchField, searchInputClass } from '../components/Controls'
 import { currentMonth } from '../format'
-import Tabs from '../components/Tabs'
 import { AnnualTable, ComparisonTable, LedgerTable } from './ReportTables'
 
 const tabs = [['ledger', '급여대장'], ['compare', '월별 비교'], ['annual', '연간 누계']]
-const panelFor = (key) => ({ tabId: 'report-tab-' + key, panelId: 'report-panel-' + key })
 const views = { ledger: LedgerTable, compare: ComparisonTable, annual: AnnualTable }
+
+/** [구분] 멤버십 초대 화면의 구분 라디오와 같은 동그라미. */
+function ChoiceRadio({ checked, label, onSelect }) {
+  return <button type="button" role="radio" aria-checked={checked} onClick={onSelect} className="inline-flex items-center gap-1.5 text-xs text-ink">
+    <span className={'grid size-3.5 place-items-center rounded-full border ' + (checked ? 'border-check' : 'border-[#b7c0ce]')}>
+      {checked ? <span className="size-2 rounded-full bg-check" /> : null}
+    </span>
+    <span className={checked ? 'font-semibold' : ''}>{label}</span>
+  </button>
+}
 const initialQueries = {
   ledger: (month) => ({ fromMonth: month.slice(0, 4) + '-01', toMonth: month, runType: '' }),
   compare: (month) => ({ baseMonth: month, compareTo: 'PREV_MONTH' }),
@@ -18,24 +27,24 @@ const initialQueries = {
 /** [조회 조건] 탭에 해당하는 필수 입력과 선택 필터를 조회 양식에 제공한다. */
 function ReportFilters({ tab, query }) {
   if (tab === 'ledger') return <>
-    <Field label="시작월"><input name="fromMonth" type="month" defaultValue={query.fromMonth} className={inputClass} required /></Field>
-    <Field label="종료월"><input name="toMonth" type="month" defaultValue={query.toMonth} className={inputClass} required /></Field>
-    <Field label="정산 종류"><select name="runType" defaultValue={query.runType} className={inputClass}>
+    <SearchField label="시작월"><input name="fromMonth" type="month" defaultValue={query.fromMonth} className={searchInputClass} required /></SearchField>
+    <SearchField label="종료월"><input name="toMonth" type="month" defaultValue={query.toMonth} className={searchInputClass} required /></SearchField>
+    <SearchField label="정산 종류"><select name="runType" defaultValue={query.runType} className={searchInputClass}>
       <option value="">전체</option><option value="REGULAR">정기</option><option value="EXTRA">추가</option>
-    </select></Field>
+    </select></SearchField>
   </>
   if (tab === 'compare') return <>
-    <Field label="기준월"><input name="baseMonth" type="month" defaultValue={query.baseMonth} className={inputClass} required /></Field>
-    <Field label="비교"><select name="compareTo" defaultValue={query.compareTo} className={inputClass}>
+    <SearchField label="기준월"><input name="baseMonth" type="month" defaultValue={query.baseMonth} className={searchInputClass} required /></SearchField>
+    <SearchField label="비교"><select name="compareTo" defaultValue={query.compareTo} className={searchInputClass}>
       <option value="PREV_MONTH">전월</option><option value="PREV_YEAR">전년 동월</option>
-    </select></Field>
+    </select></SearchField>
   </>
-  return <Field label="연도"><input type="number" name="year" min={1} max={9999} defaultValue={query.year}
-    className={inputClass} required /></Field>
+  return <SearchField label="연도"><input type="number" name="year" min={1} max={9999} defaultValue={query.year}
+    className={searchInputClass} required /></SearchField>
 }
 
-/** [급여 조회 탭] 제출한 조건 → 탭별 API와 그리드. 처음 연 탭은 숨겨져도 입력과 응답을 보존한다. */
-function ReportPanel({ tab, label, selected, month }) {
+/** [급여 조회] 제출한 조건 → 구분별 API와 그리드. 처음 고른 구분은 숨겨져도 입력과 응답을 보존한다. */
+function ReportPanel({ tab, label, selected, month, filterHost }) {
   const [query, setQuery] = useState(() => initialQueries[tab](month))
   const [response, setResponse] = useState(null)
   const [exporting, setExporting] = useState(false)
@@ -74,30 +83,30 @@ function ReportPanel({ tab, label, selected, month }) {
     }
   }
 
-  return <section id={'report-panel-' + tab} role="tabpanel" aria-labelledby={'report-tab-' + tab} hidden={!selected}>
-    <form onSubmit={search} className="mb-2 flex flex-wrap items-center gap-1.5">
-      <div className="flex flex-wrap gap-1">
-        <ReportFilters tab={tab} query={query} />
-      </div>
-      <Button primary type="submit" disabled={exporting}>조회</Button>
-      {tab === 'ledger' && <span title={!visible?.data ? '조회한 뒤 받을 수 있어요' : undefined}>
-        <Button disabled={!visible?.data || exporting} onClick={exportLedger}>{exporting ? '받는 중…' : '엑셀'}</Button>
-      </span>}
-    </form>
-    <p className="mb-3 text-xs text-tool">확정된 정산만 집계합니다.</p>
+  const form = <form id={'report-search-' + tab} onSubmit={search} hidden={!selected} className="flex w-full flex-wrap">
+    <ReportFilters tab={tab} query={query} />
+  </form>
+  return <>
+    {filterHost ? createPortal(form, filterHost) : null}
+    <section id={'report-panel-' + tab} aria-label={label} hidden={!selected} className="mt-3">
     <ErrorNotice error={visible?.error} />
     {exportError?.status === 403 ? <p role="alert" className="mb-3 border border-check bg-check/10 p-3">다운로드 권한이 없어요.</p> :
       <ErrorNotice error={exportError} />}
     {loading && <p role="status" className="text-tool">조회 중…</p>}
-    {visible?.data && <Table data={visible.data} query={visible.query} label={label} />}
-  </section>
+    {visible?.data && <Table data={visible.data} query={visible.query} label={label} excel={tab === 'ledger' &&
+      <span title={!visible?.data ? '조회한 뒤 받을 수 있어요' : undefined}>
+        <ExcelButton disabled={exporting} onClick={exportLedger}>{exporting ? '받는 중…' : '엑셀'}</ExcelButton>
+      </span>} />}
+    </section>
+  </>
 }
 
-/** [급여 조회] 첫 선택에서 탭을 열고, 이후 전환은 해당 탭의 조회 상태를 그대로 표시한다. */
+/** [급여 조회] 구분 라디오로 급여대장·월별 비교·연간 누계를 바꾸고, 고른 조건은 그대로 둔다. */
 export default function Reports() {
   const [month] = useState(currentMonth)
   const [active, setActive] = useState(tabs[0][0])
   const [opened, setOpened] = useState(() => new Set([tabs[0][0]]))
+  const [filterHost, setFilterHost] = useState(null)
 
   function select(tab) {
     setActive(tab)
@@ -105,12 +114,22 @@ export default function Reports() {
   }
 
   return <>
-    <PageHeading path="급여 > 급여 조회" title="급여 조회" />
-    <p className="text-sm text-tool">급여대장 · 월별 비교 · 연간 누계 탭에서 확정된 정산을 조회해요.</p>
-    <Tabs label="급여 조회" tabs={tabs} active={active} onSelect={select} panelFor={panelFor}>
-      {tabs.map(([tab, label]) => opened.has(tab) ?
-        <ReportPanel key={tab} tab={tab} label={label} selected={active === tab} month={month} /> :
-        <section key={tab} id={panelFor(tab).panelId} role="tabpanel" aria-labelledby={panelFor(tab).tabId} hidden />)}
-    </Tabs>
+    <PageHeading path="급여 > 급여 조회" title="급여 조회" help={[
+      '구분에서 급여대장, 월별 비교, 연간 누계 중 하나를 고릅니다.',
+      '[조회]를 누르면 확정된 정산만 집계합니다.',
+    ]} actions={
+      <HeaderButton icon="search" type="submit" form={'report-search-' + active}>조회</HeaderButton>
+    } />
+    <div className="mt-1.5 border-y border-t-ink/70 border-b-line">
+      <div className="flex min-h-9 flex-wrap border-b border-line">
+        <div className="flex w-32 shrink-0 items-center justify-center border-r border-line bg-label text-[12.5px] font-bold">구분</div>
+        <div role="radiogroup" aria-label="구분" className="flex flex-1 flex-wrap items-center gap-4 px-2 py-1">
+          {tabs.map(([key, title]) => <ChoiceRadio key={key} checked={active === key} label={title} onSelect={() => select(key)} />)}
+        </div>
+      </div>
+      <div ref={setFilterHost} />
+    </div>
+    {tabs.map(([tab, label]) => opened.has(tab) ?
+      <ReportPanel key={tab} tab={tab} label={label} selected={active === tab} month={month} filterHost={filterHost} /> : null)}
   </>
 }

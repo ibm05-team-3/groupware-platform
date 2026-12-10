@@ -20,32 +20,38 @@ const main = [
 const settings = [['elements', '급여 항목'], ['structures', '급여 체계'], ['withholding', '원천징수·4대보험']]
 const personal = ['my-payslips', '내 급여명세서']
 
+const menuClass = ({ isActive }) => (isActive ? 'menu-item active' : 'menu-item')
+
 /** [급여 메뉴] 현재 급여 하위 경로를 표시하고 각 화면으로 이동한다. */
-function MenuLink({ item, nested = false }) {
+function MenuLink({ item }) {
   const [path, label] = item
-  return <NavLink end={!path} to={path ? '/payroll/' + path : '/payroll'} className={({ isActive }) =>
-    'block rounded py-2.5 pr-2 ' + (nested ? 'pl-8 ' : 'pl-4 ')
-    + (isActive ? 'bg-white font-semibold text-brand' : 'text-ink hover:bg-white/70')}>{label}</NavLink>
+  return <NavLink end={!path} to={path ? '/payroll/' + path : '/payroll'} className={menuClass}>{label}</NavLink>
 }
 
-/** [급여 공통 틀] 팀 헤더 아래 고정 목록과 하위 화면을 연결한다. 변경 중 링크 이동을 확인한다. */
+/** [급여 공통 틀] 팀 헤더 아래 고정 목록과 하위 화면을 연결한다. 왼쪽 메뉴는 index.css 의 side-menu 를 쓴다. 변경 중 링크 이동을 확인한다. */
 function PayrollLayout() {
   const [dirty, setDirty] = useState(false)
   function checkNavigation(event) {
     const link = event.target.closest('a[href]')
     if (dirty && link && !window.confirm('저장하지 않은 변경이 있어요. 이동할까요?')) event.preventDefault()
   }
-  return <div onClickCapture={checkNavigation} className="grid min-h-[calc(100vh-4rem)] grid-cols-1 text-ink lg:grid-cols-[196px_minmax(0,1fr)]">
-    <aside className="no-print border-line bg-label p-3 lg:border-r">
-      <nav aria-label="급여 메뉴" className="grid gap-x-2 sm:grid-cols-3 lg:block">
-        <div className="mb-2 px-4 pt-2 text-base font-bold sm:col-span-3">급여</div>
-        {main.map((item) => <MenuLink key={item[0]} item={item} />)}
-        <div className="mt-2 px-4 pt-2 font-bold sm:col-span-3">급여 설정</div>
-        {settings.map((item) => <MenuLink key={item[0]} item={item} nested />)}
-        <MenuLink item={personal} />
+  return <div onClickCapture={checkNavigation} className="flex min-h-0 flex-1 text-ink">
+    <aside className="side-menu no-print">
+      <nav aria-label="급여 메뉴">
+        <div className="menu-section">
+          <div className="menu-group">급여</div>
+          {main.map((item) => <MenuLink key={item[0]} item={item} />)}
+        </div>
+        <div className="menu-section">
+          <div className="menu-group">급여 설정</div>
+          {settings.map((item) => <MenuLink key={item[0]} item={item} />)}
+        </div>
+        <div className="menu-section">
+          <MenuLink item={personal} />
+        </div>
       </nav>
     </aside>
-    <section aria-label="급여 업무" className="min-w-0 space-y-3 bg-white p-4 lg:p-5">
+    <section aria-label="급여 업무" className="min-w-0 flex-1 overflow-auto bg-white px-5 pb-6">
       <Outlet context={setDirty} />
     </section>
   </div>
@@ -55,8 +61,8 @@ function PayrollLayout() {
 function PendingPage({ title }) {
   return <>
     <PageHeading path={'급여 > ' + title} title={title} />
-    <p className="border border-line p-4 text-tool">준비 중</p>
-    <Link to="/payroll/runs" className="text-brand">급여 정산</Link>
+    <p className="mt-3 border border-line p-4 text-tool">준비 중</p>
+    <Link to="/payroll/runs" className="mt-3 block text-brand">급여 정산</Link>
   </>
 }
 

@@ -1,20 +1,53 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
+import DataGrid from '../../hr/grid/DataGrid'
 
-import { useLayoutEffect, useMemo, useRef } from 'react'
-import {
-  CellStyleModule, CheckboxEditorModule, ClientSideRowModelModule, ColumnAutoSizeModule, LocaleModule,
-  ModuleRegistry, NumberEditorModule, PinnedRowModule, RowStyleModule, SelectEditorModule, TextEditorModule, TooltipModule,
-} from 'ag-grid-community'
-import { AgGridReact } from 'ag-grid-react'
-import 'ag-grid-community/styles/ag-grid.css'
-import 'ag-grid-community/styles/ag-theme-quartz.css'
-import '../payroll.css'
+/** 인사 DataGrid 안에만 있는 급여 행·칸 상태. 칸 안 점(::after)은 컴포넌트 스타일로 못 그린다. */
+const GRID_STATE_STYLE = `
+.payroll-grid .ag-cell-value,
+.payroll-grid .ag-cell-wrapper { vertical-align: middle; }
+.payroll-grid .payroll-cell-center > .ag-cell-wrapper { justify-content: center; align-items: center; }
+.payroll-grid .payroll-cell-center input[type="checkbox"] { vertical-align: middle; }
+.payroll-grid .ag-row-pinned .ag-cell { background: var(--color-label); font-weight: 700; }
+.payroll-grid .row-warning .ag-cell { background: color-mix(in srgb, var(--color-check) 11%, var(--color-white)); }
+.payroll-grid .ag-cell.cell-invalid { box-shadow: inset 0 0 0 2px var(--color-check); }
+.payroll-grid .ag-cell.cell-edited { font-weight: 700; }
+.payroll-grid .ag-cell.cell-edited::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-brand);
+}
+.payroll-grid .row-excluded { color: var(--color-tool); }
+`
+const GRID_STATE_STYLE_ID = 'payroll-grid-state'
+let gridStateUsers = 0
 
-ModuleRegistry.registerModules([
-  ClientSideRowModelModule, TextEditorModule, NumberEditorModule, CheckboxEditorModule,
-  CellStyleModule, RowStyleModule, PinnedRowModule, LocaleModule, SelectEditorModule, ColumnAutoSizeModule, TooltipModule,
-])
+function useGridStateStyle() {
+  useLayoutEffect(() => {
+    gridStateUsers += 1
+    let node = document.getElementById(GRID_STATE_STYLE_ID)
+    if (!node) {
+      node = document.createElement('style')
+      node.id = GRID_STATE_STYLE_ID
+      node.textContent = GRID_STATE_STYLE
+      document.head.appendChild(node)
+    }
+    return () => {
+      gridStateUsers -= 1
+      if (gridStateUsers === 0) node.remove()
+    }
+  }, [])
+}
 
-const defaultColumn = { resizable: true, sortable: false, cellClass: 'cell-readonly' }
+// 급여 화면은 인사 라우트를 거치지 않으므로, 인사관리와 같이 커뮤니티 모듈을 여기서 등록한다.
+ModuleRegistry.registerModules([AllCommunityModule])
+
+const defaultColumn = { resizable: true, sortable: false, suppressMovable: true, minWidth: 50, cellClass: 'cell-readonly' }
 const columnTypes = {
   number: { cellStyle: { textAlign: 'right' } },
   center: { cellStyle: { textAlign: 'center' } },
@@ -39,43 +72,52 @@ function sizeColumn(column) {
     ...(spread ? { flex: flex ?? 1 } : { suppressSizeToFit: true }),
   }
 }
-const rowKey = ({ data }) => String(data.payslipId ?? data.lineId ?? data.runId ?? data.elementId ?? 'total')
+const rowKey = ({ data }) => String(
+  data.payslipId ?? data.lineId ?? data.runId ?? data.elementId ?? data.employeeId ?? data.id ?? data.key ?? 'total',
+)
 const fitGridWidth = { type: 'fitGridWidth' }
 
-/**
- * [그리드] 급여 행·열과 합계 → AG Grid. 화면의 편집 이벤트·선택을 전달하고, 빈 결과를 표시한다.
- * @param {object} props AG Grid 옵션 및 label·rows·columns·totals
- */
-export function Grid({ label, rows, columns, totals, ...props }) {
-  const wrapper = useRef(null)
-  const columnDefs = useMemo(() => columns.map(sizeColumn), [columns])
-  const scroll = rows.length > 12
-  const height = scroll ? ' payroll-grid-scroll' : rows.length === 0 ? ' payroll-grid-empty' : ''
+/** 12행을 넘으면 내용 높이와 화면 아래 여백 중 작은 값으로 스크롤한다. */
+function useGridHeight(wrapper, contentHeight, scroll) {
+  const [measured, setMeasured] = useState(contentHeight)
   useLayoutEffect(() => {
     if (!scroll) return undefined
     const node = wrapper.current
+    if (!node) return undefined
     function measure() {
       const top = Math.max(node.getBoundingClientRect().top, 0)
-      node.style.setProperty('--payroll-grid-top', top + 'px')
+      const available = Math.max(256, window.innerHeight - top - 56)
+      const next = Math.round(Math.min(contentHeight, available))
+      setMeasured((current) => current === next ? current : next)
     }
     measure()
     const observer = new ResizeObserver(measure)
-    observer.observe(node.parentElement)
+    if (node.parentElement) observer.observe(node.parentElement)
     window.addEventListener('resize', measure)
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [scroll])
+  }, [wrapper, contentHeight, scroll])
+  return scroll ? measured : contentHeight
+}
+
+/**
+ * [그리드] 급여 행·열과 합계를 인사관리 DataGrid 에 넘긴다.
+ * @param {object} props AG Grid 옵션 및 label·rows·columns·totals
+ */
+export function Grid({ label, rows, columns, totals, ref, ...props }) {
+  const wrapper = useRef(null)
+  useGridStateStyle()
+  const columnDefs = useMemo(() => columns.map(sizeColumn), [columns])
+  const grouped = columns.some((column) => column.children)
+  const chrome = 34 + (grouped ? 34 : 0) + (rows.length && totals ? 32 : 0) + 2
+  const contentHeight = chrome + Math.max(rows.length, 2) * 32
+  const height = useGridHeight(wrapper, contentHeight, rows.length > 12)
   return (
-    <section ref={wrapper} aria-label={label} className={'ag-theme-quartz ag-theme-hr payroll-grid min-h-0 min-w-0' + height}
-      style={scroll ? { '--payroll-grid-content': (rows.length * 36 + 90) + 'px' } : undefined}>
-      <AgGridReact
-        theme="legacy"
-        domLayout={scroll ? 'normal' : 'autoHeight'}
-        headerHeight={38}
-        groupHeaderHeight={31}
-        rowHeight={36}
+    <section ref={wrapper} aria-label={label} className="payroll-grid min-w-0">
+      <DataGrid
+        height={height}
         rowData={rows}
         columnDefs={columnDefs}
         defaultColDef={defaultColumn}
@@ -83,7 +125,7 @@ export function Grid({ label, rows, columns, totals, ...props }) {
         autoSizeStrategy={fitGridWidth}
         pinnedBottomRowData={rows.length && totals ? [totals] : undefined}
         getRowId={rowKey}
-        localeText={{ noRowsToShow: '조회된 자료가 없습니다' }}
+        gridRef={ref}
         {...props}
       />
     </section>

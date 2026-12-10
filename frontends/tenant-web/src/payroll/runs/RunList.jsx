@@ -2,13 +2,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { payrollApi } from '../api'
-import { Badge, Button, Dialog, ErrorNotice, Field, inputClass, PageHeading } from '../components/Controls'
+import { Badge, Button, Dialog, ErrorNotice, Field, HeaderButton, inputClass, PageHeading, SearchField, SearchPanel, searchInputClass } from '../components/Controls'
+import Icon from '../../hr/components/Icon'
 import { Grid } from '../components/Grid'
 import { currentMonth, number } from '../format'
 import CreateExtraRun from './CreateExtraRun'
 import { runTypeConfig } from './runTypeConfig'
 
 const pageSize = 20
+const sectionButton = 'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] bg-tool px-2 text-[12px] text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-300'
 
 const money = (field, headerName) => ({
   field, headerName, minWidth: 117, type: 'numericColumn', valueFormatter: ({ value }) => number(value),
@@ -118,26 +120,33 @@ export default function RunList({ runType = 'REGULAR' }) {
   }
   const go = (id) => navigate(config.path + '/' + id)
   return <>
-    <PageHeading path={'급여 > ' + config.title} title={config.title} actions={<>
-      <Button onClick={() => setCreating(true)}>{config.createLabel}</Button>
-      <Button primary type="submit" form="payroll-run-search" disabled={loading}>조회</Button>
-    </>} />
-    <form id="payroll-run-search" onSubmit={search} className="grid max-w-2xl gap-2 sm:grid-cols-2">
-      <Field label="귀속 연도"><input name="year" type="number" min={1} max={9999} required defaultValue={query.year} className={inputClass} /></Field>
-      {config.kinds && <Field label="종류"><select name="extraKind" className={inputClass}>
-        <option value="">전체</option>
-        {Object.entries(config.kinds).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-      </select></Field>}
-      <Field label="상태"><select name="status" className={inputClass} defaultValue={query.status}>
-        <option value="">전체</option>
-        {config.steps.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
-      </select></Field>
+    <PageHeading path={'급여 > ' + config.title} title={config.title} actions={
+      <HeaderButton icon="search" type="submit" form="payroll-run-search" disabled={loading}>조회</HeaderButton>
+    } />
+    <form id="payroll-run-search" onSubmit={search}>
+      <SearchPanel>
+        <SearchField label="귀속 연도"><input name="year" type="number" min={1} max={9999} required defaultValue={query.year} className={searchInputClass} /></SearchField>
+        {config.kinds && <SearchField label="종류"><select name="extraKind" className={searchInputClass}>
+          <option value="">전체</option>
+          {Object.entries(config.kinds).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+        </select></SearchField>}
+        <SearchField label="상태"><select name="status" className={searchInputClass} defaultValue={query.status}>
+          <option value="">전체</option>
+          {config.steps.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+        </select></SearchField>
+      </SearchPanel>
     </form>
-    <ErrorNotice error={error} />
-    <div role="status" className="text-xs text-tool">{loading ? '조회 중…' : '총 ' + number(result?.totalElements ?? 0) + '건'}</div>
-    <Grid label="정산 목록" rows={rows ?? []} columns={listColumns(config)} loading={loading}
+    <ErrorNotice error={error} className="mt-3" />
+    <div className="mt-4 mb-1.5 flex items-end">
+      <h2 className="whitespace-nowrap text-[16px] font-extrabold">{config.listTitle}</h2>
+      <span className="ml-2 whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 text-[12px] font-bold text-orange-500">{number(loading ? 0 : result?.totalElements ?? 0)}건</span>
+      <div className="no-print ml-auto flex gap-1">
+        <button type="button" onClick={() => setCreating(true)} className={sectionButton}><Icon name="plus" size={12} />{config.createLabel}</button>
+      </div>
+    </div>
+    <Grid label={config.listTitle} rows={rows ?? []} columns={listColumns(config)} loading={loading}
       onRowClicked={({ data, event }) => { if (data && !event.target.closest('a')) go(data.runId) }} />
-    {result?.totalPages > 1 && <div className="flex items-center justify-end gap-2">
+    {result?.totalPages > 1 && <div className="mt-3 flex items-center justify-end gap-2">
       <Button disabled={loading || page === 0} onClick={() => selectPage(page - 1)}>이전</Button>
       <span>{page + 1} / {result.totalPages}</span>
       <Button disabled={loading || page + 1 >= result.totalPages} onClick={() => selectPage(page + 1)}>다음</Button>
