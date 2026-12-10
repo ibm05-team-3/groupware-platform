@@ -1,13 +1,13 @@
 import { NavLink, Outlet } from 'react-router'
 
-/** 멤버쉽 화면의 왼쪽 메뉴. 스타일은 index.css 의 side-menu 를 쓴다. */
+/** 멤버십 화면의 왼쪽 메뉴. 스타일은 index.css 의 side-menu 를 쓴다. */
 function MembershipLayout() {
   return (
     <div className="flex min-h-full flex-1">
       <aside className="side-menu">
-        <nav aria-label="멤버쉽">
+        <nav aria-label="멤버십">
           <div className="menu-section">
-            <div className="menu-group">멤버쉽</div>
+            <div className="menu-group">멤버십</div>
             <NavLink
               to="/iam"
               end
@@ -33,7 +33,7 @@ function MembershipLayout() {
           </div>
         </nav>
       </aside>
-      <section aria-label="멤버쉽 업무" className="min-w-0 flex-1 overflow-auto px-5 pb-6">
+      <section aria-label="멤버십 업무" className="min-w-0 flex-1 overflow-auto px-5 pb-6">
         <Outlet />
       </section>
     </div>

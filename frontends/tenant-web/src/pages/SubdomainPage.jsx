@@ -92,10 +92,10 @@ const SITEMAP = [
 ]
 
 const MEMBERSHIP = {
-  title: '멤버쉽',
+  title: '멤버십',
   groups: [
     {
-      label: '멤버쉽',
+      label: '멤버십',
       items: [
         ['/iam', '초대하기'],
         ['/iam/permissions', '역할 배정'],

@@ -4,7 +4,7 @@ import Icon from '../../hr/components/Icon'
 import PageHeader, { headerButton } from './PageHeader.jsx'
 
 /**
- * 멤버쉽 역할 배정.
+ * 멤버십 역할 배정.
  * 가입이 끝난 사람의 역할을 붙이고 뺀다.
  * 직원 역할은 직원 배정이 맞추므로 여기서 바꾸지 않는다.
  * 루트 가입자의 관리자 역할은 빼지 않는다.
@@ -289,7 +289,7 @@ function PermissionAssignPage() {
 
   return (
     <div className="flex min-h-full flex-col bg-white text-ink">
-      <PageHeader title="역할 배정" path={['멤버쉽', '역할 배정']}>
+      <PageHeader title="역할 배정" path={['멤버십', '역할 배정']}>
         <button type="submit" form="role-assign-search" className={`${headerButton} gap-1`}>
           <Icon name="search" size={13} />
           조회
