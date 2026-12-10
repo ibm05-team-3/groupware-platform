@@ -26,11 +26,10 @@ const ASSIGNABLE_ROLES = [
   { code: 'tenant_admin', label: '관리자' },
   { code: 'hr_approver', label: '인사-승인' },
   { code: 'payroll_approver', label: '급여-승인' },
-  { code: 'attendance_approver', label: '근태-승인' },
+  { code: 'attendance_manager', label: '근태-관리' },
   { code: 'approval_approver', label: '결재-승인' },
   { code: 'hr_drafter', label: '인사-초안' },
   { code: 'payroll_drafter', label: '급여-초안' },
-  { code: 'attendance_drafter', label: '근태-초안' },
   { code: 'approval_drafter', label: '결재-초안' },
 ]
 
