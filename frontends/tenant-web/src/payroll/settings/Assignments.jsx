@@ -9,6 +9,7 @@ import { currentMonth, number, won } from '../format'
 import { CheckField, InputField, SelectField, ValidationFields } from './FormFields'
 import ItemPicker from './ItemPicker'
 import { elementKinds, inputModes, moneyValue } from './options'
+import { SectionHeader } from '../../hr/components/ui'
 import { exportRows } from './exportRows'
 import { availableAssignmentItems, reconcileAssignmentItems } from './assignmentItems'
 
@@ -352,13 +353,9 @@ export default function Assignments() {
     <Toast onClose={() => setMessage('')}>{message}</Toast>
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,55fr)_minmax(22rem,45fr)]">
       <div className="min-w-0">
-        <div className="mt-4 mb-1.5 flex h-6 items-end">
-          <h2 className="whitespace-nowrap text-[16px] font-extrabold">급여정보</h2>
-          <span className="ml-2 whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 text-[12px] font-bold text-orange-500">{result?.value?.totalElements ?? 0}건</span>
-          <div className="no-print ml-auto">
-            <ExcelButton disabled={!rows.length} onClick={() => exportRows('payroll-assignments', exportCols, rows)} />
-          </div>
-        </div>
+        <SectionHeader title="급여정보" count={result?.value?.totalElements ?? 0}>
+          <ExcelButton disabled={!rows.length} onClick={() => exportRows('payroll-assignments', exportCols, rows)} />
+        </SectionHeader>
         <Grid label="직원별 급여 목록" loading={!result} rows={rows.map((row) => ({ ...row, current: row.employeeId === selected }))} columns={columns}
           getRowId={employeeKey} rowClassRules={{ 'row-current': ({ data }) => data.current }}
           onRowClicked={({ data, event }) => { if (!event.target.closest('input')) select(data.employeeId) }} />
@@ -369,7 +366,7 @@ export default function Assignments() {
         </div>}
       </div>
       <div className="min-w-0">
-        <h2 className="mt-4 mb-1.5 flex h-6 items-end text-[16px] font-extrabold">급여상세</h2>
+        <SectionHeader title="급여상세" />
         <section aria-label="급여상세" className="min-h-0 min-w-0 space-y-3 border border-line bg-white p-4">
       {modal !== 'bulk' && <><ErrorNotice error={employeeError(error)} /><ValidationFields error={error} fields={labels} /></>}
       <ErrorNotice error={lookups.structureError ?? lookups.elementError ?? (structure?.id === structureId ? structure.error : null)} />

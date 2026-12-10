@@ -1,5 +1,6 @@
 
 import { Metric } from '../components/Controls'
+import { SectionHeader } from '../../hr/components/ui'
 import { Grid } from '../components/Grid'
 import { number, percent, won } from '../format'
 
@@ -31,14 +32,11 @@ export function LedgerTable({ data, label, excel }) {
   const columns = [{ field: 'payMonth', headerName: '귀속월', width: 105 }, ...personColumns, ...groups, ...totalColumns]
   const totals = { ...data.total, payMonth: '합계' }
   return <>
-    <div className="mt-4 mb-1.5 flex items-end">
-      <h2 className="whitespace-nowrap text-[16px] font-extrabold">급여대장</h2>
-      {excel ? <div className="no-print ml-auto">{excel}</div> : null}
-    </div>
+    <SectionHeader title="급여대장">{excel}</SectionHeader>
     <Grid label={label} rows={data.rows} columns={columns} totals={totals}
       getRowId={({ data }) => data.runId == null ? 'total' : data.runId + ':' + data.employeeId} />
     <section>
-      <h2 className="mt-4 mb-1.5 text-[16px] font-extrabold">부서별 소계</h2>
+      <SectionHeader title="부서별 소계" />
       <Grid label="부서별 소계" rows={data.departmentSubtotals} getRowId={undefined}
         columns={[{ field: 'departmentName', headerName: '부서', width: 180 },
           numeric('headcount', '인원', 90), ...totalColumns]} />

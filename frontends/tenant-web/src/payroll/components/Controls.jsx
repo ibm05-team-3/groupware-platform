@@ -1,7 +1,7 @@
 
 import { useEffect, useId, useRef } from 'react'
 import { Link } from 'react-router'
-import Icon from '../../hr/components/Icon'
+import { ActionButton, PageHeader, SearchPanel, ToolButton } from '../../hr/components/ui'
 import { appUrl } from '../../tenantHost'
 import { errorText } from '../errors'
 import { labels, steps } from '../format'
@@ -16,40 +16,15 @@ export function Button({ primary = false, children, type = 'button', ...props })
     : ' border-line bg-white text-tool hover:bg-label')}>{children}</button>
 }
 
-/** [엑셀] 인사관리 그리드 위 엑셀 버튼과 같은 회색 작은 버튼. */
-export function ExcelButton({ children = '엑셀', type = 'button', ...props }) {
-  return <button {...props} type={type} className="tool-button inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] bg-tool px-2 text-[12px] text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-300">
-    <Icon name="excel" size={12} />
-    {children}
-  </button>
+/** [엑셀] 인사관리 그리드 위 엑셀 버튼. */
+export function ExcelButton({ children = '엑셀', ...props }) {
+  return <ToolButton icon="excel" {...props}>{children}</ToolButton>
 }
 
-/** [상단 버튼] 인사관리 조회·초기화·저장과 같은 크기·색·아이콘. */
-export function HeaderButton({ icon, children, type = 'button', ...props }) {
-  return <button {...props} type={type} className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] bg-brand px-2.5 text-[12.5px] font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300">
-    {icon && <Icon name={icon} size={13} />}
-    {children}
-  </button>
-}
+/** [상단 버튼] 인사관리 조회·초기화·저장 버튼. */
+export const HeaderButton = ActionButton
 
-/** [도움말] 인사관리 제목 옆 ? 와 같은 설명창. 마우스를 올리거나 키보드로 포커스하면 열린다. */
-function PageHelp({ lines }) {
-  if (!lines?.length) return null
-  return <span className="group relative ml-2 flex no-print">
-    <button type="button" aria-label="도움말" aria-describedby="page-help"
-      className="flex items-center rounded p-0.5 text-slate-300 hover:bg-slate-100 group-hover:text-brand group-focus-within:text-brand">
-      <Icon name="help" size={18} />
-    </button>
-    <div className="absolute left-0 top-full z-50 hidden pt-2 group-hover:block group-focus-within:block">
-      <div id="page-help" role="tooltip" className="w-[420px] rounded border border-line bg-white p-4 text-[13px] shadow-lg">
-        <div className="mb-2 font-bold">도움말</div>
-        <ul className="list-disc space-y-1 pl-5 text-ink/80">
-          {lines.map((line) => <li key={line}>{line}</li>)}
-        </ul>
-      </div>
-    </div>
-  </span>
-}
+export { SearchPanel }
 
 /** "급여 > 화면" 문자열이나 조각 배열을 인사관리 경로와 같은 칸으로 나눈다. */
 function pathItems(path) {
@@ -58,31 +33,11 @@ function pathItems(path) {
   return []
 }
 
-/** [화면 머리] 제목은 왼쪽, 경로는 인사관리와 같은 위치·크기로 오른쪽에 둔다. */
-export function PageHeading({ path, title, meta, actions, help }) {
-  const items = pathItems(path)
-  return <header className="pt-4">
-    <div className="flex items-center">
-      <h1 className="text-[22px] font-extrabold tracking-tight">{title}</h1>
-      <PageHelp lines={help} />
-      {meta ? <span className="ml-2 flex items-center gap-2">{meta}</span> : null}
-      {items.length > 0 && <div className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-ink/60">
-        <Icon name="home" size={13} />
-        {items.map((item, index) => (
-          <span key={index} className="flex items-center gap-1.5">
-            <Icon name="chevron" size={10} />
-            <span className={index === items.length - 1 ? 'font-bold text-ink' : ''}>{item}</span>
-          </span>
-        ))}
-      </div>}
-    </div>
-    {actions ? <div className="no-print mt-2 flex flex-wrap justify-end gap-1 [&_a]:inline-flex [&_a]:h-7 [&_a]:items-center [&_a]:rounded-[3px] [&_a]:px-2.5 [&_a]:py-0 [&_a]:text-[12.5px] [&_a]:font-semibold [&_button:not(.tool-button)]:inline-flex [&_button:not(.tool-button)]:h-7 [&_button:not(.tool-button)]:items-center [&_button:not(.tool-button)]:rounded-[3px] [&_button:not(.tool-button)]:px-2.5 [&_button:not(.tool-button)]:py-0 [&_button:not(.tool-button)]:text-[12.5px] [&_button:not(.tool-button)]:font-semibold">{actions}</div> : null}
-  </header>
-}
+const headerActionClass = 'flex-wrap [&_a]:inline-flex [&_a]:h-7 [&_a]:items-center [&_a]:rounded-[3px] [&_a]:px-2.5 [&_a]:py-0 [&_a]:text-[12.5px] [&_a]:font-semibold [&_button:not(.tool-button)]:inline-flex [&_button:not(.tool-button)]:h-7 [&_button:not(.tool-button)]:items-center [&_button:not(.tool-button)]:rounded-[3px] [&_button:not(.tool-button)]:px-2.5 [&_button:not(.tool-button)]:py-0 [&_button:not(.tool-button)]:text-[12.5px] [&_button:not(.tool-button)]:font-semibold'
 
-/** [조회 표] 인사관리 조회조건과 같은 위쪽 진한 선, 아래 구분선, 회색 라벨 칸. */
-export function SearchPanel({ children }) {
-  return <div className="mt-1.5 flex flex-wrap border-y border-t-ink/70 border-b-line">{children}</div>
+/** [화면 머리] 인사관리 PageHeader. 급여에는 즐겨찾기 메뉴가 없어 별은 두지 않는다. */
+export function PageHeading({ path, title, meta, actions, help }) {
+  return <PageHeader title={title} path={pathItems(path)} meta={meta} help={help} favorite={false} actionsClassName={headerActionClass}>{actions}</PageHeader>
 }
 
 export function SearchField({ label, children, fill = false }) {
