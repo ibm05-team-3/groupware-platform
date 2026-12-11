@@ -116,7 +116,7 @@ entries:
     breadcrumb: 전자결재 > 양식 관리
     synonyms: [결재 양식, 결재 양식 설정, 문서 양식 관리, 전자결재 템플릿]
     tasks: [결재 양식 목록과 사용 상태를 조회하고 양식 관리]
-    permissions: ["approval:manage"]
+    permissions: ["approval:listTemplates", "approval:importTemplates", "approval:createForm", "approval:updateForm", "approval:changeStatus"]
 
   # pages/membership/MembershipLayout.jsx와 tenantMenu.js
   - title: 초대하기

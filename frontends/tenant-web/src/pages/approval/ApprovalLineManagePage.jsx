@@ -32,7 +32,7 @@ function formatParticipantLabel(name, departmentName, positionName) {
 }
 
 function ApprovalLineManagePage() {
-  const { canManageCommonLine } = useApprovalPermissions()
+  const { canCreateCommonLine, canUpdateCommonLine, canDeleteCommonLine } = useApprovalPermissions()
   const [lines, setLines] = useState([])
   const [loading, setLoading] = useState(true)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -152,7 +152,7 @@ function ApprovalLineManagePage() {
     const payload = {
       name: editor.name.trim(),
       // 새 결재선은 권한이 없으면 체크 칸이 없으므로 항상 개인 결재선으로 보낸다. 수정은 원래 값을 그대로 둔다.
-      common: editor.id === null ? canManageCommonLine && editor.common : editor.common,
+      common: editor.id === null ? canCreateCommonLine && editor.common : editor.common,
       approverEmployeeIds: editor.approvers.map((p) => p.employeeId),
       referenceEmployeeIds: editor.references.map((p) => p.employeeId),
     }
@@ -247,12 +247,11 @@ function ApprovalLineManagePage() {
                   />
                 </label>
 
-                {canManageCommonLine && (
+                {editor.id === null && canCreateCommonLine && (
                     <label className="flex items-center gap-2 pb-2 text-sm font-medium text-ink">
                       <input
                           type="checkbox"
                           checked={editor.common}
-                          disabled={editor.id !== null}
                           onChange={(e) => setEditor((prev) => ({ ...prev, common: e.target.checked }))}
                           className="h-4 w-4 accent-brand disabled:opacity-50"
                       />
@@ -440,8 +439,9 @@ function ApprovalLineManagePage() {
                       <td className="px-4 py-3 text-xs text-tool">{formatDate(line.updatedAt)}</td>
                       <td className="px-4 py-3 text-right">
                         {/* 공용 결재선은 관리자만 고치거나 지운다. 권한이 없으면 버튼 자체를 두지 않는다. */}
-                        {(!line.common || canManageCommonLine) && (
+                        {(!line.common || canUpdateCommonLine || canDeleteCommonLine) && (
                             <div className="inline-flex items-center gap-3 text-xs font-semibold">
+                              {(!line.common || canUpdateCommonLine) && (
                               <button
                                   type="button"
                                   onClick={() => handleOpenEdit(line)}
@@ -449,6 +449,8 @@ function ApprovalLineManagePage() {
                               >
                                 수정
                               </button>
+                              )}
+                              {(!line.common || canDeleteCommonLine) && (
                               <button
                                   type="button"
                                   onClick={() => handleDelete(line)}
@@ -456,6 +458,7 @@ function ApprovalLineManagePage() {
                               >
                                 삭제
                               </button>
+                              )}
                             </div>
                         )}
                       </td>
