@@ -1,0 +1,16 @@
+name: attendance.get_my_leave_balance
+label: 내 연차 조회
+description: 로그인한 직원의 올해 연차 부여·사용·잔여 일수와 휴가 사용 내역을 조회한다
+kind: http
+request: {service: attendance, method: GET, path: /attendance/leaves/me}
+permission: null
+requires_confirmation: false
+routes: ["/attendance/leaves"]
+examples: ["내 연차 몇 개 남았어?", "올해 휴가 언제언제 썼어?"]
+input_schema: {}
+table:
+  columns:
+    - {key: startDate, label: 시작일}
+    - {key: endDate, label: 종료일}
+    - {key: leaveType, label: 휴가 종류}
+    - {key: days, label: 일수}

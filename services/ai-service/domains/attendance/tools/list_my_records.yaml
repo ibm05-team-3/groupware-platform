@@ -1,0 +1,19 @@
+name: attendance.list_my_records
+label: 내 근태 조회
+description: 로그인한 직원의 한 달 치 날짜별 출근·퇴근 시각과 근태 상태(정상, 지각, 조퇴, 결근, 미퇴근, 휴가, 휴일)를 조회한다
+kind: http
+request: {service: attendance, method: GET, path: /attendance/records/me}
+permission: null
+requires_confirmation: false
+routes: ["/attendance/me"]
+examples: ["이번 달 내 근태 보여줘", "지난달 지각한 날 있어?"]
+input_schema:
+  month: "string: 조회할 달 YYYY-MM. 말하지 않으면 이번 달"
+table:
+  columns:
+    - {key: date, label: 날짜}
+    - {key: clockInAt, label: 출근}
+    - {key: clockOutAt, label: 퇴근}
+    - {key: status, label: 상태, values: {NORMAL: 정상, LATE: 지각, EARLY_LEAVE: 조퇴, LATE_AND_EARLY: 지각·조퇴, ABSENT: 결근, MISSING_OUT: 미퇴근, ON_LEAVE: 휴가, HOLIDAY: 휴일}}
+    - {key: holidayName, label: 휴일}
+    - {key: leaveType, label: 휴가}

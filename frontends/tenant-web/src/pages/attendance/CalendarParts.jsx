@@ -60,6 +60,7 @@ export function MonthGrid({ month, render, picked, onPick }) {
   const [y, m] = month.split('-').map(Number)
   const blanks = new Date(y, m - 1, 1).getDay()
   const cells = [...Array(blanks).fill(0), ...Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => i + 1)]
+  while (cells.length % 7) cells.push(0) // 마지막 줄 빈칸도 채워 테두리를 닫는다
   return (
     <div className="grid grid-cols-7 overflow-hidden rounded-lg border-l border-t border-line">
       {DOW.map((d, i) => (
