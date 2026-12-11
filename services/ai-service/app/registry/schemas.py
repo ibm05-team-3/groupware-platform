@@ -196,7 +196,7 @@ class ToolDefinition(Definition):
         if self.result_format == "tool_result" and self.kind != "python":
             raise ValueError("구조화 결과 형식은 python 도구에서만 사용하세요.")
         if self.kind == "shortcut":
-            if (self.shortcut is None or self.requires_confirmation or self.permission is None
+            if (self.shortcut is None or self.requires_confirmation
                     or self.handler is not None or self.request is not None or self.output_schema is not None):
                 raise ValueError("바로가기에는 화면과 조회 권한만 지정하세요.")
             return self

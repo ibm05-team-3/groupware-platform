@@ -1,7 +1,7 @@
 package com.goodlifecoder.groupware.approval.service;
 
-import com.goodlifecoder.groupware.approval.client.EmployeeDirectoryClient;
-import com.goodlifecoder.groupware.approval.client.EmployeeInfo;
+import com.goodlifecoder.groupware.common.client.hr.EmployeeDirectoryClient;
+import com.goodlifecoder.groupware.common.client.hr.EmployeeInfo;
 import com.goodlifecoder.groupware.approval.domain.entity.ApprovalAttachment;
 import com.goodlifecoder.groupware.approval.domain.entity.ApprovalDocument;
 import com.goodlifecoder.groupware.approval.dto.document.ApprovalAttachmentResponse;

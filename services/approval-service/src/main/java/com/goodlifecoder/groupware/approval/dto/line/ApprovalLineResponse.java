@@ -1,6 +1,6 @@
 package com.goodlifecoder.groupware.approval.dto.line;
 
-import com.goodlifecoder.groupware.approval.client.EmployeeInfo;
+import com.goodlifecoder.groupware.common.client.hr.EmployeeInfo;
 import com.goodlifecoder.groupware.approval.domain.entity.ApprovalLine;
 import com.goodlifecoder.groupware.approval.domain.enums.ApprovalStepType;
 

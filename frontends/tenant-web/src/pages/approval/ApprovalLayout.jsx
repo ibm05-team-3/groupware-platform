@@ -8,6 +8,7 @@
  */
 
 import { NavLink, Outlet } from 'react-router'
+import { useApprovalPermissions } from './approvalPermissions'
 
 const MENUS = [
     ['전자결재', [
@@ -22,12 +23,21 @@ const MENUS = [
 
 const menuClass = ({ isActive }) => (isActive ? 'menu-item active' : 'menu-item')
 
+/** 관리자 권한이 있어야 보이는 메뉴 */
+const FORMS_PATH = '/approvals/forms'
+
 function ApprovalLayout() {
+    const { canManageForms } = useApprovalPermissions()
+    // 권한이 없으면 양식 관리는 메뉴에 아예 넣지 않는다. 권한을 읽는 동안에도 보이지 않는다.
+    const menus = MENUS
+        .map(([group, items]) => [group, items.filter(([to]) => to !== FORMS_PATH || canManageForms)])
+        .filter(([, items]) => items.length > 0)
+
     return (
         <div className="flex min-h-full flex-1">
             <aside className="side-menu">
                 <nav aria-label="전자결재 메뉴">
-                    {MENUS.map(([group, items]) => (
+                    {menus.map(([group, items]) => (
                         <div key={group} className="menu-section">
                             <div className="menu-group">{group}</div>
                             {items.map(([to, label]) => (

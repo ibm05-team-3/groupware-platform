@@ -2,7 +2,7 @@ name: approval.get_form
 description: 양식 ID로 결재 양식의 입력 필드(키·이름·유형·필수 여부·선택지)를 조회한다
 kind: http
 request: {service: approval, method: GET, path: "/approval/forms/{form_id}"}
-permission: approval:readForm
+permission: null
 requires_confirmation: false
 routes: ["/approvals", "/approvals/**"]
 examples: ["휴가 신청서에 어떤 항목을 입력해야 해?"]

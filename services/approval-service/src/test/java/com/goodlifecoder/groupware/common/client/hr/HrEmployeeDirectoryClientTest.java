@@ -1,11 +1,10 @@
-package com.goodlifecoder.groupware.approval.client;
+package com.goodlifecoder.groupware.common.client.hr;
 
-import com.goodlifecoder.groupware.approval.client.HrEmployeeApi.HrEmployee;
-import com.goodlifecoder.groupware.approval.client.HrEmployeeApi.HrEmployeePage;
+import com.goodlifecoder.groupware.common.client.hr.HrEmployeeApi.HrEmployee;
+import com.goodlifecoder.groupware.common.client.hr.HrEmployeeApi.HrEmployeePage;
 import com.goodlifecoder.groupware.common.exception.ApiException;
 import com.goodlifecoder.groupware.security.CurrentTenantUser.Principal;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -13,13 +12,11 @@ import org.springframework.web.client.ResourceAccessException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -69,7 +66,7 @@ class HrEmployeeDirectoryClientTes {
 
     @Test
     void hr에_연결할_수_없으면_503_HR_UNAVAILABLE() {
-        when(hrApi.byIds(any(), anyList())).thenThrow(new ResourceAccessException("connect timed out"));
+        when(hrApi.directory(any(), anyInt(), anyInt())).thenThrow(new ResourceAccessException("connect timed out"));
 
         assertThatThrownBy(() -> client.getByIds(PRINCIPAL, List.of(1L)))
                 .isInstanceOf(ApiException.class)
@@ -80,29 +77,26 @@ class HrEmployeeDirectoryClientTes {
     }
 
     @Test
-    void ID_조회는_중복을_제거하고_없는_직원과_이름_없는_퇴사자는_결과에서_뺀다() {
-        when(hrApi.byIds(eq("Bearer token-1"), anyList())).thenReturn(new HrEmployeePage(List.of(
+    void 직원_찾기_결과에서_요청한_직원만_고른다() {
+        when(hrApi.directory("Bearer token-1", 0, 200)).thenReturn(new HrEmployeePage(List.of(
                 new HrEmployee(1L, "이수진", "인사팀", "대리"),
-                new HrEmployee(2L, null, null, null))));
+                new HrEmployee(9L, "박다른", "총무팀", "사원")), 1));
 
-        Map<Long, EmployeeInfo> result = client.getByIds(PRINCIPAL, List.of(1L, 2L, 3L, 1L));
+        Map<Long, EmployeeInfo> result = client.getByIds(PRINCIPAL, List.of(1L, 3L, 1L));
 
         assertThat(result).containsOnlyKeys(1L);
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<Long>> captor = ArgumentCaptor.forClass(List.class);
-        verify(hrApi).byIds(eq("Bearer token-1"), captor.capture());
-        assertThat(captor.getValue()).containsExactly(1L, 2L, 3L);
     }
 
     @Test
-    void ID가_200개를_넘으면_나눠서_조회한다() {
-        when(hrApi.byIds(any(), anyList())).thenReturn(new HrEmployeePage(List.of()));
-        List<Long> ids = LongStream.rangeClosed(1, 450).boxed().toList();
+    void 다음_쪽까지_읽고_모두_찾으면_멈춘다() {
+        when(hrApi.directory("Bearer token-1", 0, 200)).thenReturn(new HrEmployeePage(List.of(
+                new HrEmployee(1L, "이수진", "인사팀", "대리")), 3));
+        when(hrApi.directory("Bearer token-1", 1, 200)).thenReturn(new HrEmployeePage(List.of(
+                new HrEmployee(2L, "최둘째", "인사팀", "과장")), 3));
 
-        client.getByIds(PRINCIPAL, ids);
+        Map<Long, EmployeeInfo> result = client.getByIds(PRINCIPAL, List.of(1L, 2L));
 
-        ArgumentCaptor<List<Long>> captor = ArgumentCaptor.forClass(List.class);
-        verify(hrApi, times(3)).byIds(any(), captor.capture());
-        assertThat(captor.getAllValues()).extracting(List::size).containsExactly(200, 200, 50);
+        assertThat(result).containsOnlyKeys(1L, 2L);
+        verify(hrApi, times(2)).directory(any(), anyInt(), anyInt());
     }
 }

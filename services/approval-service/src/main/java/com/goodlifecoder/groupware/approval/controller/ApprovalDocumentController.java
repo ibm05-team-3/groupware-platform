@@ -29,9 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
  * 결재 문서 작성·결재함·상세·승인/반려/회수 REST API 컨트롤러.
  *
  * 권한 매핑 (docs/서비스-공통-규칙.md 준수):
- * - 조회(GET): approval:readDocument (전체 조회 ?box=ALL은 approval:readAllDocuments 추가 검증)
- * - 작성/수정/삭제/회수: approval:writeDocument
- * - 승인/반려: approval:processDocument
+ * - 문서 기능: hr:getMyEmployee (직원). 기안자·결재자 본인 확인은 Service 가 한다.
+ * - 전체 문서함(?box=ALL): approval:readAllDocuments 를 Service 가 추가 검증
  */
 @RestController
 @RequestMapping("/approval/documents")
@@ -47,7 +46,7 @@ public class ApprovalDocumentController {
      * - ?page=0&size=20 (최대 100건 제한)
      */
     @GetMapping
-    @PreAuthorize("@perm.has(authentication, 'approval:readDocument')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee')")
     public ApprovalPageResponse<ApprovalDocumentSummaryResponse> listDocuments(
             @RequestParam(name = "box", defaultValue = "PENDING") String box,
             @RequestParam(name = "page", defaultValue = "0") int page,
@@ -61,7 +60,7 @@ public class ApprovalDocumentController {
 
     /** 결재함 상단 탭별 건수 조회 (예: 결재 대기함 배지 숫자). */
     @GetMapping("/counts")
-    @PreAuthorize("@perm.has(authentication, 'approval:readDocument')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee')")
     public ApprovalBoxCountsResponse getBoxCounts() {
         Principal principal = currentTenantUser.require();
         return documentService.getBoxCounts(principal);
@@ -69,7 +68,7 @@ public class ApprovalDocumentController {
 
     /** 결재 문서 상세 조회 (본문 + 결재선 진행 상태 + 첨부 + 이력 + 버튼 노출 플래그). */
     @GetMapping("/{documentId}")
-    @PreAuthorize("@perm.has(authentication, 'approval:readDocument')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee')")
     public ApprovalDocumentDetailResponse getDocument(@PathVariable("documentId") Long documentId) {
         Principal principal = currentTenantUser.require();
         return documentService.getDocument(principal, documentId);
@@ -77,7 +76,7 @@ public class ApprovalDocumentController {
 
     /** 새 결재 문서 임시저장(submit=false) 또는 즉시 상신(submit=true) (201 Created). */
     @PostMapping
-    @PreAuthorize("@perm.has(authentication, 'approval:writeDocument')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee')")
     public ResponseEntity<ApprovalDocumentDetailResponse> createDocument(
             @Valid @RequestBody ApprovalDocumentUpsertRequest request
     ) {
@@ -88,7 +87,7 @@ public class ApprovalDocumentController {
 
     /** 임시저장(DRAFT) 또는 회수(WITHDRAWN) 상태 문서 수정 및 상신 (200 OK). */
     @PutMapping("/{documentId}")
-    @PreAuthorize("@perm.has(authentication, 'approval:writeDocument')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee')")
     public ApprovalDocumentDetailResponse updateDocument(
             @PathVariable("documentId") Long documentId,
             @Valid @RequestBody ApprovalDocumentUpsertRequest request
@@ -99,7 +98,7 @@ public class ApprovalDocumentController {
 
     /** 임시저장(DRAFT) 문서 삭제 (204 No Content). */
     @DeleteMapping("/{documentId}")
-    @PreAuthorize("@perm.has(authentication, 'approval:writeDocument')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee')")
     public ResponseEntity<Void> deleteDocument(@PathVariable("documentId") Long documentId) {
         Principal principal = currentTenantUser.require();
         documentService.deleteDocument(principal, documentId);
@@ -108,7 +107,7 @@ public class ApprovalDocumentController {
 
     /** 현재 결재 차례인 결재자의 문서 승인 (200 OK). */
     @PostMapping("/{documentId}/approve")
-    @PreAuthorize("@perm.has(authentication, 'approval:processDocument')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee')")
     public ApprovalDocumentDetailResponse approveDocument(
             @PathVariable("documentId") Long documentId,
             @Valid @RequestBody(required = false) ApprovalActionRequest request
@@ -120,7 +119,7 @@ public class ApprovalDocumentController {
 
     /** 현재 결재 차례인 결재자의 문서 반려 (사유 필수, 200 OK). */
     @PostMapping("/{documentId}/reject")
-    @PreAuthorize("@perm.has(authentication, 'approval:processDocument')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee')")
     public ApprovalDocumentDetailResponse rejectDocument(
             @PathVariable("documentId") Long documentId,
             @Valid @RequestBody ApprovalActionRequest request
@@ -131,7 +130,7 @@ public class ApprovalDocumentController {
 
     /** 기안자의 문서 회수 (1단계 결재 전까지만 가능, 200 OK). */
     @PostMapping("/{documentId}/withdraw")
-    @PreAuthorize("@perm.has(authentication, 'approval:writeDocument')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee')")
     public ApprovalDocumentDetailResponse withdrawDocument(@PathVariable("documentId") Long documentId) {
         Principal principal = currentTenantUser.require();
         return documentService.withdrawDocument(principal, documentId);
