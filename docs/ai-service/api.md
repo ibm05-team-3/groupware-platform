@@ -33,11 +33,19 @@
 | HTTP / 이벤트 | code | 상황 | 패널 표시 |
 |---|---|---|---|
 | 400 | VALIDATION_FAILED | 필드·형식 오류 (UUID 형식 포함) | 입력 내용을 확인해 주세요 |
+| 400 | NOT_MARKDOWN | 권한 FAQ에 `.md`가 아닌 파일 | 마크다운 파일만 올릴 수 있습니다 |
+| 400 | EMPTY_FILE | 빈 파일 | 빈 파일은 올릴 수 없습니다 |
+| 400 | FILE_TOO_LARGE | 256KiB를 넘는 마크다운 | 파일이 너무 큽니다 |
+| 400 | INVALID_MARKDOWN | UTF-8이 아닌 본문 | 마크다운은 UTF-8이어야 합니다 |
+| 400 | DUPLICATE_FILE | 한 요청에 같은 파일 이름 | 같은 이름의 파일이 두 번 들어 있습니다 |
+| 400 | TOO_MANY_FILES | 파일이 없거나 20개를 넘음 | 파일은 1개에서 20개까지 올릴 수 있습니다 |
+| 409 | PARSE_NOT_ALLOWED | 파싱 대상에 올림 파일이 없음 | 올린 파일만 파싱할 수 있습니다 |
 | 401 | AUTHENTICATION_REQUIRED | 토큰 없음·서명·만료·kid·클레임 오류 | 로그인이 필요해요 + 로그인 링크 |
 | 403 | ACCESS_DENIED | 회사 밖(account)·본사(platform) 토큰, 권한 없음 | 회사 안에서 이용할 수 있어요 |
 | 404 | SESSION_NOT_FOUND | 대화 없음·다른 회사·다른 사용자·삭제한 대화 | 찾을 수 없어요 |
 | 404 | MESSAGE_NOT_FOUND | 내 AI 답변이 아님 | 찾을 수 없어요 |
 | 404 | CONFIRMATION_NOT_FOUND | 확인 요청 없음·남의 것 | 찾을 수 없어요 |
+| 404 | DOCUMENT_NOT_FOUND | 권한 FAQ 파일이 없거나 이미 지움 | 찾을 수 없어요 |
 | 409 | CONFIRMATION_EXPIRED | 확인 시간(10분) 지남 | 시간이 지나 실행되지 않았어요 |
 | 409 | CONFIRMATION_ALREADY_DECIDED | 이미 확인·취소함 | 이미 처리된 요청이에요 |
 | 503 / SSE error | SERVICE_UNAVAILABLE | DB 실패 | 잠시 후 다시 시도해 주세요 |
@@ -54,6 +62,7 @@
 |---|---|---|
 | `ai:chat` | `tenant_member`, `tenant_admin` | 1장 채팅 전부 (질문·대화 목록·내용·삭제·평가·실행 확인) |
 | `ai:getInsights` | `tenant_admin` | 2장 응답 현황 |
+| `ai:managePermissionFaq` | `platform_admin` | 7장 권한 FAQ 업로드 |
 
 - **적용 순서:** 지금은 `ai:chat` 검사를 **아직 켜지 않았다**(회사 토큰이면 채팅 가능, 자기 대화만). 역할 SQL 반영을 확인한 뒤 검사를 켠다 — 먼저 켜면 모두 채팅이 막힌다.
 - AI가 다른 서비스 기능을 쓸 때는 **사용자 토큰의 권한을 그대로** 쓴다 (예: 내 명세서 = `payroll:getMyPayslips`). AI 전용 권한은 없다. 실행 확인(1-5)도 실제 실행 때 그 기능의 권한을 현재 토큰으로 다시 검사한다.
@@ -72,6 +81,12 @@
 | 2-2 | GET | `/ai-service/ai/insights/runs` | ai:getInsights | AI 응답 현황 | 작성 |
 | 2-3 | GET | `/ai-service/ai/insights/runs/{runId}/steps` | ai:getInsights | AI 응답 현황 | 작성 |
 | 3-1 | GET | `/ai-service/health` | — | 인프라 확인 | 개발 완료 |
+| 7-1 | GET | `/ai-service/platform/permission-faq/documents` | ai:managePermissionFaq | 권한 FAQ 업로드 | 개발 완료 |
+| 7-2 | POST | `/ai-service/platform/permission-faq/documents` | ai:managePermissionFaq | 권한 FAQ 업로드 | 개발 완료 |
+| 7-3 | DELETE | `/ai-service/platform/permission-faq/documents` | ai:managePermissionFaq | 권한 FAQ 업로드 | 개발 완료 |
+| 7-4 | POST | `/ai-service/platform/permission-faq/documents/parse` | ai:managePermissionFaq | 권한 FAQ 업로드 | 개발 완료 |
+| 7-5 | GET | `/ai-service/platform/permission-faq/chunks` | ai:managePermissionFaq | 권한 FAQ 업로드 | 개발 완료 |
+| 7-6 | GET | `/ai-service/platform/permission-faq/documents/{id}/file` | ai:managePermissionFaq | 권한 FAQ 업로드 | 개발 완료 |
 
 ---
 
@@ -308,3 +323,80 @@ data: {"type":"shortcut","title":"급여 관리 > 급여 명세서","path":"/pay
 | 2026-12-02 | v0.1 | 최초 작성 — 채팅 API(GP-63, 경로 `/ai/chat`), 대화 기억(GP-74) 반영, 응답 현황(GP-45) 작성 |
 | 2026-12-02 | v0.2 | 대화 삭제 API(1-6), 데이터 보관·삭제 규칙(5장): 삭제 5일·미사용 60일·실행 기록 30일·퇴사/해지 즉시 삭제·익명 통계만 보관 |
 | 2026-12-03 | v0.3 | 권한 `ai:chat`·`ai:getInsights`(0-3, 검사는 역할 반영 후), 실행 확인(1-5, GP-73)·대화 삭제(1-6, GP-44) 개발 완료, Gateway 경로·MCP·Eureka(0-1, 3-2, 4장, GP-103), 퇴사 신호 `hr.employee.resigned`(5장) |
+| 2026-12-11 | v0.4 | 권한 FAQ 업로드(7장). 본사 `ai:managePermissionFaq`. |
+| 2026-12-11 | v0.5 | 본사 화면 `/files/permission-faq`가 7장 API로 목록·업로드·삭제·파싱·청크 조회를 호출한다. |
+| 2026-12-11 | v0.6 | 권한 FAQ 현재 버전 다운로드(7-6). 화면에서 고른 파일을 받는다. |
+| 2026-12-11 | v0.7 | 권한 FAQ 파싱이 `gemini-embedding-001` 768차원 벡터를 저장하고, 청크 조회는 코사인 거리로 고른다. |
+| 2026-12-11 | v0.8 | 채팅이 `permission_faq.search`로 7장의 검색을 직접 호출한다. 진입 권한은 없고 에이전트를 거치지 않는다. |
+| 2026-12-11 | v0.9 | 권한 FAQ 검색은 코사인 거리 0.35 이내만 남긴다. 화면 청크와 채팅이 같은 기준을 쓴다. |
+
+---
+
+## 7. 권한 FAQ 업로드
+
+본사 화면 `/files/permission-faq`가 이 API를 호출한다. 서비스가 받는 경로에서 `/ai-service`는 빠진다. Gateway는 `context=platform`만 `/ai-service/platform/**`에 통과시킨다. 회사·계정 토큰은 403 `ACCESS_DENIED`.
+
+권한은 `ai:managePermissionFaq` 또는 `ai:*`. 역할 SQL은 `services/user-service/src/main/resources/db/roles-ai-permission-faq.sql`이다. 이미 발급된 토큰에는 없으므로 역할을 갱신한 뒤 다시 로그인해야 한다.
+
+공통 문서는 `ai_knowledge_documents`에 `knowledge_key=permission_faq`, `shared=Y`, `tenant_id=00000000-0000-4000-8000-000000000067`로 저장한다. 이 값은 회사 번호가 아니다. 청크 텍스트는 `ai_permission_faq_chunks`에 둔다. 파싱이 성공하면 `gemini-embedding-001`로 768차원 벡터를 만들고 길이를 1로 맞춘 뒤 `ai_knowledge_chunks.embedding`에 둔다. 질문으로 보는 청크는 이 벡터의 코사인 거리로 고른다. 검색은 `status=READY`인 문서만 본다. 채팅은 같은 검색을 도구 `permission_faq.search`로 직접 부른다. 이 도구에는 진입 권한이 없고 에이전트를 거치지 않는다. 호출 계약은 [구조.md 8-2](구조.md#8-2-권한-faq-검색-gp-67)이다.
+
+이미 `02-schema.sql`을 적용한 데이터베이스는 `services/ai-service/db/03-permission-faq.sql`을 한 번 실행한다.
+
+### 7-1. 목록
+
+`GET /ai-service/platform/permission-faq/documents?fileName=&status=`
+
+`fileName`은 포함 검색이다. `status`는 `검색 가능`, `올림`, `파싱 중`, `실패` 중 하나다. 둘 다 생략하면 활성 파일 전체를 최근 수정 순으로 최대 200건 준다.
+
+```json
+{ "items": [ { "id": 1, "fileName": "결재-승인.md", "version": 2, "status": "올림",
+               "note": "이전 버전 1은 파싱 후 검색에서 빠집니다." } ] }
+```
+
+`note`가 빈 문자열이면 화면이 상태별 기본 문구를 보여 준다.
+
+### 7-2. 업로드
+
+`POST /ai-service/platform/permission-faq/documents` · `multipart/form-data` · 필드 `files` · `.md` · UTF-8 · 파일당 256KiB · 1~20개
+
+201 `{ "items": [ { "id", "fileName", "version", "status": "올림", "note" } ] }`
+
+새 이름은 버전 1이다. 같은 이름은 버전을 올리고 `note`에 이전 버전이 파싱 후 검색에서 빠진다고 적는다. 그 청크는 파싱 요청 때까지 남지만, 상태가 `올림`이라 검색에는 나오지 않는다.
+
+### 7-3. 삭제
+
+`DELETE /ai-service/platform/permission-faq/documents`
+
+```json
+{ "ids": [1, 2] }
+```
+
+204. 번호가 하나라도 없으면 404 `DOCUMENT_NOT_FOUND`이고 아무것도 지우지 않는다. 지운 파일은 `use_yn=N`이고 청크는 삭제한다. 같은 이름을 다시 올리면 새 행·버전 1이다.
+
+### 7-4. 파싱
+
+`POST /ai-service/platform/permission-faq/documents/parse`
+
+```json
+{ "ids": [1] }
+```
+
+상태가 `올림`인 파일만 파싱한다. 그런 파일이 없으면 409 `PARSE_NOT_ALLOWED`. `#` 제목이 없으면 상태 `실패`, `note`는 `# 제목이 없습니다.`이고 청크는 비운다. 제목이 255자를 넘어도 실패한다. 성공하면 상태 `검색 가능`, `note`는 빈 문자열, 이전 청크는 새 청크로 바뀐다.
+
+나누는 규칙은 H3가 있으면 H3, 없으면 H2, `#` 앞머리는 한 청크다. 표는 나누지 않는다. 청크 본문 앞에 역할 이름을 붙인다.
+
+### 7-5. 질문으로 보는 청크
+
+`GET /ai-service/platform/permission-faq/chunks?question=승인`
+
+```json
+{ "items": [ { "fileName": "결재-승인.md", "heading": "승인·반려", "text": "..." } ] }
+```
+
+검색 가능한 파일만, `gemini-embedding-001` 768차원 코사인 거리로 고른다. 거리가 0.35보다 먼 청크는 빼고, 남은 것 중 가까운 최대 3개다. 질문은 `QUESTION_ANSWERING`, 청크는 `RETRIEVAL_DOCUMENT`로 임베딩한다. 0.35 이내 청크가 없으면 `items`는 빈 배열이다.
+
+### 7-6. 다운로드
+
+`GET /ai-service/platform/permission-faq/documents/{id}/file`
+
+200 `text/markdown; charset=utf-8`. 본문은 `ai_knowledge_documents.body`에 있는 현재 버전이다. `Content-Disposition`은 `attachment`이고 파일 이름은 `file_name`이다. 상태와 상관없이 활성 문서를 받는다. 없거나 지운 문서는 404 `DOCUMENT_NOT_FOUND`. 이전 버전 본문은 남지 않는다.

@@ -78,8 +78,8 @@ public class AccessTokenProvider {
     }
 
     /**
-     * 서명, 발급자, 만료가 맞는 토큰의 권한과 tenant_id 를 읽는다.
-     * tenant_id 가 없으면 null 이다. 클레임을 읽지 못하면 비운다.
+     * 서명, 발급자, 만료가 맞는 토큰의 회원, 권한, tenant_id 를 읽는다.
+     * 회원이 UUID 가 아니거나 tenant_id 가 없으면 그 값은 null 이다. 클레임을 읽지 못하면 비운다.
      */
     public Optional<VerifiedAccessToken> verify(String token) {
         if (token == null || token.isBlank() || jwtDecoder == null) {
@@ -89,6 +89,7 @@ public class AccessTokenProvider {
             Jwt jwt = jwtDecoder.decode(token);
             List<String> permissions = jwt.getClaimAsStringList("permissions");
             return Optional.of(new VerifiedAccessToken(
+                    userId(jwt.getSubject()),
                     permissions == null ? List.of() : List.copyOf(permissions),
                     tenantId(jwt.getClaimAsString("tenant_id"))));
         } catch (RuntimeException ex) {
@@ -104,8 +105,25 @@ public class AccessTokenProvider {
         return UUID.fromString(tenantId);
     }
 
-    /** 확인한 액세스 토큰. 회사 밖 토큰은 tenantId 가 없다. */
-    public record VerifiedAccessToken(List<String> permissions, UUID tenantId) {
+    /** 회원 번호가 UUID 가 아니면 null. 권한만 읽는 호출은 이 값을 쓰지 않는다. */
+    private static UUID userId(String subject) {
+        if (subject == null || subject.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(subject);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    /** 확인한 액세스 토큰. 회사 밖 토큰은 tenantId 가 없고, 회원이 UUID 가 아니면 userId 가 없다. */
+    public record VerifiedAccessToken(UUID userId, List<String> permissions, UUID tenantId) {
+
+        /** 회원 번호가 필요 없는 기존 호출. userId 는 비운다. */
+        public VerifiedAccessToken(List<String> permissions, UUID tenantId) {
+            this(null, permissions, tenantId);
+        }
     }
 
     /** 설정 PEM 으로 인코더와 서명 헤더를 준비한다. */

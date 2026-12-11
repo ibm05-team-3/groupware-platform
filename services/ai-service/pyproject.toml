@@ -24,6 +24,7 @@ dependencies = [
   "redis>=5",
   "py-eureka-client>=0.13.3,<0.14",
   "prometheus-client>=0.21",
+  "python-multipart>=0.0.9",
 ]
 
 [project.optional-dependencies]
