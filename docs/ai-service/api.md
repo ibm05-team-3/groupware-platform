@@ -349,7 +349,7 @@ data: {"type":"shortcut","title":"급여 관리 > 급여 명세서","path":"/pay
 `fileName`은 포함 검색이다. `status`는 `검색 가능`, `올림`, `파싱 중`, `실패` 중 하나다. 둘 다 생략하면 활성 파일 전체를 최근 수정 순으로 최대 200건 준다.
 
 ```json
-{ "items": [ { "id": 1, "fileName": "결재-승인.md", "version": 2, "status": "올림",
+{ "items": [ { "id": 1, "fileName": "결재-열람.md", "version": 2, "status": "올림",
                "note": "이전 버전 1은 파싱 후 검색에서 빠집니다." } ] }
 ```
 
@@ -390,7 +390,7 @@ data: {"type":"shortcut","title":"급여 관리 > 급여 명세서","path":"/pay
 `GET /ai-service/platform/permission-faq/chunks?question=승인`
 
 ```json
-{ "items": [ { "fileName": "결재-승인.md", "heading": "승인·반려", "text": "..." } ] }
+{ "items": [ { "fileName": "결재-열람.md", "heading": "전체 문서 (`/approvals/inbox`)", "text": "..." } ] }
 ```
 
 검색 가능한 파일만, `gemini-embedding-001` 768차원 코사인 거리로 고른다. 거리가 0.35보다 먼 청크는 빼고, 남은 것 중 가까운 최대 3개다. 질문은 `QUESTION_ANSWERING`, 청크는 `RETRIEVAL_DOCUMENT`로 임베딩한다. 0.35 이내 청크가 없으면 `items`는 빈 배열이다.

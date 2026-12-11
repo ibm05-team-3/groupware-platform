@@ -32,7 +32,7 @@ def context(*, database: bool = False) -> RunContext:
 def members_payload() -> dict:
     """요청한 역할과 다른 역할이 섞인 회원 목록."""
     return {"data": [
-        {"email": "drafter@example.com", "userId": "u1", "roles": ["approval_drafter"]},
+        {"email": "manager@example.com", "userId": "u1", "roles": ["approval_manager"]},
         {"email": "admin@example.com", "userId": "u2", "roles": ["tenant_admin"]},
     ]}
 
@@ -55,14 +55,14 @@ async def test_list_role_members_uses_an_explicit_code_without_faq() -> None:
     ctx = context()
     ctx.runner._http = AsyncMock(return_value=ToolResult(status="OK", output=members_payload()))
 
-    result = await list_role_members({"query": "approval_drafter 역할인 직원 알려줘"}, ctx)
+    result = await list_role_members({"query": "approval_manager 역할인 직원 알려줘"}, ctx)
 
     assert ctx.runner._http.await_args.args[1] == {}
     validated = ToolResult.model_validate(result)
-    assert validated.output["roleCodes"] == ["approval_drafter"]
+    assert validated.output["roleCodes"] == ["approval_manager"]
     assert validated.output["members"] == [members_payload()["data"][0]]
-    assert validated.answer == "결재-초안 역할입니다. 1명입니다. drafter@example.com"
-    assert validated.cards[0]["rows"] == [{"이름": "drafter@example.com"}]
+    assert validated.answer == "결재-운영 역할입니다. 1명입니다. manager@example.com"
+    assert validated.cards[0]["rows"] == [{"이름": "manager@example.com"}]
 
 
 async def test_list_role_members_reads_roles_from_faq_without_the_person_word(monkeypatch) -> None:
@@ -71,15 +71,15 @@ async def test_list_role_members_reads_roles_from_faq_without_the_person_word(mo
     async def fake_chunks(session, question):
         seen["question"] = question
         return [
-            {"text": "결재-초안 (approval_drafter)\n문서를 상신한다."},
-            {"text": "결재-승인 (approval_approver)\n상신할 수 있다."},
+            {"text": "결재-운영 (approval_manager)\n양식을 만든다."},
+            {"text": "결재-열람 (approval_auditor)\n전체 문서를 본다."},
         ]
 
     monkeypatch.setattr("app.knowledge.permission_faq.store.search_chunks", fake_chunks)
     ctx = context(database=True)
     ctx.runner._http = AsyncMock(return_value=ToolResult(status="OK", output={"data": [
-        {"email": "drafter@example.com", "userId": "u1", "roles": ["approval_drafter"]},
-        {"email": "approver@example.com", "userId": "u2", "roles": ["approval_approver"]},
+        {"email": "manager@example.com", "userId": "u1", "roles": ["approval_manager"]},
+        {"email": "auditor@example.com", "userId": "u2", "roles": ["approval_auditor"]},
         {"email": "admin@example.com", "userId": "u3", "roles": ["tenant_admin"]},
     ]}))
 
@@ -89,10 +89,10 @@ async def test_list_role_members_reads_roles_from_faq_without_the_person_word(mo
 
     assert seen["question"] == "상신할 수 있는 역할"
     assert "직원" not in seen["question"]
-    assert result["output"]["roleCodes"] == ["approval_drafter", "approval_approver"]
-    assert result["answer"].startswith("결재-초안, 결재-승인 역할입니다.")
-    assert "drafter@example.com" in result["answer"]
-    assert "approver@example.com" in result["answer"]
+    assert result["output"]["roleCodes"] == ["approval_manager", "approval_auditor"]
+    assert result["answer"].startswith("결재-운영, 결재-열람 역할입니다.")
+    assert "manager@example.com" in result["answer"]
+    assert "auditor@example.com" in result["answer"]
     assert "admin@example.com" not in result["answer"]
 
 
@@ -110,20 +110,20 @@ async def test_list_role_members_prefers_the_linked_employee_name() -> None:
 
     ctx.runner._http = http
 
-    result = await list_role_members({"query": "approval_drafter"}, ctx)
+    result = await list_role_members({"query": "approval_manager"}, ctx)
 
-    assert result["answer"] == "결재-초안 역할입니다. 1명입니다. 홍길동"
+    assert result["answer"] == "결재-운영 역할입니다. 1명입니다. 홍길동"
     assert result["cards"][0]["rows"] == [{"이름": "홍길동"}]
-    assert "drafter@example.com" not in result["answer"]
+    assert "manager@example.com" not in result["answer"]
 
 
 async def test_list_role_members_reports_an_empty_role() -> None:
     ctx = context()
     ctx.runner._http = AsyncMock(return_value=ToolResult(status="OK", output={"data": []}))
 
-    result = await list_role_members({"query": "approval_drafter"}, ctx)
+    result = await list_role_members({"query": "approval_manager"}, ctx)
 
-    assert result["answer"] == "결재-초안 역할입니다. 그 역할을 가진 가입자가 없습니다."
+    assert result["answer"] == "결재-운영 역할입니다. 그 역할을 가진 가입자가 없습니다."
     assert result["cards"] == []
 
 

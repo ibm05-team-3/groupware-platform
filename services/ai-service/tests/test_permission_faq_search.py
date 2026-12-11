@@ -20,14 +20,14 @@ def hits() -> list[dict[str, str]]:
     """가까운 순서가 역할 코드를 나누도록 만든 청크 두 개."""
     return [
         {
-            "fileName": "결재-승인.md",
-            "heading": "승인·반려",
-            "text": "결재-승인 (approval_approver)\n결재 차례가 된 문서를 승인한다. 결재-초안만으로는 승인·반려가 되지 않는다.",
+            "fileName": "결재-열람.md",
+            "heading": "전체 문서",
+            "text": "결재-열람 (approval_auditor)\n전체 문서 탭에서 회사 문서를 본다. 양식은 고치지 못한다.",
         },
         {
-            "fileName": "결재-초안.md",
-            "heading": "상신",
-            "text": "결재-초안 (approval_drafter)\n문서를 승인할 수 있다.",
+            "fileName": "결재-운영.md",
+            "heading": "양식 관리",
+            "text": "결재-운영 (approval_manager)\n양식을 만든다.",
         },
     ]
 
@@ -67,30 +67,30 @@ async def test_search_keeps_source_wording_and_other_role_as_card(monkeypatch) -
         return hits()
 
     monkeypatch.setattr("app.knowledge.permission_faq.store.search_chunks", fake_chunks)
-    result = await search({"query": " 결재 승인 역할이 뭐야? "}, context(database=True))
+    result = await search({"query": " 결재 열람 역할이 뭐야? "}, context(database=True))
     validated = ToolResult.model_validate(result)
-    assert seen["question"] == "결재 승인 역할이 뭐야?"
-    assert validated.output["roleCode"] == "approval_approver"
-    assert validated.output["items"][1]["roleCode"] == "approval_drafter"
-    assert "되지 않는다" in validated.answer
-    assert "승인할 수 있다" not in validated.answer
+    assert seen["question"] == "결재 열람 역할이 뭐야?"
+    assert validated.output["roleCode"] == "approval_auditor"
+    assert validated.output["items"][1]["roleCode"] == "approval_manager"
+    assert "고치지 못한다" in validated.answer
+    assert "양식을 만든다" not in validated.answer
     assert validated.cards == [
-        {"type": "citation", "title": "결재-승인.md · 승인·반려"},
-        {"type": "citation", "title": "결재-초안.md · 상신"},
+        {"type": "citation", "title": "결재-열람.md · 전체 문서"},
+        {"type": "citation", "title": "결재-운영.md · 양식 관리"},
     ]
 
 
 async def test_search_appends_same_role_within_limit(monkeypatch) -> None:
     async def fake_chunks(session, question):
         return [
-            {"fileName": "결재-승인.md", "heading": "승인", "text": "결재-승인 (approval_approver)\n승인한다."},
-            {"fileName": "결재-승인.md", "heading": "반려", "text": "결재-승인 (approval_approver)\n반려한다."},
+            {"fileName": "결재-열람.md", "heading": "전체 문서", "text": "결재-열람 (approval_auditor)\n회사 문서를 본다."},
+            {"fileName": "결재-열람.md", "heading": "첨부", "text": "결재-열람 (approval_auditor)\n첨부도 연다."},
         ]
 
     monkeypatch.setattr("app.knowledge.permission_faq.store.search_chunks", fake_chunks)
-    result = await search({"query": "결재 승인"}, context(database=True))
-    assert "승인한다." in result["answer"]
-    assert "반려한다." in result["answer"]
+    result = await search({"query": "결재 열람"}, context(database=True))
+    assert "회사 문서를 본다." in result["answer"]
+    assert "첨부도 연다." in result["answer"]
 
 
 async def test_search_clips_long_answer(monkeypatch) -> None:
@@ -129,7 +129,7 @@ def test_chat_calls_tool_without_merge(harness, token, monkeypatch) -> None:
     """가짜 분류가 도구 하나를 고르면 계획·요약 모델 없이 청크 원문이 채팅에 나온다."""
     import app.api.chat as chat
 
-    question = "결재 승인 역할이 뭐야?"
+    question = "결재 열람 역할이 뭐야?"
     seen = {}
 
     class Trace(chat.TraceRecorder):
@@ -160,9 +160,9 @@ def test_chat_calls_tool_without_merge(harness, token, monkeypatch) -> None:
     answer = "".join(data["text"] for name, data in events if name == "delta")
     assert events[-1][1]["status"] == "SUCCESS"
     assert seen["question"] == question
-    assert "되지 않는다" in answer
-    assert "승인할 수 있다" not in answer
+    assert "고치지 못한다" in answer
+    assert "양식을 만든다" not in answer
     assert [card for name, card in events if name == "card"] == [
-        {"type": "citation", "title": "결재-승인.md · 승인·반려"},
-        {"type": "citation", "title": "결재-초안.md · 상신"},
+        {"type": "citation", "title": "결재-열람.md · 전체 문서"},
+        {"type": "citation", "title": "결재-운영.md · 양식 관리"},
     ]

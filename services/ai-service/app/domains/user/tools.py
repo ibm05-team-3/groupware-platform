@@ -16,8 +16,8 @@ HOLDER = re.compile(
 )
 ROLE_HEADING = re.compile(r"^(.*?)\s*\(([a-z][a-z0-9_]*)\)")
 SCREEN_NAMES = {
-    "approval_drafter": "결재-초안",
-    "approval_approver": "결재-승인",
+    "approval_manager": "결재-운영",
+    "approval_auditor": "결재-열람",
     "hr_drafter": "인사-초안",
     "hr_approver": "인사-승인",
     "payroll_drafter": "급여-초안",

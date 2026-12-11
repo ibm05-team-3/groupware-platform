@@ -12,15 +12,15 @@ from fastapi.testclient import TestClient
 from app.knowledge.embed import DIMENSIONS
 from app.main import create_app
 
-MARKDOWN = """# 결재-승인 (approval_approver)
+MARKDOWN = """# 결재-운영 (approval_manager)
 
-역할 코드는 `approval_approver`이다.
+역할 코드는 `approval_manager`이다.
 
-## 결재-승인만 하는 일
+## 결재-운영이 할 수 있는 일
 
-### 승인·반려
+### 양식 관리
 
-- 결재 차례가 된 문서를 승인한다.
+- 결재 양식을 만든다.
 """
 NO_TITLE = "제목 없는 본문입니다.\n"
 
