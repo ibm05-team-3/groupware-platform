@@ -51,7 +51,7 @@ def request_details(request):
 
 def test_registry_loads_real_definitions_and_limits_dispatcher_candidates(registry):
     assert {name for name in registry.tools if name.startswith("payroll.")} == {f"payroll.{tool}" for tool in TOOLS}
-    assert set(registry.agents) == {"payroll.net_change", "payroll.admin"}
+    assert {name for name in registry.agents if name.startswith("payroll.")} == {"payroll.net_change", "payroll.admin"}
     assert {name for name, definition in registry.tools.items() if definition.requires_confirmation} == {
         "payroll.save_assignment", "payroll.bulk_assign",
     }

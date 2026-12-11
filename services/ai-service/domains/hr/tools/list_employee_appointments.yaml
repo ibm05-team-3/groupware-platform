@@ -1,0 +1,19 @@
+name: hr.list_employee_appointments
+label: 발령 이력 조회
+table:
+  columns:
+    - {key: appointmentDate, label: 발령일}
+    - {key: appointmentTypeName, label: 발령구분}
+    - {key: targetDepartmentName, label: 부서}
+    - {key: targetPositionName, label: 직위}
+    - {key: targetGradeName, label: 직급}
+    - {key: docNo, label: 발령번호}
+description: 인사 담당자가 직원 한 명의 확정된 발령 이력(채용·전보·승진·휴직·복직·퇴직)을 발령일·발령구분·부서·직위·직급으로 조회한다. 직원 ID는 hr.find_people 결과의 id
+kind: http
+request: {service: hr, method: GET, path: "/hr/employees/{employee_id}/appointments"}
+permission: hr:listEmployeeAppointments
+requires_confirmation: false
+routes: ["/hr/**"]
+examples: ["김하늘 발령 이력 보여줘", "000012 언제 승진했어?"]
+input_schema:
+  employee_id: "integer: 직원 ID. 이름·사번만 알면 hr.find_people 결과의 id"

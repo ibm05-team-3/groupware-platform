@@ -121,19 +121,74 @@ entries:
   # pages/membership/MembershipLayout.jsx와 tenantMenu.js
   - title: 초대하기
     path: /iam
-    breadcrumb: 멤버쉽 > 초대하기
+    breadcrumb: 멤버십 > 초대하기
     synonyms: [직원 초대, 구성원 초대, 팀원 초대, 회사 초대, 초대 메일]
     tasks: [직원 계정을 이메일로 초대하고 초대 상태 확인]
     permissions: ["user:*", "user:assignTenantRole"]
   - title: 역할 배정
     path: /iam/permissions
-    breadcrumb: 멤버쉽 > 역할 배정
+    breadcrumb: 멤버십 > 역할 배정
     synonyms: [권한 부여, 역할 설정, 권한 배정, 권한 변경, 관리자 역할]
     tasks: [직원에게 배정된 역할을 조회하고 역할 배정 또는 해제]
     permissions: ["user:*", "user:assignTenantRole"]
   - title: 테넌트 설정
     path: /iam/organization
-    breadcrumb: 멤버쉽 > 테넌트 > 테넌트 설정
+    breadcrumb: 멤버십 > 테넌트 > 테넌트 설정
     synonyms: [회사 설정, 회사 정보, 조직 설정, 테넌트 정보, 회사 삭제]
     tasks: [현재 테넌트의 기본 정보 조회와 삭제 신청]
     permissions: ["user:*", "user:assignTenantRole"]
+  # hr/HrRoutes.jsx — 코드·인사정보·발령 화면은 일반 직원도 목록 조회 권한(선택 목록용)이 있어 저장·관리 권한으로 거른다
+  - title: 직급코드
+    path: /hr/grades
+    breadcrumb: 인사관리 > 기초자료 > 직급코드
+    synonyms: [직급 관리, 직급 등록, 사원 대리 과장 코드]
+    tasks: [회사에서 쓰는 직급(사원·대리·과장 등) 등록·수정]
+    permissions: ["hr:saveGrades"]
+  - title: 직위코드
+    path: /hr/positions
+    breadcrumb: 인사관리 > 기초자료 > 직위코드
+    synonyms: [직위 관리, 직책 코드, 팀장 실장 코드]
+    tasks: [회사에서 쓰는 직위(팀장·실장 등) 등록·수정]
+    permissions: ["hr:savePositions"]
+  - title: 직무코드
+    path: /hr/jobs
+    breadcrumb: 인사관리 > 기초자료 > 직무코드
+    synonyms: [직무 관리, 업무 분류 코드]
+    tasks: [회사에서 쓰는 직무 등록·수정]
+    permissions: ["hr:saveJobs"]
+  - title: 부서코드
+    path: /hr/departments
+    breadcrumb: 인사관리 > 기초자료 > 부서코드
+    synonyms: [부서 관리, 부서 등록, 부서 추가]
+    tasks: [부서 이름·근무지역·위임전결 등록·수정]
+    permissions: ["hr:saveDepartments"]
+  - title: 공통코드
+    path: /hr/common-codes
+    breadcrumb: 인사관리 > 기초자료 > 공통코드
+    synonyms: [발령구분 코드, 직원구분 코드, 코드 관리]
+    tasks: [발령구분·직원구분 등 선택 목록 코드 등록·수정]
+    permissions: ["hr:saveCommonCodes"]
+  - title: 조직도
+    path: /hr/org-charts
+    breadcrumb: 인사관리 > 조직관리 > 조직도
+    synonyms: [조직 구조, 부서 구조, 조직개편, 부서장 지정]
+    tasks: [부서 상하 구조와 부서장 조회, 조직개편 개정판 작성·확정]
+    permissions: ["hr:listOrgCharts"]
+  - title: 인사정보
+    path: /hr/employees
+    breadcrumb: 인사관리 > 인사정보관리 > 인사정보
+    synonyms: [직원 관리, 직원 정보 수정, 인사 기록, 인사카드]
+    tasks: [직원 인적사항·학력·경력·가족 등 인사 기록 조회·수정]
+    permissions: ["hr:listEmployees"]
+  - title: 내 인사정보
+    path: /hr/my-info
+    breadcrumb: 인사관리 > 인사정보관리 > 내 인사정보
+    synonyms: [내 정보, 내 인사 기록, 내 입사일, 내 소속]
+    tasks: [본인의 인사정보(소속·직위·입사일 등) 조회]
+    permissions: ["hr:getMyEmployeeDetail"]
+  - title: 발령등록
+    path: /hr/appointments
+    breadcrumb: 인사관리 > 발령관리 > 발령등록
+    synonyms: [인사발령, 채용 등록, 승진 발령, 전보 발령, 퇴직 처리, 휴직 처리]
+    tasks: [채용·전보·승진·휴직·복직·퇴직 발령 작성·확정]
+    permissions: ["hr:listAppointments"]

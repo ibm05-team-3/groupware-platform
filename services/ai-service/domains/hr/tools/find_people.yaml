@@ -1,0 +1,21 @@
+name: hr.find_people
+label: 직원 찾기
+table:
+  columns:
+    - {key: empNo, label: 사번}
+    - {key: name, label: 이름}
+    - {key: departmentName, label: 부서}
+    - {key: positionName, label: 직위}
+    - {key: extensionNo, label: 내선}
+description: 이름·사번 일부나 부서로 재직·휴직 중인 직원을 찾아 직원 ID·사번·이름·부서·직위·내선번호를 조회한다 (퇴사자·연락처·인적사항은 없음)
+kind: python
+handler: app.domains.hr.tools:find_people
+permission: hr:listEmployeeDirectory
+requires_confirmation: false
+routes: ["/hr/**"]
+examples: ["김하늘 찾아줘", "개발팀 사람 누구 있어?", "사번 000012 누구야?"]
+input_schema:
+  keyword: "string?: 직원 이름 또는 사번 일부"
+  department_id: "integer?: 부서 ID. 부서 이름만 알면 hr.list_departments 결과의 id"
+  page: "integer?: 페이지 번호. 기본 0"
+  size: "integer?: 페이지 크기. 기본 20, 최대 100"

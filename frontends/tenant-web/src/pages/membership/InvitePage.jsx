@@ -13,7 +13,7 @@ import { buildRows } from './membershipRows.js'
 import PageHeader from './PageHeader.jsx'
 
 /**
- * 멤버쉽 초대하기.
+ * 멤버십 초대하기.
  * 직원 목록, 초대 중 목록, 가입자 목록을 받아 화면에서 상태를 가른다.
  *
  * @author 조휘재
@@ -406,7 +406,7 @@ function InvitePage() {
 
   return (
     <div className="flex min-h-full flex-col bg-white text-ink">
-      <PageHeader title="초대하기" path={['멤버쉽', '초대하기']}>
+      <PageHeader title="초대하기" path={['멤버십', '초대하기']}>
         <button type="button" disabled={!ready || busy} onClick={() => setPanel({ kind: 'assign', employeeId: null, userId: null })} className="flex h-7 shrink-0 items-center whitespace-nowrap rounded-[3px] border border-brand/40 bg-brand/10 px-2.5 text-[12.5px] font-semibold text-brand hover:bg-brand/20 disabled:cursor-not-allowed disabled:opacity-50">
           가입자 배정
         </button>

@@ -11,7 +11,7 @@ const MENUS = [
   { to: '/payroll', label: '급여관리' },
   { to: '/attendance', label: '근태관리' },
   { to: '/approvals', label: '전자결재' },
-  { to: '/iam', label: '멤버쉽' },
+  { to: '/iam', label: '멤버십' },
 ]
 
 /** 선택한 메뉴와 그 외 메뉴의 글자색과 배경을 가른다. */
@@ -130,7 +130,7 @@ function TenantProfile() {
   )
 }
 
-/** 테넌트 서브도메인 상단 메뉴. 멤버쉽은 관리자 권한이 있을 때만 보여 준다. 프로필은 항상 둔다. */
+/** 테넌트 서브도메인 상단 메뉴. 멤버십은 관리자 권한이 있을 때만 보여 준다. 프로필은 항상 둔다. */
 function SubdomainHeader() {
   const [showMembership, setShowMembership] = useState(false)
 

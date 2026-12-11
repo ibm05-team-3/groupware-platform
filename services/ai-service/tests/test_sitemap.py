@@ -36,7 +36,8 @@ def test_registry_loads_common_tool_and_real_knowledge() -> None:
     assert (tool.kind, tool.permission, tool.requires_confirmation) == ("python", None, False)
     assert registry.handlers[tool.handler] is search
     entries = registry.knowledge["sitemap"].entries
-    assert len(entries) == 21
+    assert len(entries) == 30
+    assert len([row for row in entries if row["path"].startswith("/hr/")]) == 9
     assert len([row for row in entries if row["path"].startswith("/payroll")]) == 10
     assert all(row["path"] != "/members" for row in entries)
 

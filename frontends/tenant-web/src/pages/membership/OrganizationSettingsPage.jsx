@@ -4,7 +4,7 @@ import { deleteTenant, listTenants, MembershipApiError } from './membershipApi'
 import PageHeader from './PageHeader.jsx'
 
 /**
- * 멤버쉽의 테넌트 설정.
+ * 멤버십의 테넌트 설정.
  * 기본 정보는 현재 주소의 테넌트를 GET /user/tenants 에서 고른다.
  *
  * @author 조휘재
