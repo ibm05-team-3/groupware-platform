@@ -26,7 +26,7 @@ export default function AdminCalendarPage() {
 
       <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-label px-4 py-3">
         <label className="flex items-center gap-2">부서
-          <select className="rounded border border-line bg-white px-2 py-1" value={dept} onChange={(e) => setDept(e.target.value)}>
+          <select className="rounded border border-line bg-white px-2 py-1 pr-6" value={dept} onChange={(e) => setDept(e.target.value)}>
             <option value="">전체</option>
             {depts.map((d) => <option key={d}>{d}</option>)}
           </select>

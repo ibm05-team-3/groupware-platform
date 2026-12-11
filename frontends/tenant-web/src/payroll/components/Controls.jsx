@@ -1,6 +1,7 @@
 
 import { useEffect, useId, useRef } from 'react'
 import { Link } from 'react-router'
+import { ActionButton, PageHeader, SearchPanel, ToolButton } from '../../hr/components/ui'
 import { appUrl } from '../../tenantHost'
 import { errorText } from '../errors'
 import { labels, steps } from '../format'
@@ -15,18 +16,38 @@ export function Button({ primary = false, children, type = 'button', ...props })
     : ' border-line bg-white text-tool hover:bg-label')}>{children}</button>
 }
 
-/** [화면 머리] 경로·제목·부가 정보와 화면에서 정의한 액션을 배치한다. */
-export function PageHeading({ path, title, meta, actions }) {
-  return <header className="space-y-2.5">
-    <div className="text-tool text-xs">{path}</div>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <h1 className="text-xl font-bold">{title}</h1>{meta}
-      </div>
-      {actions && <div className="no-print flex flex-wrap items-center gap-1.5">{actions}</div>}
-    </div>
-  </header>
+/** [엑셀] 인사관리 그리드 위 엑셀 버튼. */
+export function ExcelButton({ children = '엑셀', ...props }) {
+  return <ToolButton icon="excel" {...props}>{children}</ToolButton>
 }
+
+/** [상단 버튼] 인사관리 조회·초기화·저장 버튼. */
+export const HeaderButton = ActionButton
+
+export { SearchPanel }
+
+/** "급여 > 화면" 문자열이나 조각 배열을 인사관리 경로와 같은 칸으로 나눈다. */
+function pathItems(path) {
+  if (Array.isArray(path)) return path
+  if (typeof path === 'string') return path.split(' > ').map((item) => item.trim()).filter(Boolean)
+  return []
+}
+
+const headerActionClass = 'flex-wrap [&_a]:inline-flex [&_a]:h-7 [&_a]:items-center [&_a]:rounded-[3px] [&_a]:px-2.5 [&_a]:py-0 [&_a]:text-[12.5px] [&_a]:font-semibold [&_button:not(.tool-button)]:inline-flex [&_button:not(.tool-button)]:h-7 [&_button:not(.tool-button)]:items-center [&_button:not(.tool-button)]:rounded-[3px] [&_button:not(.tool-button)]:px-2.5 [&_button:not(.tool-button)]:py-0 [&_button:not(.tool-button)]:text-[12.5px] [&_button:not(.tool-button)]:font-semibold'
+
+/** [화면 머리] 인사관리 PageHeader. 급여에는 즐겨찾기 메뉴가 없어 별은 두지 않는다. */
+export function PageHeading({ path, title, meta, actions, help }) {
+  return <PageHeader title={title} path={pathItems(path)} meta={meta} help={help} favorite={false} actionsClassName={headerActionClass}>{actions}</PageHeader>
+}
+
+export function SearchField({ label, children, fill = false }) {
+  return <div className={'flex min-h-9 flex-1 items-stretch ' + (fill ? 'w-full min-w-0' : 'min-w-72')}>
+    <div className="flex w-32 shrink-0 items-center justify-center border-r border-line bg-label px-2 text-center text-[12.5px] font-bold">{label}</div>
+    <div className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1">{children}</div>
+  </div>
+}
+
+export const searchInputClass = 'h-7 w-full min-w-0 rounded-[3px] border border-line bg-white px-2 text-[12.5px] outline-none focus:border-brand'
 
 /** [조건 칸] 라벨을 화면이 전달한 폼 입력과 연결한다. */
 export function Field({ label, children, labelClass = 'w-[var(--payroll-label-width,6rem)]' }) {
@@ -45,10 +66,10 @@ export function Badge({ status, tone, children }) {
 }
 
 /** [단계 막대] 서버의 완료 상태와 현재 보기를 표시하고, 열 수 있는 단계만 화면에 요청한다. */
-export function StepBar({ actual, view, onSelect, payslipsPath, runPath, stages = steps }) {
+export function StepBar({ actual, view, onSelect, payslipsPath, runPath, stages = steps, className = '' }) {
   const actualIndex = stages.findIndex(([key]) => key === actual)
   const current = actualIndex + Number(actual === 'CONFIRMED' || actual === 'SENT')
-  return <ol className="flex flex-wrap items-center gap-x-4 gap-y-2 border border-line bg-white px-4 py-3">
+  return <ol className={'flex flex-wrap items-center gap-x-4 gap-y-2 border border-line bg-white px-4 py-3' + (className ? ' ' + className : '')}>
     {stages.map(([key, label], index) => {
       const selected = actual === 'SENT' ? false : actual === 'CONFIRMED' ? index === current : view === key
       const available = index <= actualIndex || (key === 'CONFIRMED' && actual === 'REVIEW')
@@ -81,9 +102,9 @@ export function Metric({ label, value, note, emphasis = false }) {
 }
 
 /** [안내] 실패 코드를 표시하고 401일 때만 로그인으로 이동할 수 있게 한다. */
-export function ErrorNotice({ error }) {
+export function ErrorNotice({ error, className = '' }) {
   if (!error) return null
-  return <div role="alert" className="flex flex-wrap items-center gap-2 border border-check bg-check/10 p-3">
+  return <div role="alert" className={'flex flex-wrap items-center gap-2 border border-check bg-check/10 p-3' + (className ? ' ' + className : '')}>
     {errorText(error)}
     {error.status === 401 && <a className="font-semibold text-brand underline" href={appUrl('/login', window.location)}>로그인</a>}
   </div>

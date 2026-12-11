@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router'
 import { downloadBlob, payrollApi } from '../api'
-import { Badge, Button, Dialog, ErrorNotice, Metric, PageHeading, ReasonDialog, StepBar } from '../components/Controls'
+import { Badge, Button, Dialog, ErrorNotice, ExcelButton, Metric, PageHeading, ReasonDialog, StepBar } from '../components/Controls'
 import { Grid } from '../components/Grid'
 import Toast from '../components/Toast'
 import { mustRefresh } from '../errors'
@@ -31,7 +31,7 @@ function RunSummary({ status, summary, warnings, config }) {
   const calculated = !['TARGET', 'ATTENDANCE'].includes(status)
   const prior = summary.prevTotalNet
   const difference = prior == null || prior === 0 ? null : (summary.totalNet - prior) * 100 / prior
-  return <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+  return <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
     <Metric label="인원" value={number(summary.headcount) + '명'}
       note={summary.warnings?.unassigned ? '미배정 ' + summary.warnings.unassigned + '명' : undefined} />
     <Metric label="지급 총액" value={calculated ? won(summary.totalPayment) : '계산 전'} />
@@ -56,7 +56,7 @@ function ConfirmOverview({ run, lines, config }) {
     { field: 'departmentName', headerName: '부서', minWidth: 120, flex: 1 },
     ...config.warningFields.map((field) => details[field]),
   ]
-  return <section className="space-y-2">
+  return <section className="mt-3 space-y-2">
     <h2 className="border-l-4 border-brand pl-2.5 text-base font-bold">확인 필요 목록</h2>
     <p className="text-tool">{final(run.status) ? '확정된 정산입니다.' : config.warningPrompt}</p>
     <p className="text-xs text-tool">총 {number(lines.length)}건</p>
@@ -68,7 +68,7 @@ function ConfirmOverview({ run, lines, config }) {
 /** [엑셀 오류] 문제 응답의 행·필드·코드를 셀 위치로 안내한다. */
 function ImportErrors({ error }) {
   if (error?.code !== 'INVALID_EXCEL' || !error.errors?.length) return null
-  return <ul aria-label="엑셀 오류 목록" className="max-h-36 list-disc overflow-auto border border-line bg-label py-2 pr-3 pl-7">
+  return <ul aria-label="엑셀 오류 목록" className="mt-3 max-h-36 list-disc overflow-auto border border-line bg-label py-2 pr-3 pl-7">
     {error.errors.map(({ rowIndex, field, code }, index) =>
       <li key={index}>{rowIndex != null ? rowIndex + '행 · ' : ''}{excelFields[field] ?? field} · {code}</li>)}
   </ul>
@@ -351,24 +351,24 @@ function RunDetail({ runId, runType }) {
 
   if (!run) return <>
     <PageHeading path={'급여 > ' + config.title} title={config.title} />
-    <ErrorNotice error={error} />
-    {loading && <p role="status" className="text-tool">정산을 불러오는 중…</p>}
-    {!loading && <Button onClick={() => { setError(null); refresh() }}>다시 조회</Button>}
+    <ErrorNotice error={error} className="mt-3" />
+    {loading && <p role="status" className="mt-3 text-tool">정산을 불러오는 중…</p>}
+    {!loading && <div className="mt-3"><Button onClick={() => { setError(null); refresh() }}>다시 조회</Button></div>}
   </>
 
   const stageDisabled = loading || busy
   const warnings = lines.filter(config.hasWarning).length
   const selectedRow = rowData.find((row) => row.lineId === selected) ?? rowData[0]
   const earlierStep = run.status === view && ['ATTENDANCE', 'REVIEW'].includes(view) ? config.steps[stageIndex(config, view) - 1][0] : null
-  const exportButton = <Button disabled={stageDisabled} onClick={() => operate(async () => {
+  const exportButton = <ExcelButton disabled={stageDisabled} onClick={() => operate(async () => {
     const rows = ['REVIEW', 'CONFIRMED'].includes(view) ? lines : (await payrollApi.lines(runId, 'REVIEW')).content
     exportReview({ ...run, runType: config.type }, rows.filter((line) => line.included))
-  }, null, { reload: false })}>엑셀</Button>
+  }, null, { reload: false })} />
   const payslipFilters = new URLSearchParams({ payMonth: run.payMonth })
   if (config.payslipRunType) payslipFilters.set('runType', config.payslipRunType)
   const payslipsPath = '/payroll/payslips?' + payslipFilters
   return <>
-    <PageHeading path={<>급여 &gt; <Link className="hover:underline" to={config.path}>{config.title}</Link> &gt; {run.name}</>}
+    <PageHeading path={['급여', <Link className="hover:underline" to={config.path}>{config.title}</Link>, run.name]}
       title={run.name} meta={<>
         {config.kinds && <Badge tone="neutral">{config.kinds[run.extraKind]}</Badge>}
         <span className="text-tool">지급일 {run.payDate} · 정산 기간 {run.periodFrom} ~ {run.periodTo}</span>
@@ -392,15 +392,15 @@ function RunDetail({ runId, runType }) {
         {editable && view === 'REVIEW' && <Button primary onClick={() => requireSaved(() => showStage('CONFIRMED'))}>확정</Button>}
         {view === 'CONFIRMED' && <Button primary disabled={stageDisabled} onClick={() => confirmRun(false)}>확정</Button>}
       </>} />
-    <StepBar actual={run.status} view={view} stages={config.steps} onSelect={showStage} payslipsPath={locked ? payslipsPath : undefined} />
+    <StepBar className="mt-3" actual={run.status} view={view} stages={config.steps} onSelect={showStage} payslipsPath={locked ? payslipsPath : undefined} />
     <RunSummary status={run.status} summary={run.summary} config={config} warnings={view === 'REVIEW' || view === 'CONFIRMED'
       ? warnings : config.warningCount(run.summary.warnings)} />
-    <ErrorNotice error={error} />
+    <ErrorNotice error={error} className="mt-3" />
     <ImportErrors error={error} />
     <Toast persistent={typeof notice === 'object'} onClose={() => setNotice('')}>
       {typeof notice === 'object' ? notice.text : notice}
     </Toast>
-    {attendanceResult && <div className="no-print flex items-start justify-between gap-3 border border-line bg-white p-3">
+    {attendanceResult && <div className="no-print mt-3 flex items-start justify-between gap-3 border border-line bg-white p-3">
       <div role="status" className="min-w-0">
         <p className="font-semibold text-ink">{number(attendanceResult.updated)}명 반영</p>
         {attendanceResult.missing.length > 0 && <>
@@ -414,7 +414,7 @@ function RunDetail({ runId, runType }) {
       <Button onClick={() => setAttendanceResult(null)}>닫기</Button>
     </div>}
     {view === 'CONFIRMED' ? <ConfirmOverview run={run} lines={visibleLines} config={config} /> : <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <div role="status" className="text-xs text-tool">
           {loading ? '조회 중…' : '총 ' + number(visibleLines.length) + '건'}
           {changedCount > 0 && ' · 변경 ' + changedCount + '건'}
@@ -433,6 +433,7 @@ function RunDetail({ runId, runType }) {
           <Button primary disabled={!changedCount} onClick={saveLines}>저장</Button>
         </div>}
       </div>
+      <div className="mt-3">
       <Grid key={view} ref={grid} label={labels[view]} rows={rowData} columns={columns} loading={loading}
         totals={view === 'REVIEW' ? reviewTotal(lines, run.summary) : undefined}
         readOnlyEdit stopEditingWhenCellsLoseFocus onCellEditRequest={handleCellEdit}
@@ -447,9 +448,10 @@ function RunDetail({ runId, runType }) {
           'row-current': ({ data }) => view === 'REVIEW' && data?.lineId === selected,
           'row-warning': ({ data }) => view === 'ATTENDANCE' ? data?.included && data.attendanceMissing : view === 'REVIEW' && config.hasWarning(data),
         }} />
+      </div>
       {view === 'REVIEW' && <>
-        <p className="text-xs text-tool">주황 행은 확인 필요 · 굵은 글자와 점은 수기 수정 · 행을 선택하면 계산 근거를 볼 수 있어요.</p>
-        {selectedRow && <section className="space-y-2">
+        <p className="mt-3 text-xs text-tool">주황 행은 확인 필요 · 굵은 글자와 점은 수기 수정 · 행을 선택하면 계산 근거를 볼 수 있어요.</p>
+        {selectedRow && <section className="mt-3 space-y-2">
           <h2 className="border-l-4 border-brand pl-2.5 text-base font-bold">계산 근거 — {selectedRow.empNo} {selectedRow.employeeName}</h2>
           <Grid label="계산 근거" rows={selectedRow.items ?? []} columns={basisColumns} />
         </section>}

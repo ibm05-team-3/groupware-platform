@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { payrollApi } from '../api'
-import { Badge, Button, Dialog, ErrorNotice, Field, inputClass, PageHeading } from '../components/Controls'
+import { Badge, Button, Dialog, ErrorNotice, HeaderButton, PageHeading, SearchField, SearchPanel, searchInputClass } from '../components/Controls'
+import { SectionHeader, ToolButton } from '../../hr/components/ui'
 import { Grid } from '../components/Grid'
 import Toast from '../components/Toast'
 import { currentMonth, number } from '../format'
@@ -191,53 +192,60 @@ function AdminPayslipList({ initialMonth, initialRunType }) {
   ], [rows, checked, sending, setChecked, setCurrent])
 
   return <>
-    <PageHeading path="급여 > 급여 명세서" title="급여 명세서" actions={<>
-      <Button primary type="submit" form="admin-payslip-search" disabled={loading || sending}>조회</Button>
-      <Button primary disabled={loading || sending || !eligible.length} onClick={() => { setSendError(null); setConfirming(eligible) }}>발송</Button>
-    </>} />
-    <form id="admin-payslip-search" onSubmit={search} className="grid gap-1 sm:grid-cols-2 xl:grid-cols-4">
-      <Field label="귀속월"><input type="month" name="payMonth" className={inputClass} defaultValue={initialMonth} required /></Field>
-      <Field label="정산 종류"><select name="runType" defaultValue={initialRunType} className={inputClass}>
-        <option value="">전체 (정기·추가)</option><option value="REGULAR">정기</option><option value="EXTRA">추가</option>
-      </select></Field>
-      <Field label="상태"><select name="status" className={inputClass}><option value="">전체</option>
-        {Object.entries(slipStatuses).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
-      </select></Field>
-      <Field label="이름·사번"><input name="q" className={inputClass} /></Field>
+    <PageHeading path="급여 > 급여 명세서" title="급여 명세서" actions={
+      <HeaderButton icon="search" type="submit" form="admin-payslip-search" disabled={loading || sending}>조회</HeaderButton>
+    } />
+    <form id="admin-payslip-search" onSubmit={search}>
+      <SearchPanel>
+        <SearchField label="귀속월"><input type="month" name="payMonth" className={searchInputClass} defaultValue={initialMonth} required /></SearchField>
+        <SearchField label="정산 종류"><select name="runType" defaultValue={initialRunType} className={searchInputClass}>
+          <option value="">전체 (정기·추가)</option><option value="REGULAR">정기</option><option value="EXTRA">추가</option>
+        </select></SearchField>
+        <SearchField label="상태"><select name="status" className={searchInputClass}><option value="">전체</option>
+          {Object.entries(slipStatuses).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+        </select></SearchField>
+        <SearchField label="이름·사번"><input name="q" className={searchInputClass} /></SearchField>
+      </SearchPanel>
     </form>
-    {!loading && <ErrorNotice error={response.error} />}
+    {!loading && <ErrorNotice error={response.error} className="mt-3" />}
     <SendOutcome outcome={outcome} onClose={() => setOutcome(null)} />
-    <div role="status" className="flex flex-wrap items-center gap-2 text-tool">
-      <span>{loading ? '조회 중…' : '총 ' + number(result?.totalElements ?? 0) + '건'}</span>
-      {result?.totalPages > 1 && <span className="text-xs">현재 페이지</span>}
-      {!!rows.length && Object.entries(slipStatuses).map(([status, { label, tone }]) => {
-        const count = rows.filter((row) => row.status === status).length
-        return count > 0 && <Badge key={status} tone={tone}>{label} {number(count)}</Badge>
-      })}
-    </div>
-    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <section className="payslip-admin-list min-w-0 space-y-2">
-        {emptyRun?.query === query && emptyRun.run && <p className="flex flex-wrap gap-2 border border-line bg-label p-3">
-          아직 발급된 명세서가 없어요.
-          <Link to={runTypeConfig(emptyRun.run.runType ?? query.runType).path + '/' + emptyRun.run.runId} className="font-semibold text-brand underline">정산 화면으로</Link>
-        </p>}
-        <Grid label="급여 명세서 목록" rows={gridRows} columns={columns} loading={loading}
-          rowClassRules={previewRowClass}
-          onRowClicked={({ data, event }) => { if (data && !event.target.closest('input, button')) setCurrent(data.payslipId) }} />
-        {result?.totalPages > 1 && <div className="flex items-center justify-end gap-2">
-          <Button onClick={() => selectPage(query.page - 1)} disabled={sending || query.page === 0}>이전</Button>
-          <span>{result.page + 1} / {result.totalPages}</span>
-          <Button onClick={() => selectPage(query.page + 1)} disabled={sending || query.page + 1 >= result.totalPages}>다음</Button>
-        </div>}
-      </section>
-      <section aria-label="명세서 미리보기" className="min-w-0 space-y-2">
-        <ErrorNotice error={receipt?.error} />
-        {!!rows.length && !receipt && <p role="status" className="border border-line p-3 text-tool">미리보기를 불러오는 중…</p>}
-        {receipt?.value && <>
-          <PayslipDocument document={receipt.value} compact />
-          <DeliveryHistory deliveries={receipt.value.deliveries ?? []} />
-        </>}
-      </section>
+    <div className="grid items-start gap-3 grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="min-w-0">
+        <SectionHeader title="급여 명세서 목록" count={number(loading ? 0 : result?.totalElements ?? 0)} note={(result?.totalPages > 1 || !!rows.length) && <div role="status" className="ml-2 flex flex-wrap items-center gap-2">
+          {result?.totalPages > 1 && <span className="text-xs text-tool">현재 페이지</span>}
+          {!!rows.length && Object.entries(slipStatuses).map(([status, { label, tone }]) => {
+            const count = rows.filter((row) => row.status === status).length
+            return count > 0 && <Badge key={status} tone={tone}>{label} {number(count)}</Badge>
+          })}
+        </div>}>
+          <ToolButton icon="mail" disabled={loading || sending || !eligible.length} onClick={() => { setSendError(null); setConfirming(eligible) }}>발송</ToolButton>
+        </SectionHeader>
+        <section className="min-w-0 space-y-2">
+          {emptyRun?.query === query && emptyRun.run && <p className="flex flex-wrap gap-2 border border-line bg-label p-3">
+            아직 발급된 명세서가 없어요.
+            <Link to={runTypeConfig(emptyRun.run.runType ?? query.runType).path + '/' + emptyRun.run.runId} className="font-semibold text-brand underline">정산 화면으로</Link>
+          </p>}
+          <Grid label="급여 명세서 목록" rows={gridRows} columns={columns} loading={loading} height="calc(100vh - 290px)"
+            rowClassRules={previewRowClass}
+            onRowClicked={({ data, event }) => { if (data && !event.target.closest('input, button')) setCurrent(data.payslipId) }} />
+          {result?.totalPages > 1 && <div className="flex items-center justify-end gap-2">
+            <Button onClick={() => selectPage(query.page - 1)} disabled={sending || query.page === 0}>이전</Button>
+            <span>{result.page + 1} / {result.totalPages}</span>
+            <Button onClick={() => selectPage(query.page + 1)} disabled={sending || query.page + 1 >= result.totalPages}>다음</Button>
+          </div>}
+        </section>
+      </div>
+      <div className="min-w-0">
+        <SectionHeader title="급여 명세서 상세" />
+        <section aria-label="급여 명세서 상세" className="min-w-0 space-y-2">
+          <ErrorNotice error={receipt?.error} />
+          {!!rows.length && !receipt && <p role="status" className="border border-line p-3 text-tool">미리보기를 불러오는 중…</p>}
+          {receipt?.value && <>
+            <PayslipDocument document={receipt.value} compact />
+            <DeliveryHistory deliveries={receipt.value.deliveries ?? []} />
+          </>}
+        </section>
+      </div>
     </div>
     {confirming && <Dialog title="명세서 발송" submit="공개" busy={sending}
       onClose={() => setConfirming(null)} onSubmit={send}>

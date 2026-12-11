@@ -35,7 +35,7 @@ export const SCREEN_NAMES = {
   '/attendance': '근태 관리',
   '/approvals': '전자결재',
   '/members': '인사정보관리',
-  '/iam': '멤버쉽',
+  '/iam': '멤버십',
 }
 export function screenName(route) {
   const prefix = Object.keys(SCREEN_NAMES).find(
