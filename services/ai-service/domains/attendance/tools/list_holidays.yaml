@@ -1,0 +1,16 @@
+name: attendance.list_holidays
+label: 휴일 목록
+description: 회사의 한 해 휴일(공휴일, 대체공휴일, 사내휴일) 날짜와 이름을 조회한다
+kind: http
+request: {service: attendance, method: GET, path: /attendance/holidays}
+permission: null
+requires_confirmation: false
+routes: ["/attendance/holidays"]
+examples: ["올해 휴일 언제야","내년 공휴일 보여줘"]
+input_schema:
+  year: "integer: 조회할 연도 YYYY. 말하지 않으면 올해"
+table:
+  columns:
+    - {key: holidayDate, label: 휴일 날짜}
+    - {key: name, label: 휴일 이름}
+    - {key: holidayType, label: 휴일 종류, values: {PUBLIC: 공휴일, SUBSTITUTE: 대체공휴일, COMPANY: 사내휴일}}
