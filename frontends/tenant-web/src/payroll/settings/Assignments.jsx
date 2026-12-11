@@ -351,12 +351,12 @@ export default function Assignments() {
     </form>
     <ErrorNotice error={employeeError(result?.error)} className="mt-3" />
     <Toast onClose={() => setMessage('')}>{message}</Toast>
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,55fr)_minmax(22rem,45fr)]">
+    <div className="grid items-start gap-4 grid-cols-[minmax(0,55fr)_minmax(22rem,45fr)]">
       <div className="min-w-0">
         <SectionHeader title="급여정보" count={result?.value?.totalElements ?? 0}>
           <ExcelButton disabled={!rows.length} onClick={() => exportRows('payroll-assignments', exportCols, rows)} />
         </SectionHeader>
-        <Grid label="직원별 급여 목록" loading={!result} rows={rows.map((row) => ({ ...row, current: row.employeeId === selected }))} columns={columns}
+        <Grid label="직원별 급여 목록" loading={!result} rows={rows.map((row) => ({ ...row, current: row.employeeId === selected }))} columns={columns} height="calc(100vh - 290px)"
           getRowId={employeeKey} rowClassRules={{ 'row-current': ({ data }) => data.current }}
           onRowClicked={({ data, event }) => { if (!event.target.closest('input')) select(data.employeeId) }} />
         {result?.value?.totalPages > 1 && <div className="mt-2 flex justify-end gap-1.5">

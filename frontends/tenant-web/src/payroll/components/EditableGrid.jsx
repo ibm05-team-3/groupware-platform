@@ -2,7 +2,7 @@ import { Grid } from './Grid'
 
 /** [편집 그리드] 공통 C/U/D·체크 열을 붙이고 AG Grid 편집 요청을 화면 상태로 전달한다. */
 export default function EditableGrid({ rows, columns, checked, onCheck, canCheck = () => true,
-  errors = {}, onEdit, label, busy = false }) {
+  errors = {}, onEdit, label, busy = false, height }) {
   const selectable = rows.filter(canCheck)
   const definitions = [
     ...(checked ? [{ colId: 'selection', headerName: '', width: 45, minWidth: 45,
@@ -31,7 +31,7 @@ export default function EditableGrid({ rows, columns, checked, onCheck, canCheck
       ].filter(Boolean),
     })),
   ]
-  return <Grid label={label} rows={rows} columns={definitions} getRowId={({ data }) => data.key}
+  return <Grid label={label} rows={rows} columns={definitions} height={height} getRowId={({ data }) => data.key}
     readOnlyEdit stopEditingWhenCellsLoseFocus
     rowClassRules={{ 'row-deleted': ({ data }) => data?.rowStatus === 'D' }}
     onCellEditRequest={({ data, colDef, newValue }) => onEdit(data, colDef.field, newValue)} />

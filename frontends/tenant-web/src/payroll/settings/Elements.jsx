@@ -178,7 +178,7 @@ export default function Elements() {
           valueFormatter({ value: row[field], data: row }) : typeof row[field] === 'boolean' ? (row[field] ? '예' : '아니오') : row[field]]),
         editor.rows.filter((row) => row.rowStatus !== 'D'))} />
     </SectionHeader>
-    <EditableGrid label="급여 항목 목록" rows={loading ? [] : editor.rows} columns={columns} checked={checked}
+    <EditableGrid label="급여 항목 목록" rows={loading ? [] : editor.rows} columns={columns} checked={checked} height="calc(100vh - 290px)"
       canCheck={(row) => !row.system} onCheck={setChecked} errors={editor.errors} busy={busy || loading} onEdit={change} />
   </>
 }
