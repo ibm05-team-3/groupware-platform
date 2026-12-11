@@ -21,6 +21,12 @@ import java.io.IOException;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ContentLengthResponseFilter extends OncePerRequestFilter {
 
+    /** WebSocket 업그레이드 요청(101 응답)은 응답을 감싸면 안 되므로 건너뛴다. (메신저 /messenger/ws) */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return "websocket".equalsIgnoreCase(request.getHeader("Upgrade"));
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

@@ -1,7 +1,7 @@
 package com.goodlifecoder.groupware.approval.service;
 
-import com.goodlifecoder.groupware.approval.client.EmployeeDirectoryClient;
-import com.goodlifecoder.groupware.approval.client.EmployeeInfo;
+import com.goodlifecoder.groupware.common.client.hr.EmployeeDirectoryClient;
+import com.goodlifecoder.groupware.common.client.hr.EmployeeInfo;
 import com.goodlifecoder.groupware.approval.domain.entity.ApprovalAttachment;
 import com.goodlifecoder.groupware.approval.domain.entity.ApprovalDocument;
 import com.goodlifecoder.groupware.approval.domain.entity.ApprovalDocumentApprover;
@@ -15,7 +15,9 @@ import com.goodlifecoder.groupware.approval.dto.document.ApprovalDocumentDetailR
 import com.goodlifecoder.groupware.approval.dto.document.ApprovalDocumentSummaryResponse;
 import com.goodlifecoder.groupware.approval.dto.document.ApprovalDocumentUpsertRequest;
 import com.goodlifecoder.groupware.approval.dto.document.ApprovalPageResponse;
+import com.goodlifecoder.groupware.approval.event.ApprovalRequestedEvent;
 import com.goodlifecoder.groupware.approval.event.DocumentApprovedEvent;
+import com.goodlifecoder.groupware.approval.event.DocumentDecidedEvent;
 import com.goodlifecoder.groupware.approval.repository.ApprovalAttachmentRepository;
 import com.goodlifecoder.groupware.approval.repository.ApprovalDocumentApproverRepository;
 import com.goodlifecoder.groupware.approval.repository.ApprovalDocumentRepository;
@@ -195,6 +197,9 @@ public class ApprovalDocumentService {
                         request.submit()
                 )
         );
+        if (request.submit()) {
+            publishRequestedToCurrentApprover(savedDoc, savedApprovers);
+        }
 
         return toDetailResponse(savedDoc, savedApprovers, List.of(), drafter.employeeId());
     }
@@ -255,6 +260,9 @@ public class ApprovalDocumentService {
                 )
         );
         documentRepository.flush();
+        if (request.submit()) {
+            publishRequestedToCurrentApprover(doc, savedApprovers);
+        }
 
         List<ApprovalAttachment> attachments = attachmentRepository
                 .findByTenantIdAndDocumentIdAndUseYnOrderByIdAsc(tenantId, documentId, "Y");
@@ -312,6 +320,7 @@ public class ApprovalDocumentService {
         if (nextApprover != null) {
             nextApprover.markCurrent();
             doc.advanceToNextStep();
+            publishApprovalRequested(doc, nextApprover);
         } else {
             doc.markApproved(now);
             eventPublisher.publishEvent(new DocumentApprovedEvent(
@@ -323,6 +332,7 @@ public class ApprovalDocumentService {
                     Collections.unmodifiableMap(new HashMap<>(doc.getFormData())),
                     now
             ));
+            publishDecided(doc, DocumentDecidedEvent.Decision.APPROVED, actor.name(), trimmedComment);
         }
 
         documentRepository.flush();
@@ -360,6 +370,7 @@ public class ApprovalDocumentService {
             }
         }
         doc.markRejected(now);
+        publishDecided(doc, DocumentDecidedEvent.Decision.REJECTED, actor.name(), comment.trim());
 
         documentRepository.flush();
         return loadFullDetail(tenantId, doc, actor.employeeId());
@@ -392,6 +403,53 @@ public class ApprovalDocumentService {
 
         documentRepository.flush();
         return loadFullDetail(tenantId, doc, drafter.employeeId());
+    }
+
+    /**
+     * 결재 차례가 된 결재자에게 알리는 이벤트를 발행한다. (상신 직후 1단계, 중간 승인 직후 다음 단계)
+     * 실제 처리는 트랜잭션 커밋 뒤(AFTER_COMMIT)에 일어나므로, 롤백되면 알림도 나가지 않는다.
+     */
+    private void publishApprovalRequested(ApprovalDocument doc, ApprovalDocumentApprover approver) {
+        eventPublisher.publishEvent(new ApprovalRequestedEvent(
+                doc.getTenantId(),
+                doc.getId(),
+                doc.getDocNo(),
+                doc.getFormName(),
+                doc.getTitle(),
+                doc.getDrafterEmployeeId(),
+                doc.getDrafterName(),
+                doc.getDrafterDepartmentName(),
+                approver.getApproverEmployeeId(),
+                approver.getApproverName(),
+                approver.getApproverDepartmentName()
+        ));
+    }
+
+    /** 방금 상신한 문서에서 CURRENT 인 결재 단계(1단계)를 찾아 알린다. */
+    private void publishRequestedToCurrentApprover(ApprovalDocument doc, List<ApprovalDocumentApprover> approvers) {
+        approvers.stream()
+                .filter(a -> a.getStepType() == ApprovalStepType.APPROVAL
+                        && a.getStatus() == ApprovalApproverStatus.CURRENT)
+                .findFirst()
+                .ifPresent(first -> publishApprovalRequested(doc, first));
+    }
+
+    /** 최종 승인·반려 결과를 기안자에게 알리는 이벤트를 발행한다. */
+    private void publishDecided(ApprovalDocument doc, DocumentDecidedEvent.Decision decision,
+                                String actorName, String comment) {
+        eventPublisher.publishEvent(new DocumentDecidedEvent(
+                doc.getTenantId(),
+                doc.getId(),
+                doc.getDocNo(),
+                doc.getFormName(),
+                doc.getTitle(),
+                doc.getDrafterEmployeeId(),
+                doc.getDrafterName(),
+                doc.getDrafterDepartmentName(),
+                decision,
+                actorName,
+                comment
+        ));
     }
 
     private ApprovalDocument findDocumentOrThrow(UUID tenantId, Long documentId) {

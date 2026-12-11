@@ -4,6 +4,8 @@ import { lazy, Suspense } from 'react'
 import UserLayout from './components/UserLayout'
 import SubdomainHeader from './components/SubdomainHeader'
 import AiDock from './ai/AiDock'
+import MessengerProvider from './messenger/MessengerProvider'
+import MessengerLauncher from './messenger/MessengerLauncher'
 
 import HomePage from './pages/user/HomePage'
 import SubdomainPage from './pages/SubdomainPage'
@@ -41,13 +43,14 @@ import AccountSettingsPage from './pages/user/AccountSettingsPage'
 
 const PayrollRoutes = lazy(() => import('./payroll/PayrollRoutes'))
 const HrRoutes = lazy(() => import('./hr/HrRoutes'))
+const MessengerPage = lazy(() => import('./messenger/MessengerPage'))
 
 /** 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
 function SubdomainApp() {
   return (
     <div className="flex min-h-dvh flex-col bg-white text-ink">
       <SubdomainHeader />
-      <AiDock>
+      <AiDock floating={(dock) => <MessengerLauncher {...dock} />}>
       <main className="flex min-h-full flex-col">
         <Routes>
           <Route path="/hr/*" element={<Suspense fallback={<p role="status" className="p-4">인사 화면을 불러오는 중…</p>}><HrRoutes /></Suspense>} />
@@ -68,6 +71,7 @@ function SubdomainApp() {
             <Route path="lines" element={<ApprovalLineManagePage />} />
             <Route path="forms" element={<ApprovalFormManagePage />} />
           </Route>
+          <Route path="/messenger/:roomId?" element={<Suspense fallback={<p role="status" className="p-4">메신저를 불러오는 중…</p>}><MessengerPage /></Suspense>} />
           <Route path="/iam" element={<MembershipLayout />}>
             <Route index element={<InvitePage />} />
             <Route path="permissions" element={<PermissionAssignPage />} />
@@ -85,7 +89,12 @@ function SubdomainApp() {
 /** 회원 웹 라우트. 로그인·가입·메일 확인·비밀번호 재설정은 헤더와 푸터 밖에 둔다. */
 function App() {
   if (tenantSlug(window.location.hostname)) {
-    return <SubdomainApp />
+    // 메신저는 헤더의 안 읽은 수 배지와 새 메시지 수신 때문에 테넌트 화면 전체를 감싼다.
+    return (
+      <MessengerProvider>
+        <SubdomainApp />
+      </MessengerProvider>
+    )
   }
 
   return (

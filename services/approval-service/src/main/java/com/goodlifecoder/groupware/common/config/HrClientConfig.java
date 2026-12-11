@@ -1,6 +1,6 @@
 package com.goodlifecoder.groupware.common.config;
 
-import com.goodlifecoder.groupware.approval.client.HrEmployeeApi;
+import com.goodlifecoder.groupware.common.client.hr.HrEmployeeApi;
 import org.springframework.boot.restclient.autoconfigure.RestClientBuilderConfigurer;
 import org.springframework.cloud.client.loadbalancer.LoadBalancerInterceptor;
 import org.springframework.context.annotation.Bean;

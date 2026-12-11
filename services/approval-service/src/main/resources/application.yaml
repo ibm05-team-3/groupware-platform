@@ -36,6 +36,17 @@ app:
     access-key: GK0123456789abcdef01234567
     secret-key: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 
+  # 메신저 (messenger 패키지). 설정은 app.messenger.* 로 분리한다.
+  messenger:
+    # 쿠키 인증이라 WebSocket 접속 Origin 을 명시해야 한다. ("*" 금지 — 다른 사이트의 연결 가로채기 방지)
+    # 게이트웨이 websocket.allowed-origin-patterns 의 테넌트 화면과 맞춘다. 본사 화면(3000, admin)은 메신저가 없다.
+    allowed-origins:
+      - http://localhost:5173
+      - http://lvh.me:5173
+      - http://*.lvh.me:5173
+      - https://user.darkhanmarie.site
+      - https://*.user.darkhanmarie.site
+
 # api-gateway/application.yaml과 동일한 ES256 공개키 설정 (SecurityConfig / AuthProperties에서 사용)
 auth:
   access-token-issuer: user-service

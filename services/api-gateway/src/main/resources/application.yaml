@@ -14,6 +14,14 @@ spring:
     gateway:
       server:
         webflux:
+          websocket:
+            allowed-origin-patterns:
+              - http://lvh.me:3000
+              - http://lvh.me:5173
+              - http://*.lvh.me:5173
+              - https://user.darkhanmarie.site
+              - https://*.user.darkhanmarie.site
+              - https://admin.darkhanmarie.site
           routes:
             # ai-service 채팅 SSE: 이 라우트에만 연결/응답 제한을 적용한다.
             - id: ai-service
@@ -45,6 +53,15 @@ spring:
               filters:
                 - StripPrefix=1
               uri: lb://hr-service
+
+            # approval-service 메신저 WebSocket: lb:ws:// 라우트가 따로 있어야 업그레이드가 통과한다.
+            # 일반 approval-service 라우트보다 위에 둔다. (먼저 매칭되어야 한다)
+            - id: approval-service-messenger-ws
+              predicates:
+                - Path=/approval-service/messenger/ws
+              filters:
+                - StripPrefix=1
+              uri: lb:ws://approval-service
 
             - id: approval-service
               predicates:

@@ -1,7 +1,7 @@
 package com.goodlifecoder.groupware.approval.service;
 
-import com.goodlifecoder.groupware.approval.client.EmployeeDirectoryClient;
-import com.goodlifecoder.groupware.approval.client.EmployeeInfo;
+import com.goodlifecoder.groupware.common.client.hr.EmployeeDirectoryClient;
+import com.goodlifecoder.groupware.common.client.hr.EmployeeInfo;
 import com.goodlifecoder.groupware.approval.domain.entity.ApprovalLine;
 import com.goodlifecoder.groupware.approval.dto.line.ApprovalLineResponse;
 import com.goodlifecoder.groupware.approval.dto.line.ApprovalLineUpsertRequest;
@@ -29,7 +29,10 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ApprovalLineService {
 
-    public static final String PERM_MANAGE_COMMON_LINE = "approval:manageCommonLine";
+    public static final String PERM_GET_LINE = "approval:getLine";
+    public static final String PERM_CREATE_LINE = "approval:createLine";
+    public static final String PERM_UPDATE_LINE = "approval:updateLine";
+    public static final String PERM_DELETE_LINE = "approval:deleteLine";
 
     private final ApprovalLineRepository lineRepository;
     private final ApprovalFormRepository formRepository;
@@ -89,7 +92,7 @@ public class ApprovalLineService {
         if (!line.isCommon()) {
             EmployeeInfo me = employeeDirectoryClient.getMe(principal);
             if (!line.getOwnerEmployeeId().equals(me.employeeId())
-                    && !principal.hasPermission(PERM_MANAGE_COMMON_LINE)) {
+                    && !principal.hasPermission(PERM_GET_LINE)) {
                 throw ApiException.notFound("LINE_NOT_FOUND", "결재선을 찾을 수 없습니다.");
             }
         }
@@ -111,7 +114,7 @@ public class ApprovalLineService {
     public ApprovalLineResponse createLine(Principal principal, ApprovalLineUpsertRequest request) {
         Long ownerEmployeeId;
         if (request.common()) {
-            if (!principal.hasPermission(PERM_MANAGE_COMMON_LINE)) {
+            if (!principal.hasPermission(PERM_CREATE_LINE)) {
                 throw ApiException.forbidden("FORBIDDEN_COMMON_LINE", "회사 공용 결재선은 관리자만 생성할 수 있습니다.");
             }
             ownerEmployeeId = null;
@@ -136,7 +139,7 @@ public class ApprovalLineService {
     @Transactional
     public ApprovalLineResponse updateLine(Principal principal, Long lineId, ApprovalLineUpsertRequest request) {
         ApprovalLine line = findActiveLineOrThrow(principal.tenantId(), lineId);
-        verifyModifyPermission(principal, line);
+        verifyModifyPermission(principal, line, PERM_UPDATE_LINE);
 
         if (line.isCommon() != request.common()) {
             throw ApiException.badRequest("LINE_SCOPE_IMMUTABLE", "결재선의 공용/개인 구분은 수정할 수 없습니다.");
@@ -154,7 +157,7 @@ public class ApprovalLineService {
     @Transactional
     public void deleteLine(Principal principal, Long lineId) {
         ApprovalLine line = findActiveLineOrThrow(principal.tenantId(), lineId);
-        verifyModifyPermission(principal, line);
+        verifyModifyPermission(principal, line, PERM_DELETE_LINE);
 
         if (formRepository.existsByTenantIdAndDefaultLineIdAndUseYn(principal.tenantId(), lineId, "Y")) {
             throw ApiException.conflict(
@@ -172,9 +175,9 @@ public class ApprovalLineService {
                 .orElseThrow(() -> ApiException.notFound("LINE_NOT_FOUND", "결재선을 찾을 수 없습니다."));
     }
 
-    private void verifyModifyPermission(Principal principal, ApprovalLine line) {
+    private void verifyModifyPermission(Principal principal, ApprovalLine line, String commonPermission) {
         if (line.isCommon()) {
-            if (!principal.hasPermission(PERM_MANAGE_COMMON_LINE)) {
+            if (!principal.hasPermission(commonPermission)) {
                 throw ApiException.forbidden("FORBIDDEN_COMMON_LINE", "회사 공용 결재선은 관리자만 수정·삭제할 수 있습니다.");
             }
             return;

@@ -1,4 +1,4 @@
-package com.goodlifecoder.groupware.approval.client;
+package com.goodlifecoder.groupware.common.client.hr;
 
 /**
  * hr-service로부터 조회한 직원 기본 정보.

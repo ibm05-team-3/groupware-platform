@@ -7,11 +7,14 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * 컨트롤러의 @PreAuthorize("@perm.has(authentication, 'approval:manageForm')") 표현식에서
+ * 컨트롤러의 @PreAuthorize("@perm.has(authentication, 'approval:createForm')") 표현식에서
  * JWT의 context("tenant")와 permissions 배열을 검사하는 빈.
  *
+ * 직원용 기능(결재 기본 기능, 메신저)은 hr 의 권한 "hr:getMyEmployee" 로 검사한다.
+ * 직원 역할(tenant_member)만 갖는 권한을 빌려 쓰는 것이므로, hr 에서 이름이나 부여 대상을 바꾸면 여기도 바꿔야 한다.
+ *
  * 팀 공통 규칙:
- * - 권한 형식은 "서비스명:API명" (예: approval:manageForm)
+ * - 권한 형식은 "서비스명:API명" (예: approval:createForm)
  * - 와일드카드는 API 자리에만 허용 ("approval:*"는 approval 서비스의 모든 API 허용)
  */
 @Component("perm")
