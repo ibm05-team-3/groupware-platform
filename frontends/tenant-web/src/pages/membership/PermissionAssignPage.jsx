@@ -4,7 +4,7 @@ import Icon from '../../hr/components/Icon'
 import PageHeader, { headerButton } from './PageHeader.jsx'
 
 /**
- * 멤버십 역할 배정.
+ * 멤버쉽 역할 배정.
  * 가입이 끝난 사람의 역할을 붙이고 뺀다.
  * 직원 역할은 직원 배정이 맞추므로 여기서 바꾸지 않는다.
  * 루트 가입자의 관리자 역할은 빼지 않는다.
@@ -24,13 +24,14 @@ const MISSING_USER_LINK = '직원 목록에 계정 연결 정보가 없어 직�
  */
 const ASSIGNABLE_ROLES = [
   { code: 'tenant_admin', label: '관리자' },
-  { code: 'hr_approver', label: '인사-승인' },
-  { code: 'payroll_approver', label: '급여-승인' },
-  { code: 'attendance_manager', label: '근태-관리' },
-  { code: 'approval_approver', label: '결재-승인' },
   { code: 'hr_drafter', label: '인사-초안' },
+  { code: 'hr_approver', label: '인사-승인' },
   { code: 'payroll_drafter', label: '급여-초안' },
-  { code: 'approval_drafter', label: '결재-초안' },
+  { code: 'payroll_approver', label: '급여-승인' },
+  { code: 'attendance_drafter', label: '근태-초안' },
+  { code: 'attendance_approver', label: '근태-승인' },
+  { code: 'approval_manager', label: '결재-운영' },
+  { code: 'approval_auditor', label: '결재-열람' },
 ]
 
 const ROLES = [...ASSIGNABLE_ROLES, { code: MEMBER_ROLE, label: '직원' }]
@@ -288,7 +289,7 @@ function PermissionAssignPage() {
 
   return (
     <div className="flex min-h-full flex-col bg-white text-ink">
-      <PageHeader title="역할 배정" path={['멤버십', '역할 배정']}>
+      <PageHeader title="역할 배정" path={['멤버쉽', '역할 배정']}>
         <button type="submit" form="role-assign-search" className={`${headerButton} gap-1`}>
           <Icon name="search" size={13} />
           조회

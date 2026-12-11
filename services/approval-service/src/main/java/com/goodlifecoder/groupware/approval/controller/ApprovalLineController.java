@@ -26,9 +26,8 @@ import java.util.List;
  * 결재선 관리 REST API 컨트롤러.
  *
  * 권한 매핑 (docs/서비스-공통-규칙.md 준수):
- * - 조회(GET): approval:readLine (일반 직원 + 관리자)
- * - 개인 결재선 생성/수정/삭제: approval:manageMyLine
- * - 공용 결재선 생성/수정/삭제: approval:manageCommonLine (Service 내부에서도 이중 검증)
+ * - 조회, 개인 결재선: hr:getMyEmployee (직원) 또는 approval:manage
+ * - 공용 결재선 생성/수정/삭제: approval:manage (Service 에서 검증)
  */
 @RestController
 @RequestMapping("/approval/lines")
@@ -45,7 +44,7 @@ public class ApprovalLineController {
      * - ?scope=MY: 내 개인 결재선만
      */
     @GetMapping
-    @PreAuthorize("@perm.has(authentication, 'approval:readLine')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee') or @perm.has(authentication, 'approval:manage')")
     public List<ApprovalLineResponse> listLines(
             @RequestParam(name = "scope", required = false, defaultValue = "ALL") String scope
     ) {
@@ -55,7 +54,7 @@ public class ApprovalLineController {
 
     /** 단일 결재선 상세 조회 (결재자·참조자 목록 포함). */
     @GetMapping("/{lineId}")
-    @PreAuthorize("@perm.has(authentication, 'approval:readLine')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee') or @perm.has(authentication, 'approval:manage')")
     public ApprovalLineResponse getLine(@PathVariable("lineId") Long lineId) {
         Principal principal = currentTenantUser.require();
         return lineService.getLine(principal, lineId);
@@ -63,7 +62,7 @@ public class ApprovalLineController {
 
     /** 새 결재선 생성 (201 Created). */
     @PostMapping
-    @PreAuthorize("@perm.has(authentication, 'approval:manageMyLine') or @perm.has(authentication, 'approval:manageCommonLine')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee') or @perm.has(authentication, 'approval:manage')")
     public ResponseEntity<ApprovalLineResponse> createLine(
             @Valid @RequestBody ApprovalLineUpsertRequest request
     ) {
@@ -74,7 +73,7 @@ public class ApprovalLineController {
 
     /** 결재선 수정 (200 OK). */
     @PutMapping("/{lineId}")
-    @PreAuthorize("@perm.has(authentication, 'approval:manageMyLine') or @perm.has(authentication, 'approval:manageCommonLine')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee') or @perm.has(authentication, 'approval:manage')")
     public ApprovalLineResponse updateLine(
             @PathVariable("lineId") Long lineId,
             @Valid @RequestBody ApprovalLineUpsertRequest request
@@ -85,7 +84,7 @@ public class ApprovalLineController {
 
     /** 결재선 삭제 (논리 삭제, 204 No Content). */
     @DeleteMapping("/{lineId}")
-    @PreAuthorize("@perm.has(authentication, 'approval:manageMyLine') or @perm.has(authentication, 'approval:manageCommonLine')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee') or @perm.has(authentication, 'approval:manage')")
     public ResponseEntity<Void> deleteLine(@PathVariable("lineId") Long lineId) {
         Principal principal = currentTenantUser.require();
         lineService.deleteLine(principal, lineId);

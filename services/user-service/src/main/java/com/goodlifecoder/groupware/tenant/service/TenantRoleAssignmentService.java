@@ -33,9 +33,10 @@ public class TenantRoleAssignmentService {
             "hr_approver",
             "payroll_drafter",
             "payroll_approver",
-            "attendance_manager",
-            "approval_drafter",
-            "approval_approver");
+            "attendance_drafter",
+            "attendance_approver",
+            "approval_manager",
+            "approval_auditor");
 
     private final UserTenantMembershipRepository memberships;
     private final UserTenantRoleRepository tenantRoles;

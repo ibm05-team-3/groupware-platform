@@ -1,4 +1,4 @@
-package com.goodlifecoder.groupware.approval.client;
+package com.goodlifecoder.groupware.common.client.hr;
 
 import com.goodlifecoder.groupware.security.CurrentTenantUser.Principal;
 

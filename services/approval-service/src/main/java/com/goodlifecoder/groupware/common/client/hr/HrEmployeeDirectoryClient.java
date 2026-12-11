@@ -1,6 +1,6 @@
-package com.goodlifecoder.groupware.approval.client;
+package com.goodlifecoder.groupware.common.client.hr;
 
-import com.goodlifecoder.groupware.approval.client.HrEmployeeApi.HrEmployee;
+import com.goodlifecoder.groupware.common.client.hr.HrEmployeeApi.HrEmployee;
 import com.goodlifecoder.groupware.common.exception.ApiException;
 import com.goodlifecoder.groupware.security.CurrentTenantUser.Principal;
 import lombok.RequiredArgsConstructor;
@@ -9,12 +9,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
 
-import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * hr-service 연동 직원 조회 구현체.
@@ -24,8 +23,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class HrEmployeeDirectoryClient implements EmployeeDirectoryClient {
 
-    /** hr-service ids 파라미터 한 번에 허용하는 최대 개수 */
-    static final int MAX_IDS_PER_REQUEST = 200;
+    /** hr-service 직원 찾기의 한 쪽 최대 크기 */
+    static final int PAGE_SIZE = 200;
 
     private final HrEmployeeApi hrApi;
 
@@ -53,21 +52,24 @@ public class HrEmployeeDirectoryClient implements EmployeeDirectoryClient {
         if (employeeIds == null || employeeIds.isEmpty()) {
             return result;
         }
-        List<Long> uniqueIds = new ArrayList<>(new LinkedHashSet<>(employeeIds));
+        Set<Long> remaining = new HashSet<>(employeeIds);
         try {
-            for (int from = 0; from < uniqueIds.size(); from += MAX_IDS_PER_REQUEST) {
-                List<Long> chunk = uniqueIds.subList(from, Math.min(from + MAX_IDS_PER_REQUEST, uniqueIds.size()));
-                HrEmployeeApi.HrEmployeePage page = hrApi.byIds(principal.rawBearerToken(), chunk);
-                if (page == null || page.content() == null) {
-                    continue;
+            int page = 0;
+            int totalPages;
+            // 필요한 직원을 모두 찾으면 멈춘다. 퇴사자·없는 id 가 있으면 마지막 쪽까지 읽는다.
+            do {
+                HrEmployeeApi.HrEmployeePage found = hrApi.directory(principal.rawBearerToken(), page, PAGE_SIZE);
+                if (found == null || found.content() == null) {
+                    break;
                 }
-                for (HrEmployee employee : page.content()) {
-                    // 보관 기간이 지난 퇴사자는 이름이 없다 → 존재하지 않는 직원으로 취급한다.
-                    if (employee.id() != null && employee.name() != null) {
+                for (HrEmployee employee : found.content()) {
+                    if (employee.name() != null && remaining.remove(employee.id())) {
                         result.put(employee.id(), toInfo(employee));
                     }
                 }
-            }
+                totalPages = found.totalPages();
+                page++;
+            } while (!remaining.isEmpty() && page < totalPages);
         } catch (RestClientResponseException | ResourceAccessException ex) {
             throw translate(ex);
         }

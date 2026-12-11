@@ -245,3 +245,89 @@ body {
   font-weight: 700;
   color: #2d5bd7;                     /* --color-brand */
 }
+
+/* 메신저 "입력 중" 점. 세 점이 차례로 올라오며 반복한다. 동작 줄이기 설정이면 멈춘 점으로 둔다 */
+@keyframes typing-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.typing-dot {
+  animation: typing-dot 1.2s infinite ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-dot {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/* 메신저 팝업: 아이콘 자리(오른쪽 아래)에서 커지며 꺼내지고, 들어갈 때는 빠르게 그 자리로 접힌다.
+   나올 때 끝에서 살짝 튕기고, 끝난 뒤에는 transform 을 남기지 않는다(안의 fixed 창이 팝업에 갇히지 않게).
+   동작 줄이기 설정이면 크기·위치 변화 없이 흐려지기만 한다 */
+@keyframes messenger-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.82);
+  }
+  55% {
+    opacity: 1;
+  }
+  78% {
+    transform: translateY(-3px) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes messenger-pop-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+}
+
+@keyframes messenger-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes messenger-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.messenger-pop {
+  transform-origin: bottom right;
+  animation: messenger-pop-in 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.messenger-pop[data-leaving="true"] {
+  animation: messenger-pop-out 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .messenger-pop {
+    animation: messenger-fade-in 120ms linear backwards;
+  }
+  .messenger-pop[data-leaving="true"] {
+    animation: messenger-fade-out 120ms linear forwards;
+  }
+}

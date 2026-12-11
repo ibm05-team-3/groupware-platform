@@ -1,7 +1,7 @@
 name: approval.go_compose
 description: 결재 문서 작성 화면 열기
 kind: shortcut
-permission: approval:writeDocument
+permission: null
 shortcut: {title: "결재 작성 화면", route: "/approvals/new"}
 routes: ["/approvals", "/approvals/**"]
 examples: ["결재 작성 화면 열어줘", "새 기안 쓰러 갈래"]

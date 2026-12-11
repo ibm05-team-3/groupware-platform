@@ -7,7 +7,7 @@ export const SUGGESTIONS = {
     '급여명세서는 어디서 봐?',
   ],
   '/approvals': [
-    '결재 대기 문서 보여줘',
+    '결재 작성 화면 열어줘',
     '휴가 신청서 쓰는 방법 알려줘',
     '결재선은 어디서 바꿔?',
   ],
@@ -19,7 +19,7 @@ export const SUGGESTIONS = {
   default: [
     '급여명세서는 어디서 봐?',
     '남은 연차 알려줘',
-    '결재 대기 문서 보여줘',
+    '결재 작성 화면 열어줘',
   ],
 }
 export function suggestionsFor(path) {
