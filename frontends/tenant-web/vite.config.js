@@ -44,7 +44,8 @@ export default defineConfig({
       '/user-service': gateway,
       '/hr-service': gateway,
       '/ai-service': gateway,
-      '/approval-service': gateway,
+      // 메신저 WebSocket(/approval-service/messenger/ws)이 지나가려면 ws: true 가 필요하다.
+      '/approval-service': { ...gateway, ws: true },
       '/payroll-service': gateway,
       '/attendance-service': gateway,
     },

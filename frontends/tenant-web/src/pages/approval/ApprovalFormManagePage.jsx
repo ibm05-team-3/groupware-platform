@@ -6,15 +6,19 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
+import { Navigate } from 'react-router'
 import {
   changeFormStatus,
   createForm,
   getForm,
+  importFormTemplates,
+  listFormTemplates,
   listForms,
   listLines,
   updateForm,
 } from './approvalApi'
 import { DEFAULT_ITEM_LIST_OPTIONS, FIELD_TYPE_OPTIONS } from './approvalConstants'
+import { useApprovalPermissions } from './approvalPermissions'
 
 /** 활성(active=true) 양식을 위로, 미사용 양식을 아래로 보내고 같은 상태에서는 id 오름차순으로 정렬한다. */
 function sortFormsActiveFirst(list) {
@@ -68,7 +72,7 @@ function createEmptyFormState() {
   }
 }
 
-function ApprovalFormManagePage() {
+function ApprovalFormManageContent() {
   const [forms, setForms] = useState([])
   const [commonLines, setCommonLines] = useState([])
   const [selectedId, setSelectedId] = useState(null)
@@ -78,6 +82,14 @@ function ApprovalFormManagePage() {
   const [saving, setSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [noticeMessage, setNoticeMessage] = useState('')
+
+  /** 기본 양식 불러오기 창 상태 */
+  const [templateOpen, setTemplateOpen] = useState(false)
+  const [templates, setTemplates] = useState([])
+  const [templatesLoading, setTemplatesLoading] = useState(false)
+  const [templateError, setTemplateError] = useState('')
+  const [pickedCodes, setPickedCodes] = useState([])
+  const [importing, setImporting] = useState(false)
 
   useEffect(() => {
     document.title = '양식 관리 · 전자결재'
@@ -142,6 +154,55 @@ function ApprovalFormManagePage() {
     setErrorMessage('')
     setNoticeMessage('')
     setFormState(createEmptyFormState())
+  }
+
+  /** 기본 양식 목록을 열어 둔다. 아무것도 미리 고르지 않는다. */
+  async function handleOpenTemplates() {
+    setTemplateOpen(true)
+    setTemplateError('')
+    setPickedCodes([])
+    setTemplatesLoading(true)
+    try {
+      setTemplates(await listFormTemplates())
+    } catch (error) {
+      setTemplates([])
+      setTemplateError(error.message)
+    } finally {
+      setTemplatesLoading(false)
+    }
+  }
+
+  function handleCloseTemplates() {
+    if (importing) return
+    setTemplateOpen(false)
+  }
+
+  function togglePickedCode(code) {
+    setPickedCodes((prev) => (prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code]))
+  }
+
+  /** 고른 기본 양식만 만들고 목록을 다시 읽는다. */
+  async function handleImportTemplates() {
+    if (pickedCodes.length === 0) return
+    setTemplateError('')
+    setImporting(true)
+    try {
+      const result = await importFormTemplates(pickedCodes)
+      const created = result?.createdCodes ?? []
+      const skipped = result?.skippedCodes ?? []
+      setTemplateOpen(false)
+      setErrorMessage('')
+      setNoticeMessage(
+          skipped.length > 0
+              ? `기본 양식 ${created.length}개를 불러왔습니다. 이미 있는 ${skipped.join(', ')}은(는) 건너뛰었습니다.`
+              : `기본 양식 ${created.length}개를 불러왔습니다.`,
+      )
+      await loadInitialData()
+    } catch (error) {
+      setTemplateError(error.message)
+    } finally {
+      setImporting(false)
+    }
   }
 
   function updateFieldRow(localKey, patch) {
@@ -312,7 +373,16 @@ function ApprovalFormManagePage() {
             {loadingList ? (
                 <p className="py-8 text-center text-xs text-tool">양식 목록을 불러오는 중입니다...</p>
             ) : forms.length === 0 ? (
-                <p className="py-8 text-center text-xs text-tool">등록된 양식이 없습니다.</p>
+                <div className="grid justify-items-center gap-3 py-8 text-center">
+                  <p className="text-xs text-tool">등록된 양식이 없습니다.</p>
+                  <button
+                      type="button"
+                      onClick={handleOpenTemplates}
+                      className="rounded-lg border border-brand px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand/10"
+                  >
+                    기본 양식 불러오기
+                  </button>
+                </div>
             ) : (
                 <ul className="grid gap-2">
                   {forms.map((item) => {
@@ -360,8 +430,16 @@ function ApprovalFormManagePage() {
               <h2 className="text-base font-semibold text-ink">
                 {formState.id === null ? '새 양식 만들기' : '양식 수정'}
               </h2>
-              {formState.id !== null && (
+              {formState.id !== null ? (
                   <span className="text-xs text-tool">버전 v{formState.version ?? 0}</span>
+              ) : (
+                  <button
+                      type="button"
+                      onClick={handleOpenTemplates}
+                      className="rounded-lg border border-brand px-3 py-1.5 text-xs font-semibold text-brand hover:bg-brand/10"
+                  >
+                    기본 양식 불러오기
+                  </button>
               )}
             </div>
 
@@ -599,8 +677,113 @@ function ApprovalFormManagePage() {
             )}
           </form>
         </div>
+
+        {templateOpen && (
+            <div
+                className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4"
+                onClick={handleCloseTemplates}
+            >
+              <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="form-template-title"
+                  onClick={(event) => event.stopPropagation()}
+                  className="grid max-h-[85vh] w-full max-w-lg gap-4 overflow-y-auto rounded-lg bg-white p-5 shadow-lg"
+              >
+                <div>
+                  <h2 id="form-template-title" className="text-base font-semibold text-ink">기본 양식 불러오기</h2>
+                  <p className="mt-1 text-xs text-tool">
+                    필요한 양식만 골라 주세요. 고른 양식만 우리 회사 양식으로 등록되고, 불러온 뒤에는 자유롭게 고칠 수 있습니다.
+                  </p>
+                </div>
+
+                {templateError && (
+                    <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                      {templateError}
+                    </div>
+                )}
+
+                {templatesLoading ? (
+                    <p className="py-8 text-center text-xs text-tool">기본 양식을 불러오는 중입니다...</p>
+                ) : templates.length === 0 ? (
+                    <p className="py-8 text-center text-xs text-tool">불러올 수 있는 기본 양식이 없습니다.</p>
+                ) : (
+                    <ul className="grid gap-2">
+                      {templates.map((template) => {
+                        const checked = pickedCodes.includes(template.code)
+                        return (
+                            <li key={template.code}>
+                              <label
+                                  className={`flex items-start gap-3 rounded-lg border px-3 py-2.5 ${
+                                      template.alreadyAdded
+                                          ? 'cursor-not-allowed border-line bg-label/60 text-tool'
+                                          : checked
+                                              ? 'cursor-pointer border-brand bg-blue-50/60'
+                                              : 'cursor-pointer border-line bg-white hover:bg-label'
+                                  }`}
+                              >
+                                <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={template.alreadyAdded || importing}
+                                    onChange={() => togglePickedCode(template.code)}
+                                    className="mt-0.5 h-4 w-4 accent-brand"
+                                />
+                                <span className="min-w-0">
+                                  <span className="block text-sm font-semibold text-ink">
+                                    {template.name}
+                                    <span className="ml-2 text-xs font-normal text-tool">{template.code}</span>
+                                    {template.alreadyAdded && (
+                                        <span className="ml-2 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                                          이미 등록됨
+                                        </span>
+                                    )}
+                                  </span>
+                                  <span className="mt-0.5 block text-xs text-tool">
+                                    필드 {template.fieldCount}개 · {template.fieldNames.join(', ')}
+                                  </span>
+                                </span>
+                              </label>
+                            </li>
+                        )
+                      })}
+                    </ul>
+                )}
+
+                <div className="flex items-center justify-end gap-2 border-t border-line pt-3">
+                  <button
+                      type="button"
+                      disabled={importing}
+                      onClick={handleCloseTemplates}
+                      className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-ink hover:bg-label disabled:opacity-50"
+                  >
+                    닫기
+                  </button>
+                  <button
+                      type="button"
+                      disabled={pickedCodes.length === 0 || importing}
+                      onClick={handleImportTemplates}
+                      className="rounded-lg bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                  >
+                    {importing ? '불러오는 중...' : `선택한 ${pickedCodes.length}개 불러오기`}
+                  </button>
+                </div>
+              </div>
+            </div>
+        )}
       </div>
   )
+}
+
+/**
+ * 양식 관리는 관리자만 쓴다. 메뉴를 숨겨도 주소로 들어올 수 있어서 화면 자체도 막는다.
+ * 권한이 없으면 목록을 부르지도 않고 결재함으로 돌려보낸다.
+ */
+function ApprovalFormManagePage() {
+  const { ready, canManageForms } = useApprovalPermissions()
+  if (!ready) return null
+  if (!canManageForms) return <Navigate to="/approvals/inbox" replace />
+  return <ApprovalFormManageContent />
 }
 
 export default ApprovalFormManagePage

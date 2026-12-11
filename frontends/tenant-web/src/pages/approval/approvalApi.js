@@ -81,8 +81,8 @@ async function request(path, { method = 'GET', body, signal } = {}) {
   if (!response.ok) {
     const code = typeof parsed?.code === 'string' ? parsed.code : `HTTP_${response.status}`
     const message = typeof parsed?.message === 'string' && parsed.message.trim()
-      ? parsed.message
-      : defaultErrorMessage(response.status)
+        ? parsed.message
+        : defaultErrorMessage(response.status)
     throw new ApprovalApiError(response.status, code, message)
   }
 
@@ -117,6 +117,16 @@ export function updateForm(formId, payload) {
 /** 양식 사용/미사용 상태 전환 */
 export function changeFormStatus(formId, active) {
   return request(`/forms/${formId}/status`, { method: 'PATCH', body: { active } })
+}
+
+/** 불러올 수 있는 기본 양식 목록 (이미 있는 코드는 alreadyAdded=true) */
+export function listFormTemplates(signal) {
+  return request('/forms/templates', { signal })
+}
+
+/** 고른 기본 양식만 이 회사의 양식으로 만든다. 응답: { createdCodes, skippedCodes } */
+export function importFormTemplates(codes) {
+  return request('/forms/templates/import', { method: 'POST', body: { codes } })
 }
 
 /* =====================================================================
@@ -230,16 +240,16 @@ export function deleteAttachment(documentId, attachmentId) {
  */
 export async function downloadAttachment(documentId, attachmentId, fallbackFileName) {
   const response = await fetch(
-    `${APPROVAL_API_BASE}/documents/${documentId}/attachments/${attachmentId}/download`,
-    { credentials: 'include' }
+      `${APPROVAL_API_BASE}/documents/${documentId}/attachments/${attachmentId}/download`,
+      { credentials: 'include' }
   )
 
   if (!response.ok) {
     const parsed = await response.json().catch(() => null)
     throw new ApprovalApiError(
-      response.status,
-      parsed?.code || `HTTP_${response.status}`,
-      parsed?.message || defaultErrorMessage(response.status)
+        response.status,
+        parsed?.code || `HTTP_${response.status}`,
+        parsed?.message || defaultErrorMessage(response.status)
     )
   }
 

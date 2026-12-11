@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { createLine, deleteLine, listLines, updateLine } from './approvalApi'
 import { formatDate, MAX_APPROVERS } from './approvalConstants'
 import EmployeePickerModal from './EmployeePickerModal'
+import { useApprovalPermissions } from './approvalPermissions'
 
 function createEmptyEditor() {
   return {
@@ -31,6 +32,7 @@ function formatParticipantLabel(name, departmentName, positionName) {
 }
 
 function ApprovalLineManagePage() {
+  const { canManageCommonLine } = useApprovalPermissions()
   const [lines, setLines] = useState([])
   const [loading, setLoading] = useState(true)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -149,7 +151,8 @@ function ApprovalLineManagePage() {
 
     const payload = {
       name: editor.name.trim(),
-      common: editor.common,
+      // 새 결재선은 권한이 없으면 체크 칸이 없으므로 항상 개인 결재선으로 보낸다. 수정은 원래 값을 그대로 둔다.
+      common: editor.id === null ? canManageCommonLine && editor.common : editor.common,
       approverEmployeeIds: editor.approvers.map((p) => p.employeeId),
       referenceEmployeeIds: editor.references.map((p) => p.employeeId),
     }
@@ -244,16 +247,18 @@ function ApprovalLineManagePage() {
                   />
                 </label>
 
-                <label className="flex items-center gap-2 pb-2 text-sm font-medium text-ink">
-                  <input
-                      type="checkbox"
-                      checked={editor.common}
-                      disabled={editor.id !== null}
-                      onChange={(e) => setEditor((prev) => ({ ...prev, common: e.target.checked }))}
-                      className="h-4 w-4 accent-brand disabled:opacity-50"
-                  />
-                  회사 공용 결재선 (관리자 전용)
-                </label>
+                {canManageCommonLine && (
+                    <label className="flex items-center gap-2 pb-2 text-sm font-medium text-ink">
+                      <input
+                          type="checkbox"
+                          checked={editor.common}
+                          disabled={editor.id !== null}
+                          onChange={(e) => setEditor((prev) => ({ ...prev, common: e.target.checked }))}
+                          className="h-4 w-4 accent-brand disabled:opacity-50"
+                      />
+                      회사 공용 결재선 (관리자 전용)
+                    </label>
+                )}
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
@@ -434,22 +439,25 @@ function ApprovalLineManagePage() {
                       </td>
                       <td className="px-4 py-3 text-xs text-tool">{formatDate(line.updatedAt)}</td>
                       <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-3 text-xs font-semibold">
-                          <button
-                              type="button"
-                              onClick={() => handleOpenEdit(line)}
-                              className="text-brand hover:underline"
-                          >
-                            수정
-                          </button>
-                          <button
-                              type="button"
-                              onClick={() => handleDelete(line)}
-                              className="text-rose-600 hover:underline"
-                          >
-                            삭제
-                          </button>
-                        </div>
+                        {/* 공용 결재선은 관리자만 고치거나 지운다. 권한이 없으면 버튼 자체를 두지 않는다. */}
+                        {(!line.common || canManageCommonLine) && (
+                            <div className="inline-flex items-center gap-3 text-xs font-semibold">
+                              <button
+                                  type="button"
+                                  onClick={() => handleOpenEdit(line)}
+                                  className="text-brand hover:underline"
+                              >
+                                수정
+                              </button>
+                              <button
+                                  type="button"
+                                  onClick={() => handleDelete(line)}
+                                  className="text-rose-600 hover:underline"
+                              >
+                                삭제
+                              </button>
+                            </div>
+                        )}
                       </td>
                     </tr>
                 ))

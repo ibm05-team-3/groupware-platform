@@ -1,7 +1,7 @@
 package com.goodlifecoder.groupware.approval.service;
 
-import com.goodlifecoder.groupware.approval.client.EmployeeDirectoryClient;
-import com.goodlifecoder.groupware.approval.client.EmployeeInfo;
+import com.goodlifecoder.groupware.common.client.hr.EmployeeDirectoryClient;
+import com.goodlifecoder.groupware.common.client.hr.EmployeeInfo;
 import com.goodlifecoder.groupware.approval.domain.entity.ApprovalDocument;
 import com.goodlifecoder.groupware.approval.domain.entity.ApprovalDocumentApprover;
 import com.goodlifecoder.groupware.approval.domain.entity.ApprovalForm;
@@ -12,7 +12,9 @@ import com.goodlifecoder.groupware.approval.domain.enums.ApprovalFieldType;
 import com.goodlifecoder.groupware.approval.domain.enums.ApprovalStepType;
 import com.goodlifecoder.groupware.approval.dto.document.ApprovalDocumentDetailResponse;
 import com.goodlifecoder.groupware.approval.dto.document.ApprovalDocumentUpsertRequest;
+import com.goodlifecoder.groupware.approval.event.ApprovalRequestedEvent;
 import com.goodlifecoder.groupware.approval.event.DocumentApprovedEvent;
+import com.goodlifecoder.groupware.approval.event.DocumentDecidedEvent;
 import com.goodlifecoder.groupware.approval.repository.ApprovalAttachmentRepository;
 import com.goodlifecoder.groupware.approval.repository.ApprovalDocumentApproverRepository;
 import com.goodlifecoder.groupware.approval.repository.ApprovalDocumentRepository;
@@ -37,6 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -106,6 +109,45 @@ class ApprovalDocumentServiceTest {
         assertThat(res.approvers().get(0).status()).isEqualTo(ApprovalApproverStatus.CURRENT);
         assertThat(res.approvers().get(1).status()).isEqualTo(ApprovalApproverStatus.PENDING);
         assertThat(res.references().get(0).status()).isEqualTo(ApprovalApproverStatus.PENDING);
+
+        // 결재 차례가 된 1단계 결재자에게만 알림 이벤트가 나간다. (2단계 결재자와 참조자는 아직 아니다)
+        List<ApprovalRequestedEvent> requested = published(ApprovalRequestedEvent.class);
+        assertThat(requested).hasSize(1);
+        assertThat(requested.get(0).tenantId()).isEqualTo(TENANT_A);
+        assertThat(requested.get(0).documentId()).isEqualTo(100L);
+        assertThat(requested.get(0).docNo()).isEqualTo("VAC-202612-0001");
+        assertThat(requested.get(0).title()).isEqualTo("연차 사용 신청");
+        assertThat(requested.get(0).approverEmployeeId()).isEqualTo(101L);
+        assertThat(requested.get(0).approverName()).isEqualTo("이수진");
+        assertThat(requested.get(0).drafterEmployeeId()).isEqualTo(10L);
+        assertThat(requested.get(0).drafterName()).isEqualTo("김민서");
+    }
+
+    @Test
+    void 임시저장만_하면_알림_이벤트가_나가지_않는다() {
+        Principal drafter = new Principal(TENANT_A, DRAFTER_UID, List.of("approval:writeDocument"), "Bearer t");
+        ApprovalForm form = vacForm(List.of());
+
+        when(employeeClient.getMe(drafter)).thenReturn(new EmployeeInfo(10L, "김민서", "영업팀", "사원"));
+        when(formRepository.findByTenantIdAndId(TENANT_A, 1L)).thenReturn(Optional.of(form));
+        when(employeeClient.getByIds(eq(drafter), anyCollection())).thenReturn(Map.of(
+                101L, new EmployeeInfo(101L, "이수진", "영업팀", "팀장")
+        ));
+        when(documentRepository.saveAndFlush(any(ApprovalDocument.class))).thenAnswer(inv -> {
+            ApprovalDocument saved = inv.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 100L);
+            return saved;
+        });
+        when(approverRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        ApprovalDocumentUpsertRequest request = new ApprovalDocumentUpsertRequest(
+                1L, "연차 사용 신청", Map.of(), List.of(101L), List.of(), false, null, null
+        );
+
+        ApprovalDocumentDetailResponse res = service.createDocument(drafter, request);
+
+        assertThat(res.status()).isEqualTo(ApprovalDocumentStatus.DRAFT);
+        assertThat(published(Object.class)).isEmpty();
     }
 
     @Test
@@ -154,6 +196,14 @@ class ApprovalDocumentServiceTest {
         assertThat(step1.getStatus()).isEqualTo(ApprovalApproverStatus.APPROVED);
         assertThat(step2.getStatus()).isEqualTo(ApprovalApproverStatus.CURRENT);
         verify(eventPublisher, never()).publishEvent(any(DocumentApprovedEvent.class));
+
+        // 다음 단계 결재자에게 차례가 왔다고 알리고, 기안자에게 가는 결과 알림은 아직 없다.
+        List<ApprovalRequestedEvent> requested = published(ApprovalRequestedEvent.class);
+        assertThat(requested).hasSize(1);
+        assertThat(requested.get(0).approverEmployeeId()).isEqualTo(102L);
+        assertThat(requested.get(0).approverName()).isEqualTo("박준호");
+        assertThat(requested.get(0).docNo()).isEqualTo("VAC-202612-0001");
+        assertThat(published(DocumentDecidedEvent.class)).isEmpty();
     }
 
     @Test
@@ -177,11 +227,20 @@ class ApprovalDocumentServiceTest {
         assertThat(res.status()).isEqualTo(ApprovalDocumentStatus.APPROVED);
         assertThat(res.completedAt()).isNotNull();
 
-        ArgumentCaptor<DocumentApprovedEvent> captor = ArgumentCaptor.forClass(DocumentApprovedEvent.class);
-        verify(eventPublisher).publishEvent(captor.capture());
-        assertThat(captor.getValue().tenantId()).isEqualTo(TENANT_A);
-        assertThat(captor.getValue().formCode()).isEqualTo("VAC");
-        assertThat(captor.getValue().drafterEmployeeId()).isEqualTo(10L);
+        List<DocumentApprovedEvent> approved = published(DocumentApprovedEvent.class);
+        assertThat(approved).hasSize(1);
+        assertThat(approved.get(0).tenantId()).isEqualTo(TENANT_A);
+        assertThat(approved.get(0).formCode()).isEqualTo("VAC");
+        assertThat(approved.get(0).drafterEmployeeId()).isEqualTo(10L);
+
+        // 기안자에게 최종 승인 결과 알림 이벤트가 나가고, 다음 결재자 알림은 없다.
+        List<DocumentDecidedEvent> decided = published(DocumentDecidedEvent.class);
+        assertThat(decided).hasSize(1);
+        assertThat(decided.get(0).decision()).isEqualTo(DocumentDecidedEvent.Decision.APPROVED);
+        assertThat(decided.get(0).drafterEmployeeId()).isEqualTo(10L);
+        assertThat(decided.get(0).actorName()).isEqualTo("박준호");
+        assertThat(decided.get(0).comment()).isEqualTo("최종 승인");
+        assertThat(published(ApprovalRequestedEvent.class)).isEmpty();
     }
 
     @Test
@@ -218,6 +277,16 @@ class ApprovalDocumentServiceTest {
         assertThat(res.status()).isEqualTo(ApprovalDocumentStatus.REJECTED);
         assertThat(step1.getStatus()).isEqualTo(ApprovalApproverStatus.REJECTED);
         assertThat(step2.getStatus()).isEqualTo(ApprovalApproverStatus.SKIPPED);
+
+        // 기안자에게 반려 결과와 사유가 전달되고, 후속 결재자(SKIPPED)에게는 알림이 가지 않는다.
+        List<DocumentDecidedEvent> decided = published(DocumentDecidedEvent.class);
+        assertThat(decided).hasSize(1);
+        assertThat(decided.get(0).decision()).isEqualTo(DocumentDecidedEvent.Decision.REJECTED);
+        assertThat(decided.get(0).drafterEmployeeId()).isEqualTo(10L);
+        assertThat(decided.get(0).actorName()).isEqualTo("이수진");
+        assertThat(decided.get(0).comment()).isEqualTo("일정 조정 필요");
+        assertThat(published(ApprovalRequestedEvent.class)).isEmpty();
+        assertThat(published(DocumentApprovedEvent.class)).isEmpty();
     }
 
     @Test
@@ -381,6 +450,13 @@ class ApprovalDocumentServiceTest {
                     assertThat(apiEx.getCode()).isEqualTo(expectedCode);
                 });
         verify(documentRepository, never()).saveAndFlush(any());
+    }
+
+    /** 지금까지 발행된 이벤트 중 해당 타입만 순서대로 꺼낸다. (이벤트 종류가 여러 개라 타입별로 확인한다) */
+    private <T> List<T> published(Class<T> type) {
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher, atLeast(0)).publishEvent(captor.capture());
+        return captor.getAllValues().stream().filter(type::isInstance).map(type::cast).toList();
     }
 
     private static ApprovalForm vacForm(List<ApprovalFormFieldSpec> fields) {
