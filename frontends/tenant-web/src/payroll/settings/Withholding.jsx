@@ -1,15 +1,24 @@
 
 import { useEffect, useState } from 'react'
 import { payrollApi } from '../api'
-import { Badge, Button, ErrorNotice, PageHeading } from '../components/Controls'
+import { Badge, Button, ErrorNotice, ExcelButton, HeaderButton, PageHeading, SearchField, searchInputClass } from '../components/Controls'
 import { Grid } from '../components/Grid'
 import MasterDetail from '../components/MasterDetail'
-import Tabs from '../components/Tabs'
 import { currentMonth, number } from '../format'
 import { InputField, SelectField, ValidationFields } from './FormFields'
 import { exportRows } from './exportRows'
 
 const tabs = [['tax', '간이세액표'], ['children', '자녀 공제'], ['insurance', '4대보험 요율']]
+
+/** [구분] 급여 조회의 구분 라디오와 같은 동그라미. */
+function ChoiceRadio({ checked, label, onSelect }) {
+  return <button type="button" role="radio" aria-checked={checked} onClick={onSelect} className="inline-flex items-center gap-1.5 text-xs text-ink">
+    <span className={'grid size-3.5 place-items-center rounded-full border ' + (checked ? 'border-check' : 'border-[#b7c0ce]')}>
+      {checked ? <span className="size-2 rounded-full bg-check" /> : null}
+    </span>
+    <span className={checked ? 'font-semibold' : ''}>{label}</span>
+  </button>
+}
 const insurers = { NATIONAL_PENSION: '국민연금', HEALTH: '건강보험', LONG_TERM_CARE: '장기요양보험', EMPLOYMENT: '고용보험' }
 const rateFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 6 })
 const rates = (value) => value == null ? '—' : rateFormat.format(value) + '%'
@@ -89,7 +98,7 @@ function Preview() {
   </>
 }
 
-/** [원천징수·4대보험] 기준표를 조회하고 탭별 조건과 서버 데이터를 화면에 표시한다. */
+/** [원천징수·4대보험] 기준표를 조회하고 구분별 조건과 서버 데이터를 화면에 표시한다. */
 export default function Withholding() {
   const [year] = useState(() => currentMonth().slice(0, 4))
   const [versions, setVersions] = useState([])
@@ -134,21 +143,39 @@ export default function Withholding() {
   }
 
   return <>
-    <PageHeading path="급여 > 급여 설정 > 원천징수·4대보험" title="원천징수·4대보험" meta={<Badge tone="neutral">조회 전용</Badge>} actions={<>
-      <Button disabled={!rows.length} onClick={exportTable}>엑셀</Button>
-      <Button primary type="submit" form="withholding-search">조회</Button>
+    <PageHeading path="급여 > 급여 설정 > 원천징수·4대보험" title="원천징수·4대보험" meta={<Badge tone="neutral">조회 전용</Badge>} help={[
+      '법정 기준표는 본사가 관리하고 모든 회사에 똑같이 적용돼요.',
+    ]} actions={<>
+      <ExcelButton disabled={!rows.length} onClick={exportTable} />
+      <HeaderButton icon="search" type="submit" form="withholding-search">조회</HeaderButton>
     </>} />
-    <p className="text-xs text-tool">법정 기준표는 본사가 관리하고 모든 회사에 똑같이 적용돼요.</p>
-    <Tabs label="원천징수·4대보험 기준" tabs={tabs} active={tab} onSelect={setTab}>
-      <form key={tab} id="withholding-search" onSubmit={search} className="grid gap-1 [--payroll-label-width:9rem] md:grid-cols-3">
-        {tab === 'insurance' ? <InputField label="연도" name="year" type="number" min={1} max={9999} defaultValue={query.year} required /> :
-          <SelectField label="시행일" name="effectiveDate" options={Object.fromEntries(versions.map(({ effectiveDate }) => [effectiveDate, effectiveDate]))}
-            blank="최신 시행일" defaultValue={query.effectiveDate ?? ''} />}
+    <div className="mt-1.5 border-y border-t-ink/70 border-b-line">
+      <div className="flex min-h-9 flex-wrap border-b border-line">
+        <div className="flex w-32 shrink-0 items-center justify-center border-r border-line bg-label text-[12.5px] font-bold">구분</div>
+        <div role="radiogroup" aria-label="구분" className="flex flex-1 flex-wrap items-center gap-4 px-2 py-1">
+          {tabs.map(([key, title]) => <ChoiceRadio key={key} checked={tab === key} label={title} onSelect={() => setTab(key)} />)}
+        </div>
+      </div>
+      <form key={tab} id="withholding-search" onSubmit={search} className="flex w-full flex-wrap">
+        {tab === 'insurance' ? <SearchField label="연도">
+          <input name="year" type="number" min={1} max={9999} defaultValue={query.year} className={searchInputClass} required />
+        </SearchField> : <SearchField label="시행일">
+          <select name="effectiveDate" className={searchInputClass} defaultValue={query.effectiveDate ?? ''}>
+            <option value="">최신 시행일</option>
+            {versions.map(({ effectiveDate }) => <option key={effectiveDate} value={effectiveDate}>{effectiveDate}</option>)}
+          </select>
+        </SearchField>}
         {tab === 'tax' && <>
-          <InputField label="월급여 이상 (천원)" name="salaryFrom" type="number" min={0} defaultValue={query.salaryFrom} />
-          <InputField label="월급여 미만 (천원)" name="salaryTo" type="number" min={0} defaultValue={query.salaryTo} />
+          <SearchField label="월급여 이상 (천원)">
+            <input name="salaryFrom" type="number" min={0} defaultValue={query.salaryFrom} className={searchInputClass} />
+          </SearchField>
+          <SearchField label="월급여 미만 (천원)">
+            <input name="salaryTo" type="number" min={0} defaultValue={query.salaryTo} className={searchInputClass} />
+          </SearchField>
         </>}
       </form>
+    </div>
+    <div className="mt-3 min-w-0 space-y-2">
       {tab !== 'insurance' && <ErrorNotice error={versionError} />}
       <ErrorNotice error={status?.error} />
       <MasterDetail wideMaster master={<>
@@ -159,6 +186,6 @@ export default function Withholding() {
           {value.formulas.map((formula) => <li key={formula}>{formula}</li>)}
         </ul>}
       </>}><Preview /></MasterDetail>
-    </Tabs>
+    </div>
   </>
 }

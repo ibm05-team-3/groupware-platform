@@ -36,6 +36,9 @@ dependencies {
     // 서비스 간 비동기: 퇴사 시 멤버십 해제 요청 (EmployeeResignedPublisher)
     implementation 'org.springframework.boot:spring-boot-starter-kafka'
     implementation 'com.google.protobuf:protobuf-java'
+    // 직원 사진 오브젝트 스토리지 (배포 AWS S3·개발 Garage). 결재 서비스와 같은 SDK·버전
+    implementation platform('software.amazon.awssdk:bom:2.59.11')
+    implementation 'software.amazon.awssdk:s3'
 
     // 로컬 개발용: 코드 저장 → VS Code 자동 컴파일(bin/main) → 클래스가 바뀌면 백엔드 자동 재시작. jar·운영 배포에는 들어가지 않음
     // 의존성(이 파일)이 바뀐 경우는 자동 재시작으로 새 jar 를 못 읽는다 → Java: Reload Projects 후 F5 로 다시 실행

@@ -1,8 +1,4 @@
 
-.payslip-admin-list .ag-row.row-current .ag-cell {
-  background-color: color-mix(in srgb, var(--color-check) 11%, var(--color-white));
-}
-
 @page payslip {
   size: A4;
   margin: 0;

@@ -26,6 +26,16 @@ auth:
   access-token-issuer: user-service
   access-token-public: ${JWT_SECRET:-----BEGIN PUBLIC KEY-----MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7wOxzOM9xtHw9RvbS19kvJeoioQxiI9vA5BfCEUAkO4bzjy+ODGws6oL7Vv6Dv0YXGdwLqmIkrn6RKujHYoH7g==-----END PUBLIC KEY-----}
 
+# 직원 사진 저장소: bucket 이 있으면 S3(배포 AWS S3·개발 Garage), 없으면 hr.storage.dir 폴더(로컬). 키 = {tenant_id}/profile/{UUID}.확장자
+# access-key·secret-key 를 비우면 AWS 기본 자격증명(서버 IAM 역할 등)을 쓴다. endpoint 는 Garage 같은 S3 호환 서버일 때만
+hr:
+  storage:
+    bucket: ${HR_STORAGE_BUCKET:}
+    region: ${HR_STORAGE_REGION:ap-northeast-2}
+    endpoint: ${HR_STORAGE_ENDPOINT:}
+    access-key: ${HR_STORAGE_ACCESS_KEY:}
+    secret-key: ${HR_STORAGE_SECRET_KEY:}
+
 # 서비스 등록 (다른 서비스와 같은 형식). 배포는 EUREKA_URL 로 주소를 넣는다
 eureka:
   client:
@@ -100,7 +110,7 @@ hr:
   # 로컬 고정 로그인 회원(가상 id) — 토큰이 없는 로컬에서 즐겨찾기 등 회원별 API 용. 운영에는 넣지 않는다
   user:
     fixed-id: 00000000-0000-0000-0000-000000000011
-  # 직원 사진 저장 폴더 (build/ 아래라 git 에 안 들어감). 오브젝트 스토리지 확정 전 임시
+  # 직원 사진 저장 폴더 (build/ 아래라 git 에 안 들어감). 로컬은 S3 버킷 없이 이 폴더에 저장
   storage:
     dir: build/storage
 

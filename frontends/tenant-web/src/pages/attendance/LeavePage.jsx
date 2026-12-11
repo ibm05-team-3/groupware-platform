@@ -21,7 +21,7 @@ export default function LeavePage() {
       </div>
 
       <h2 className="mb-2 font-bold">사용 내역</h2>
-      <table className="w-full overflow-hidden rounded-lg border border-line text-left">
+      <div className="overflow-hidden rounded-lg border border-line"><table className="w-full text-left">
         <thead className="bg-label text-xs text-tool">
           <tr><th className="px-4 py-2">기간</th><th>유형</th><th className="pr-4 text-right">일수</th></tr>
         </thead>
@@ -35,7 +35,7 @@ export default function LeavePage() {
           ))}
           {!b.history.length && <tr><td colSpan={3} className="px-4 py-8 text-center text-tool">사용 내역이 없습니다.</td></tr>}
         </tbody>
-      </table>
+      </table></div>
       <p className="mt-2 text-xs text-tool">병가·경조사는 내역에만 표시되고 연차에서 차감되지 않습니다. 휴가 신청은 전자결재에서 합니다.</p>
     </div>
   )

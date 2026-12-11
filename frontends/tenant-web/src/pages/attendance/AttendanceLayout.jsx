@@ -1,4 +1,4 @@
-/** 근태 관리 영역 공통 레이아웃. 스타일은 index.css 의 side-menu 를 쓴다(멤버쉽과 같음). */
+/** 근태 관리 영역 공통 레이아웃. 스타일은 index.css 의 side-menu 를 쓴다(멤버십과 같음). */
 import { NavLink, Outlet } from 'react-router'
 
 const MENUS = [

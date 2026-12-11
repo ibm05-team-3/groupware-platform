@@ -2,6 +2,7 @@ package com.goodlifecoder.groupware.calendar;
 
 import com.goodlifecoder.groupware.attendancerecord.AttendanceRecord;
 import com.goodlifecoder.groupware.attendancerecord.RecordRepository;
+import com.goodlifecoder.groupware.attendancerecord.Status;
 import com.goodlifecoder.groupware.common.client.HrClient;
 import com.goodlifecoder.groupware.holiday.CompanyHoliday;
 import com.goodlifecoder.groupware.holiday.HolidayRepository;
@@ -84,6 +85,13 @@ public class CalendarService {
             result.add(new EmpMonth(e.id(), e.name(), e.departmentName(), days));
         }
         return result;
+    }
+    public List<EmpDay> findAllByStatus (UUID tenantId, YearMonth month, Status status){
+        return findAllByMonth(tenantId, month).stream()
+                .flatMap(e -> e.days().stream().filter(d -> d.status() == status)
+                        .map(d -> new EmpDay(e.empId(), e.name(), e.departmentName(), d.date(), d.status(),d.clockInAt(),d.clockOutAt())))
+                .toList();
+
     }
 
 }

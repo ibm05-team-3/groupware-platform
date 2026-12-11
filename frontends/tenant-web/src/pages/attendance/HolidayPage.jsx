@@ -36,28 +36,28 @@ export default function HolidayPage() {
   return (
     <div>
       <PageHead title="휴일 관리" desc="공휴일과 회사 휴일을 등록합니다. 등록된 날은 근태 달력에 휴일로 표시됩니다.">
-        <select className={input} value={year} onChange={(e) => setYear(Number(e.target.value))}>
+        <div className="flex gap-2"><select className={`${input} pr-6`} value={year} onChange={(e) => setYear(Number(e.target.value))}>
           {[NOW - 1, NOW, NOW + 1].map((y) => <option key={y} value={y}>{y}년</option>)}
         </select>
-        <button type="button" className="rounded border border-line bg-white px-3 py-1.5 hover:bg-label" onClick={importPublic}>공휴일 불러오기</button>
+        <button type="button" className="rounded border border-line bg-white px-3 py-1.5 hover:bg-label" onClick={importPublic}>공휴일 불러오기</button></div>
       </PageHead>
 
       <div className="mb-4 flex flex-wrap items-end gap-2 rounded-lg border border-line bg-label px-4 py-3">
         <label className="grid gap-1">날짜<input type="date" className={input} value={form.date} onChange={set('date')} /></label>
         <label className="grid gap-1">이름<input className={input} value={form.name} onChange={set('name')} placeholder="예) 창립기념일" maxLength={50} /></label>
         <label className="grid gap-1">구분
-          <select className={input} value={form.type} onChange={set('type')}>
+          <select className={`${input} pr-6`} value={form.type} onChange={set('type')}>
             {Object.entries(HOLIDAY_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
-        <button type="button" disabled={!form.date || !form.name.trim()} className="rounded bg-brand px-4 py-1.5 text-white disabled:opacity-40" onClick={add}>추가</button>
+        <button type="button" disabled={!form.date || !form.name.trim()} className="rounded border border-brand bg-brand px-4 py-1.5 text-white disabled:opacity-40" onClick={add}>추가</button>
         {saveError && <span className="text-red-500">{saveError}</span>}
       </div>
 
       {notice && <p className="mb-3 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700">{notice}</p>}
 
       {!rows ? <Loading error={error} /> : (
-        <table className="w-full overflow-hidden rounded-lg border border-line text-left">
+        <div className="overflow-hidden rounded-lg border border-line"><table className="w-full text-left">
           <thead className="bg-label text-xs text-tool">
             <tr><th className="px-4 py-2">날짜</th><th>요일</th><th>이름</th><th>구분</th></tr>
           </thead>
@@ -72,7 +72,7 @@ export default function HolidayPage() {
             ))}
             {!rows.length && <tr><td colSpan={4} className="px-4 py-8 text-center text-tool">등록된 휴일이 없습니다.</td></tr>}
           </tbody>
-        </table>
+        </table></div>
       )}
     </div>
   )
