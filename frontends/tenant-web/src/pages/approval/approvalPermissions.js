@@ -10,10 +10,18 @@ const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
 /** 전체 문서 탭을 여는 권한 (서버 PERM_READ_ALL_DOCUMENTS 와 같다) */
 export const PERM_READ_ALL_DOCUMENTS = 'approval:readAllDocuments'
-/** 회사 공용 결재선을 만드는 권한 (서버 PERM_MANAGE_COMMON_LINE 과 같다) */
-export const PERM_MANAGE_COMMON_LINE = 'approval:manage'
-/** 양식 관리 화면을 여는 권한 (양식 생성·수정·상태 전환 API 권한과 같다) */
-export const PERM_MANAGE_FORMS = 'approval:manage'
+/** 회사 공용 결재선 생성·수정·삭제. 서버 API 권한과 같다. */
+export const PERM_CREATE_LINE = 'approval:createLine'
+export const PERM_UPDATE_LINE = 'approval:updateLine'
+export const PERM_DELETE_LINE = 'approval:deleteLine'
+/** 양식 관리 화면. 직원용 조회(listForms, getForm)는 넣지 않는다. */
+export const FORM_ADMIN_PERMISSIONS = [
+  'approval:listTemplates',
+  'approval:importTemplates',
+  'approval:createForm',
+  'approval:updateForm',
+  'approval:changeStatus',
+]
 
 /** 권한 목록이 요구 권한을 갖는지 본다. 목록을 읽지 못했으면 false 다. */
 export function hasApprovalPermission(permissions, required) {
@@ -55,7 +63,9 @@ export function useApprovalPermissions() {
   return {
     ready: state.ready,
     canReadAllDocuments: hasApprovalPermission(state.permissions, PERM_READ_ALL_DOCUMENTS),
-    canManageCommonLine: hasApprovalPermission(state.permissions, PERM_MANAGE_COMMON_LINE),
-    canManageForms: hasApprovalPermission(state.permissions, PERM_MANAGE_FORMS),
+    canCreateCommonLine: hasApprovalPermission(state.permissions, PERM_CREATE_LINE),
+    canUpdateCommonLine: hasApprovalPermission(state.permissions, PERM_UPDATE_LINE),
+    canDeleteCommonLine: hasApprovalPermission(state.permissions, PERM_DELETE_LINE),
+    canManageForms: FORM_ADMIN_PERMISSIONS.some((permission) => hasApprovalPermission(state.permissions, permission)),
   }
 }

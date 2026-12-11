@@ -33,8 +33,7 @@ public class TenantRoleAssignmentService {
             "hr_approver",
             "payroll_drafter",
             "payroll_approver",
-            "attendance_drafter",
-            "attendance_approver",
+            "attendance_manager",
             "approval_manager",
             "approval_auditor");
 

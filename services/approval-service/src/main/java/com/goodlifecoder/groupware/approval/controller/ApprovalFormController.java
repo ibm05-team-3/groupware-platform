@@ -31,10 +31,9 @@ import java.util.List;
 /**
  * 결재 양식 관리 REST API 컨트롤러.
  *
- * 권한 매핑 (docs/서비스-공통-규칙.md 준수):
- * - 조회(GET): hr:getMyEmployee (직원) 또는 approval:manage
- * - 생성/수정/상태전환(POST/PUT/PATCH): approval:manage
- * - 기본 양식 목록 조회·불러오기: approval:manage
+ * 권한 매핑 (docs/서비스-공통-규칙.md 준수, 서비스명:API명):
+ * - 조회: hr:getMyEmployee (직원) 또는 해당 API 권한
+ * - 생성·수정·상태 전환·기본 양식: API마다 하나의 권한
  */
 @RestController
 @RequestMapping("/approval/forms")
@@ -51,7 +50,7 @@ public class ApprovalFormController {
      * - 직원 결재 작성 화면: ?useYn=Y 로 활성 양식만 조회
      */
     @GetMapping
-    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee') or @perm.has(authentication, 'approval:manage')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee') or @perm.has(authentication, 'approval:listForms')")
     public List<ApprovalFormSummaryResponse> listForms(
             @RequestParam(name = "useYn", required = false) String useYn
     ) {
@@ -61,7 +60,7 @@ public class ApprovalFormController {
 
     /** 불러올 수 있는 기본 양식 목록. 이미 같은 코드의 양식이 있으면 alreadyAdded=true. */
     @GetMapping("/templates")
-    @PreAuthorize("@perm.has(authentication, 'approval:manage')")
+    @PreAuthorize("@perm.has(authentication, 'approval:listTemplates')")
     public List<ApprovalFormTemplateResponse> listTemplates() {
         Principal principal = currentTenantUser.require();
         return templateService.listTemplates(principal.tenantId());
@@ -69,7 +68,7 @@ public class ApprovalFormController {
 
     /** 고른 기본 양식만 이 테넌트의 양식으로 만든다. 이미 있는 코드는 건너뛴다. */
     @PostMapping("/templates/import")
-    @PreAuthorize("@perm.has(authentication, 'approval:manage')")
+    @PreAuthorize("@perm.has(authentication, 'approval:importTemplates')")
     public ApprovalFormTemplateImportResponse importTemplates(
             @Valid @RequestBody ApprovalFormTemplateImportRequest request
     ) {
@@ -79,7 +78,7 @@ public class ApprovalFormController {
 
     /** 양식 상세 조회 (입력 필드 전체 포함). */
     @GetMapping("/{formId}")
-    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee') or @perm.has(authentication, 'approval:manage')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee') or @perm.has(authentication, 'approval:getForm')")
     public ApprovalFormDetailResponse getForm(@PathVariable("formId") Long formId) {
         Principal principal = currentTenantUser.require();
         return formService.getForm(principal.tenantId(), formId);
@@ -87,7 +86,7 @@ public class ApprovalFormController {
 
     /** 새 양식 및 입력 필드 생성 (201 Created). */
     @PostMapping
-    @PreAuthorize("@perm.has(authentication, 'approval:manage')")
+    @PreAuthorize("@perm.has(authentication, 'approval:createForm')")
     public ResponseEntity<ApprovalFormDetailResponse> createForm(
             @Valid @RequestBody ApprovalFormUpsertRequest request
     ) {
@@ -100,7 +99,7 @@ public class ApprovalFormController {
 
     /** 기존 양식 정보 및 입력 필드 수정 (200 OK). */
     @PutMapping("/{formId}")
-    @PreAuthorize("@perm.has(authentication, 'approval:manage')")
+    @PreAuthorize("@perm.has(authentication, 'approval:updateForm')")
     public ApprovalFormDetailResponse updateForm(
             @PathVariable("formId") Long formId,
             @Valid @RequestBody ApprovalFormUpsertRequest request
@@ -111,7 +110,7 @@ public class ApprovalFormController {
 
     /** 양식 사용('Y') / 미사용('N') 상태 전환 (200 OK). */
     @PatchMapping("/{formId}/status")
-    @PreAuthorize("@perm.has(authentication, 'approval:manage')")
+    @PreAuthorize("@perm.has(authentication, 'approval:changeStatus')")
     public ApprovalFormDetailResponse changeStatus(
             @PathVariable("formId") Long formId,
             @Valid @RequestBody ApprovalFormStatusRequest request
