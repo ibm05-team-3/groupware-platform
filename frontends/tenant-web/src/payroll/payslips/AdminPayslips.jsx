@@ -209,7 +209,7 @@ function AdminPayslipList({ initialMonth, initialRunType }) {
     </form>
     {!loading && <ErrorNotice error={response.error} className="mt-3" />}
     <SendOutcome outcome={outcome} onClose={() => setOutcome(null)} />
-    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="grid items-start gap-3 grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="min-w-0">
         <SectionHeader title="급여 명세서 목록" count={number(loading ? 0 : result?.totalElements ?? 0)} note={(result?.totalPages > 1 || !!rows.length) && <div role="status" className="ml-2 flex flex-wrap items-center gap-2">
           {result?.totalPages > 1 && <span className="text-xs text-tool">현재 페이지</span>}
@@ -225,7 +225,7 @@ function AdminPayslipList({ initialMonth, initialRunType }) {
             아직 발급된 명세서가 없어요.
             <Link to={runTypeConfig(emptyRun.run.runType ?? query.runType).path + '/' + emptyRun.run.runId} className="font-semibold text-brand underline">정산 화면으로</Link>
           </p>}
-          <Grid label="급여 명세서 목록" rows={gridRows} columns={columns} loading={loading}
+          <Grid label="급여 명세서 목록" rows={gridRows} columns={columns} loading={loading} height="calc(100vh - 290px)"
             rowClassRules={previewRowClass}
             onRowClicked={({ data, event }) => { if (data && !event.target.closest('input, button')) setCurrent(data.payslipId) }} />
           {result?.totalPages > 1 && <div className="flex items-center justify-end gap-2">

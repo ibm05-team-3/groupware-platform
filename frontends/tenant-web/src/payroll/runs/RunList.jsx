@@ -138,7 +138,7 @@ export default function RunList({ runType = 'REGULAR' }) {
     <SectionHeader title={config.listTitle} count={number(loading ? 0 : result?.totalElements ?? 0)}>
       <ToolButton icon="plus" onClick={() => setCreating(true)}>{config.createLabel}</ToolButton>
     </SectionHeader>
-    <Grid label={config.listTitle} rows={rows ?? []} columns={listColumns(config)} loading={loading}
+    <Grid label={config.listTitle} rows={rows ?? []} columns={listColumns(config)} loading={loading} height="calc(100vh - 290px)"
       onRowClicked={({ data, event }) => { if (data && !event.target.closest('a')) go(data.runId) }} />
     {result?.totalPages > 1 && <div className="mt-3 flex items-center justify-end gap-2">
       <Button disabled={loading || page === 0} onClick={() => selectPage(page - 1)}>이전</Button>

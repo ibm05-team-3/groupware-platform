@@ -242,7 +242,7 @@ export default function Structures() {
     </form>
     <ErrorNotice error={listingError} className="mt-3" />
     <Toast persistent={message?.persistent} onClose={() => setMessage(null)}>{message?.text}</Toast>
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div className="grid items-start gap-4 grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div className="min-w-0">
         <SectionHeader title="체계정보" count={visible.length}>
           <ToolButton icon="plus" disabled={busy || !listLoaded} onClick={() => open(null)}>신규</ToolButton>
@@ -250,7 +250,7 @@ export default function Structures() {
           <ToolButton icon="minus" disabled={busy || draft?.id == null} onClick={() => setModal('delete')}>삭제</ToolButton>
         </SectionHeader>
         {companyEmpty && <p role="status" className="mb-1.5 border border-line bg-label p-3">급여 체계가 없어요.</p>}
-        <Grid label="급여 체계 목록" rows={visible.map((row) => ({ ...row, current: row.id === selected }))} columns={listColumns}
+        <Grid label="급여 체계 목록" rows={visible.map((row) => ({ ...row, current: row.id === selected }))} columns={listColumns} height="calc(100vh - 290px)"
           getRowId={getId} rowClassRules={{ 'row-current': ({ data }) => data.current }} onRowClicked={({ data }) => open(data.id)} />
       </div>
       <div className="min-w-0">

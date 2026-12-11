@@ -106,14 +106,15 @@ function useGridHeight(wrapper, contentHeight, scroll) {
  * [그리드] 급여 행·열과 합계를 인사관리 DataGrid 에 넘긴다.
  * @param {object} props AG Grid 옵션 및 label·rows·columns·totals
  */
-export function Grid({ label, rows, columns, totals, ref, ...props }) {
+export function Grid({ label, rows, columns, totals, ref, height: fixedHeight, ...props }) {
   const wrapper = useRef(null)
   useGridStateStyle()
   const columnDefs = useMemo(() => columns.map(sizeColumn), [columns])
   const grouped = columns.some((column) => column.children)
   const chrome = 34 + (grouped ? 34 : 0) + (rows.length && totals ? 32 : 0) + 2
   const contentHeight = chrome + Math.max(rows.length, 2) * 32
-  const height = useGridHeight(wrapper, contentHeight, rows.length > 12)
+  const measured = useGridHeight(wrapper, contentHeight, fixedHeight == null && rows.length > 12)
+  const height = fixedHeight ?? measured
   return (
     <section ref={wrapper} aria-label={label} className="payroll-grid min-w-0">
       <DataGrid
