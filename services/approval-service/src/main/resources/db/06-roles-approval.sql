@@ -4,7 +4,7 @@
  * 작성자: 문경완
  */
 -- user-service DB에서 수동 실행. approval 기동 때 실행하지 않는다.
--- 순서: user-service → hr-service → 이 파일. 다른 서비스 권한을 보존하는 더하기 방식.
+-- 순서: user-service → hr-service → 이 파일.
 -- 일반 기안·결재는 직원 권한(hr:getMyEmployee)만으로 된다. 결재자는 역할이 아니라 문서마다 결재선에 지정된 사람이다.
 -- approval_manager : 양식·결재선 API 를 서비스명:API명 으로 하나씩 가진다.
 -- approval_auditor : 전체 문서함·첨부 열람 (approval:readAllDocuments). 양식·결재선을 바꿀 수 없다.
