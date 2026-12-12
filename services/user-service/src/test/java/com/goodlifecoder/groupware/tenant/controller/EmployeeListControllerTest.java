@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 
 import com.goodlifecoder.groupware.security.http.CurrentSessionUser;
 import com.goodlifecoder.groupware.security.http.CurrentSessionUser.Principal;
+import com.goodlifecoder.groupware.security.jwt.AccessTokenProvider;
+import com.goodlifecoder.groupware.security.jwt.AccessTokenProvider.VerifiedAccessToken;
 import com.goodlifecoder.groupware.security.session.LoginEntrance;
 import com.goodlifecoder.groupware.tenant.service.EmployeeListService;
 import com.goodlifecoder.groupware.tenant.service.EmployeeListService.ForbiddenException;
@@ -29,7 +31,9 @@ class EmployeeListControllerTest {
 
     private final CurrentSessionUser currentSessionUser = mock(CurrentSessionUser.class);
     private final EmployeeListService employeeListService = mock(EmployeeListService.class);
-    private final EmployeeListController controller = new EmployeeListController(currentSessionUser, employeeListService);
+    private final AccessTokenProvider accessTokenProvider = mock(AccessTokenProvider.class);
+    private final EmployeeListController controller = new EmployeeListController(
+            currentSessionUser, employeeListService, accessTokenProvider);
 
     @Test
     void requiresABearerSession() {
@@ -47,6 +51,23 @@ class EmployeeListControllerTest {
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
+    void acceptsABearerTokenWhenTheSessionIsMissing() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer token");
+        when(currentSessionUser.principal(request)).thenReturn(Optional.empty());
+        when(accessTokenProvider.verify("token")).thenReturn(Optional.of(
+                new VerifiedAccessToken(CALLER_ID, PERMISSIONS, TENANT_ID)));
+        byte[] body = "{\"content\":[]}".getBytes(StandardCharsets.UTF_8);
+        when(employeeListService.list(CALLER_ID, TENANT_ID, PERMISSIONS, "Bearer token", 0))
+                .thenReturn(ResponseEntity.ok(body));
+
+        ResponseEntity<?> response = controller.list(request, 0);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(body);
     }
 
     @Test

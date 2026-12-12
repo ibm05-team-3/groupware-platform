@@ -1,0 +1,25 @@
+# 역할의 의미는 공통 검색으로 답하고, 메뉴 위치와 역할 보유자는 다른 도구에 둔다.
+name: permission_faq.search
+label: 권한 설명 찾기
+description: >-
+  역할이 무엇을 할 수 있고 없는지, 그 역할을 어떻게 부여하는지를 권한 FAQ로 답한다.
+  결재 운영, 결재 열람, 결재 승인, 급여 확정, 직원, 관리자처럼 역할의 의미와 가능·불가능을 물으면
+  이 도구 하나만 고른다. 검색어 query에는 역할 이름과 물어본 일을 질문 원문대로 넣는다.
+  사람 이름과 월은 필요 없다. 메뉴 위치나 화면 이동은 고르지 않는다.
+  그 역할을 가진 사람이 누구인지는 user.list_role_members 만 고른다.
+kind: python
+handler: app.tools.permission_faq:search
+permission: null
+requires_confirmation: false
+result_format: tool_result
+input_schema: {query: string}
+output_schema: {items: array, roleCode: string}
+examples:
+  - "결재 운영 역할이 뭐야?"
+  - "직원 역할만으로 문서를 승인할 수 있어?"
+  - "급여 확정은 어떤 역할이 해?"
+  - "직원 역할은 무엇을 할 수 있어?"
+  - "관리자한테 결재 운영이 포함돼?"
+  - "역할은 화면에서 언제 저장돼?"
+  - "설립자 관리자 역할은 뺄 수 있어?"
+  - "결재선에서 승인할 수 있는 역할이 뭐야?"

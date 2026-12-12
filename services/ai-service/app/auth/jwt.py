@@ -4,6 +4,7 @@ payroll-service처럼 prod는 PEM 내용만, dev는 명시한 로컬 공개 키 
 운영 모드에서 DEV_JWT_PUBLIC_KEY를 fallback으로 사용하지 않는다.
 """
 
+from dataclasses import dataclass
 from uuid import UUID
 
 import jwt
@@ -11,9 +12,20 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import Request
 
-from app.auth.context import RunContext
+from app.auth.context import PlatformContext, RunContext
 from app.config import Settings
 from app.errors import Problem
+
+
+@dataclass(frozen=True)
+class VerifiedToken:
+    """서명과 클레임이 확인된 토큰. 회사 행 조건은 여기서 만들지 않는다."""
+
+    scope: str
+    user_id: UUID
+    tenant_id: UUID | None
+    permissions: set[str]
+    authorization: str
 
 
 class Authenticator:
@@ -35,8 +47,8 @@ class Authenticator:
             raise ValueError("JWT에는 ES256 P-256 공개 키가 필요합니다.")
         self.key, self.issuer, self.key_id = key, settings.jwt_issuer, settings.jwt_key_id
 
-    def authenticate(self, authorization: str | None, *, missing_tenant_status: int = 401) -> RunContext:
-        """Bearer → 검증된 주체. 무토큰/불량 클레임 401, tenant 이외의 정상 토큰 403."""
+    def verify(self, authorization: str | None, *, missing_tenant_status: int = 401) -> VerifiedToken:
+        """Bearer → 검증된 클레임. 무토큰·불량 클레임은 401. 범위별 거절은 호출부가 한다."""
         # 1) 헤더 원본은 보존하되 검증용 토큰만 분리한다. 쿠키·바디에서는 인증 값을 읽지 않는다.
         parts = authorization.split() if authorization else []
         try:
@@ -56,17 +68,30 @@ class Authenticator:
             if any(not isinstance(p, str) or not p.strip() for p in permissions):
                 raise ValueError
             user_id = UUID(claims["sub"])
-            if scope == 'tenant' and claims.get('tenant_id') is None:
-                raise Problem(missing_tenant_status, 'AUTHENTICATION_REQUIRED', '회사 인증 정보가 필요합니다.')
+            if scope == "tenant" and claims.get("tenant_id") is None:
+                raise Problem(missing_tenant_status, "AUTHENTICATION_REQUIRED", "회사 인증 정보가 필요합니다.")
             tenant_id = UUID(claims["tenant_id"]) if scope == "tenant" else None
             if scope != "tenant" and claims.get("tenant_id") is not None:
                 raise ValueError
         except (jwt.InvalidTokenError, ValueError, TypeError, KeyError, AttributeError):
             raise Problem(401, "AUTHENTICATION_REQUIRED", "인증이 필요합니다.") from None
-        # 3) 유효한 회사 밖 토큰은 인증 실패와 구별하되 회사 데이터에는 접근시키지 않는다.
-        if scope != "tenant":
+        assert authorization is not None
+        return VerifiedToken(scope, user_id, tenant_id, set(permissions), authorization)
+
+    def authenticate(self, authorization: str | None, *, missing_tenant_status: int = 401) -> RunContext:
+        """Bearer → 회사 주체. 무토큰/불량 클레임 401, tenant 이외의 정상 토큰 403."""
+        token = self.verify(authorization, missing_tenant_status=missing_tenant_status)
+        # 유효한 회사 밖 토큰은 인증 실패와 구별하되 회사 데이터에는 접근시키지 않는다.
+        if token.scope != "tenant" or token.tenant_id is None:
             raise Problem(403, "ACCESS_DENIED", "접근 권한이 없습니다.")
-        return RunContext(tenant_id, user_id, set(permissions), authorization)
+        return RunContext(token.tenant_id, token.user_id, set(token.permissions), token.authorization)
+
+    def authenticate_platform(self, authorization: str | None) -> PlatformContext:
+        """Bearer → 본사 주체. tenant·account 토큰은 403. 권한 이름은 각 API가 검사한다."""
+        token = self.verify(authorization)
+        if token.scope != "platform":
+            raise Problem(403, "ACCESS_DENIED", "접근 권한이 없습니다.")
+        return PlatformContext(token.user_id, set(token.permissions), token.authorization)
 
 
 def require_context(request: Request) -> RunContext:

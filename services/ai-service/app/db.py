@@ -11,6 +11,7 @@ from fastapi import Request
 from sqlalchemy import (
     BigInteger, Column, DateTime, Integer, MetaData, SmallInteger, String, Table, Text,
 )
+from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -63,6 +64,24 @@ confirmations = Table(
     Column("tool_name", String(100)), Column("arguments", JSONB), Column("preview", JSONB),
     Column("status", String(20)), Column("expires_at", DateTime(timezone=True)),
     Column("decided_at", DateTime(timezone=True)),
+)
+knowledge_documents = Table(
+    "ai_knowledge_documents", metadata, Column("id", BigInteger, primary_key=True),
+    *_identity_columns(), Column("knowledge_key", String(100)), Column("title", String(255)),
+    Column("source_key", String(255)), Column("doc_version", Integer), Column("uploaded_by", UUID),
+    Column("use_yn", String(1)), Column("updated_at", DateTime(timezone=True)),
+    Column("file_name", String(255)), Column("status", String(20)), Column("note", String(500)),
+    Column("body", Text), Column("shared", String(1)),
+)
+permission_faq_chunks = Table(
+    "ai_permission_faq_chunks", metadata, Column("id", BigInteger, primary_key=True),
+    *_identity_columns(), Column("document_id", BigInteger), Column("chunk_no", Integer),
+    Column("heading", String(255)), Column("content", Text),
+)
+knowledge_chunks = Table(
+    "ai_knowledge_chunks", metadata, Column("id", BigInteger, primary_key=True),
+    *_identity_columns(), Column("document_id", BigInteger), Column("chunk_no", Integer),
+    Column("heading", String(255)), Column("content", Text), Column("embedding", Vector(768)),
 )
 
 

@@ -18,6 +18,16 @@ if TYPE_CHECKING:
     from app.registry.schemas import AgentDefinition
 
 
+def allows(permissions: set[str], permission: str | None) -> bool:
+    """토큰 권한 집합 → 정확한 권한 또는 같은 서비스의 :* . None 은 통과한다."""
+    if permission is None:
+        return True
+    service, separator, api = permission.partition(":")
+    return bool(service and separator and api and service != "*" and (
+        permission in permissions or f"{service}:*" in permissions
+    ))
+
+
 class TraceSink(Protocol):
     """엔진이 의존하는 기록 약속. 구현은 app.trace가 DB에 마스킹한 입출력을 저장한다."""
 
@@ -77,9 +87,17 @@ class RunContext:
 
     def has_permission(self, permission: str | None) -> bool:
         """Dispatcher/도구 → 토큰의 정확한 권한 또는 같은 서비스의 :*만 검사한다."""
-        if permission is None:
-            return True
-        service, separator, api = permission.partition(":")
-        return bool(service and separator and api and service != "*" and (
-            permission in self.permissions or f"{service}:*" in self.permissions
-        ))
+        return allows(self.permissions, permission)
+
+
+@dataclass
+class PlatformContext:
+    """본사 토큰. tenant_id 가 없고 회사 데이터 조건으로 쓰지 않는다."""
+
+    user_id: UUID
+    permissions: set[str]
+    authorization: str = field(repr=False)
+
+    def has_permission(self, permission: str | None) -> bool:
+        """본사 API → 토큰의 정확한 권한 또는 같은 서비스의 :*만 검사한다."""
+        return allows(self.permissions, permission)

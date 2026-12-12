@@ -80,3 +80,19 @@ def test_permission_wildcard():
     assert ctx.has_permission("payroll:viewPayslip")
     assert not ctx.has_permission("hr:viewEmployee")
     assert not ctx.has_permission("*:viewEmployee")
+
+
+def test_platform_token_is_not_a_tenant(token):
+    """본사 토큰은 회사 API에 못 들어가고, 회사 토큰은 본사 API에 못 들어간다."""
+    from app.errors import Problem
+
+    auth = Authenticator(Settings())
+    platform = token({"context": "platform", "tenant_id": None, "permissions": ["ai:*"]})
+    with pytest.raises(Problem) as denied:
+        auth.authenticate(platform)
+    assert denied.value.status == 403
+    ctx = auth.authenticate_platform(platform)
+    assert ctx.has_permission("ai:managePermissionFaq")
+    with pytest.raises(Problem) as tenant_denied:
+        auth.authenticate_platform(token())
+    assert tenant_denied.value.status == 403

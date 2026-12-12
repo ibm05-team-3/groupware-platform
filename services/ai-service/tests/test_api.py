@@ -59,6 +59,17 @@ def test_new_chat_routes_require_original_auth(client: TestClient, method: str, 
     assert response.json()["code"] == "AUTHENTICATION_REQUIRED"
 
 
+def test_permission_faq_rejects_tenant_token(client: TestClient, token) -> None:
+    """권한 FAQ는 본사 토큰과 ai:managePermissionFaq 가 있어야 한다. DB는 열지 않는다."""
+    assert client.get("/platform/permission-faq/documents").status_code == 401
+    tenant = client.get("/platform/permission-faq/documents", headers={"Authorization": token()})
+    assert tenant.status_code == 403
+    assert tenant.json()["code"] == "ACCESS_DENIED"
+    platform = token({"context": "platform", "tenant_id": None, "permissions": []})
+    denied = client.get("/platform/permission-faq/documents", headers={"Authorization": platform})
+    assert denied.status_code == 403
+
+
 def test_task_routes_to_menu(client: TestClient, token) -> None:
     response = client.post("/tasks", json={"message": "연차 메뉴가 어디 있나요"}, headers={'Authorization': token()})
     assert response.status_code == 200

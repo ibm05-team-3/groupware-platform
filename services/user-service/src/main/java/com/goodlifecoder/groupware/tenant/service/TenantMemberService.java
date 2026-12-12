@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +29,7 @@ public class TenantMemberService {
 
     static final String LIST_PERMISSION = "user:listTenantMemberships";
     private static final String SERVICE_WILDCARD = "user:*";
+    private static final Pattern ROLE_CODE = Pattern.compile("^[a-z][a-z0-9_]*$");
 
     private final UserTenantMembershipRepository memberships;
     private final UserTenantRoleRepository tenantRoles;
@@ -40,14 +42,22 @@ public class TenantMemberService {
         this.tenantRoles = tenantRoles;
     }
 
-    /**
-     * 토큰 테넌트의 가입자를 돌려준다.
-     * 호출자는 그 테넌트의 활성 소속이고 user:listTenantMemberships 가 있어야 한다.
-     * 이메일이 없으면 users.id 를 쓴다.
-     * root 와 역할 코드를 함께 돌려준다.
-     */
+    /** 역할 조건 없이 가입자를 돌려준다. 이메일이 없으면 users.id 를 쓴다. */
     @Transactional(readOnly = true)
     public List<TenantMemberResponse> list(UUID callerId, UUID tenantId, Collection<String> permissions) {
+        return list(callerId, tenantId, permissions, null);
+    }
+
+    /**
+     * 토큰 테넌트의 가입자를 돌려준다. roleCode 가 있으면 그 역할이 붙은 가입자만 남긴다.
+     * 호출자는 그 테넌트의 활성 소속이고 user:listTenantMemberships 가 있어야 한다.
+     * 역할 코드 형식이 아니면 거절한다.
+     */
+    @Transactional(readOnly = true)
+    public List<TenantMemberResponse> list(
+            UUID callerId, UUID tenantId, Collection<String> permissions, String roleCode
+    ) {
+        String code = roleCode(roleCode);
         if (callerId == null || tenantId == null || !allowed(permissions)) {
             throw new ForbiddenException();
         }
@@ -57,10 +67,27 @@ public class TenantMemberService {
                         && membership.getTenant().getStatus() == TenantStatus.ACTIVE)
                 .orElseThrow(ForbiddenException::new);
         Map<UUID, List<String>> rolesByUser = rolesByUser(tenantId);
-        return memberships.findWithUserByTenantId(tenantId).stream()
+        List<TenantMemberResponse> members = memberships.findWithUserByTenantId(tenantId).stream()
                 .map(membership -> label(membership, rolesByUser))
                 .filter(Objects::nonNull)
                 .toList();
+        if (code == null) {
+            return members;
+        }
+        return members.stream()
+                .filter(member -> member.roles().contains(code))
+                .toList();
+    }
+
+    /** 빈 값은 조건 없음. 소문자 역할 코드가 아니면 거절한다. */
+    private static String roleCode(String roleCode) {
+        if (roleCode == null || roleCode.isBlank()) {
+            return null;
+        }
+        if (!ROLE_CODE.matcher(roleCode).matches()) {
+            throw new InvalidRoleException();
+        }
+        return roleCode;
     }
 
     /** 이 테넌트의 역할을 가입자별로 모은다. 코드 순이다. */
@@ -110,5 +137,9 @@ public class TenantMemberService {
 
     /** 토큰에 tenant_id 가 없거나 user:listTenantMemberships 가 없거나 호출자가 활성 소속이 아니다. */
     public static class ForbiddenException extends RuntimeException {
+    }
+
+    /** 역할 코드가 소문자 식별자가 아니다. */
+    public static class InvalidRoleException extends RuntimeException {
     }
 }
