@@ -2,7 +2,7 @@
 # 이 파일은 kustomization 에 없다. Argo CD Sync 로 덮어쓰지 않는다.
 # postgres 는 PostgreSQL 17 과 pgvector 를 한 인스턴스에서 쓴다.
 # Kafka, Elasticsearch 는 이 Secret 을 읽지 않는다.
-# redis-password 를 빈 문자열로 두면 Redis AUTH 를 하지 않는다.
+# redis-password 가 비어 있으면 Redis 는 AUTH 를 하지 않는다. 값이 있으면 그 비밀번호로만 접속한다.
 apiVersion: v1
 kind: Secret
 metadata:
