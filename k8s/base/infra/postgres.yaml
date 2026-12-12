@@ -9,8 +9,14 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
 data:
   01-databases.sql: |
-    -- 빈 데이터베이스만 만든다. schema.sql 은 infra/schema-job.yaml 이 각 DB에 적용한다.
+    -- 빈 데이터베이스만 만든다. 테이블은 infra/schema-job.yaml 이 각 DB에 적용한다.
+    -- initdb 는 데이터 디스크가 비어 있는 첫 기동에서만 실행된다.
     CREATE DATABASE user_service;
+    CREATE DATABASE hr_service;
+    CREATE DATABASE attendance_service;
+    CREATE DATABASE payroll_service;
+    CREATE DATABASE approval_service;
+    CREATE DATABASE ai_service;
 ---
 apiVersion: v1
 kind: Service

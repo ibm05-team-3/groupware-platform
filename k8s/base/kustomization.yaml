@@ -20,6 +20,11 @@ resources:
   - platform/config-server.yaml
   - platform/api-gateway.yaml
   - platform/user-service.yaml
+  - platform/hr-service.yaml
+  - platform/attendance-service.yaml
+  - platform/payroll-service.yaml
+  - platform/approval-service.yaml
+  - platform/ai-service.yaml
   - platform/tenant-web.yaml
   - platform/platform-web.yaml
   - platform/ingress.yaml
@@ -34,6 +39,16 @@ images:
     newTag: latest
   - name: ghcr.io/ibm05-team-3/user-service
     newTag: latest
+  - name: ghcr.io/ibm05-team-3/hr-service
+    newTag: latest
+  - name: ghcr.io/ibm05-team-3/attendance-service
+    newTag: latest
+  - name: ghcr.io/ibm05-team-3/payroll-service
+    newTag: latest
+  - name: ghcr.io/ibm05-team-3/approval-service
+    newTag: latest
+  - name: ghcr.io/ibm05-team-3/ai-service
+    newTag: latest
   - name: ghcr.io/ibm05-team-3/tenant-web
     newTag: latest
   - name: ghcr.io/ibm05-team-3/platform-web
@@ -42,6 +57,22 @@ configMapGenerator:
   - name: groupware-schema
     files:
       - user.sql=../../services/user-service/src/main/resources/db/schema.sql
+      - user-roles.sql=../../services/user-service/src/main/resources/db/roles-invitation.sql
+      - user-roles-ai.sql=../../services/user-service/src/main/resources/db/roles-ai-permission-faq.sql
+      - hr.sql=../../services/hr-service/src/main/resources/db/schema-dev.sql
+      - hr-roles.sql=../../services/hr-service/src/main/resources/db/roles-invitation.sql
+      - attendance.sql=../../services/attendance-service/src/main/resources/db/schema.sql
+      - attendance-roles.sql=../../services/attendance-service/src/main/resources/db/roles-attendance-service.sql
+      - payroll.sql=../../services/payroll-service/src/main/resources/db/02-schema.sql
+      - payroll-tax.sql=../../services/payroll-service/src/main/resources/db/04-tax-table-2026-03-01.sql
+      - payroll-insurance.sql=../../services/payroll-service/src/main/resources/db/05-insurance-rates-2026-07.sql
+      - payroll-roles.sql=../../services/payroll-service/src/main/resources/db/roles-payroll-service.sql
+      - approval.sql=../../services/approval-service/src/main/resources/db/02-schema.sql
+      - approval-messenger.sql=../../services/approval-service/src/main/resources/db/04-schema-messenger.sql
+      - approval-messenger-link.sql=../../services/approval-service/src/main/resources/db/05-schema-messenger-link.sql
+      - approval-roles.sql=../../services/approval-service/src/main/resources/db/06-roles-approval.sql
+      - ai.sql=../../services/ai-service/db/02-schema.sql
+      - ai-faq.sql=../../services/ai-service/db/03-permission-faq.sql
     options:
       disableNameSuffixHash: true
       annotations:

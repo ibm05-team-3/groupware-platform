@@ -660,3 +660,10 @@ INSERT INTO payroll_tax_table_rows (effective_date, salary_from, salary_to, tax_
     ('2026-03-01', 9980, 10000, ARRAY[1503990,1428170,1198650,1168650,1138650,1108650,1078650,1048650,1018650,988650,958650]),
     ('2026-03-01', 10000, 10001, ARRAY[1507400,1431570,1200840,1170840,1140840,1110840,1080840,1050840,1020840,990840,960840])
 ON CONFLICT (effective_date, salary_from) DO NOTHING;
+
+-- 8세 이상 20세 이하 자녀 공제 (간이세액표 2026.3.1 시행분). 모든 회사 공통.
+INSERT INTO payroll_tax_child_deductions (effective_date, child_count, deduction, extra_per_child)
+VALUES
+    ('2026-03-01', 1, 20830, NULL),
+    ('2026-03-01', 2, 45830, 33330)
+ON CONFLICT (effective_date, child_count) DO NOTHING;
