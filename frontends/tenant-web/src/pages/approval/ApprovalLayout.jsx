@@ -8,41 +8,26 @@
  */
 
 import { NavLink, Outlet } from 'react-router'
-import { useApprovalPermissions } from './approvalPermissions'
-
-const MENUS = [
-    ['전자결재', [
-        ['/approvals/inbox', '결재함'],
-        ['/approvals/new', '새 결재 작성'],
-    ]],
-    ['관리', [
-        ['/approvals/lines', '결재선 관리'],
-        ['/approvals/forms', '양식 관리'],
-    ]],
-]
+import { sectionByKey, visibleGroups } from '../../menuAccess'
+import { useSessionPermissions } from '../../sessionPermissions'
 
 const menuClass = ({ isActive }) => (isActive ? 'menu-item active' : 'menu-item')
 
-/** 관리자 권한이 있어야 보이는 메뉴 */
-const FORMS_PATH = '/approvals/forms'
-
 function ApprovalLayout() {
-    const { canManageForms } = useApprovalPermissions()
-    // 권한이 없으면 양식 관리는 메뉴에 아예 넣지 않는다. 권한을 읽는 동안에도 보이지 않는다.
-    const menus = MENUS
-        .map(([group, items]) => [group, items.filter(([to]) => to !== FORMS_PATH || canManageForms)])
-        .filter(([, items]) => items.length > 0)
+    const { permissions } = useSessionPermissions()
+    // 권한이 없는 메뉴는 넣지 않는다. 권한을 읽는 동안에도 보이지 않는다.
+    const menus = visibleGroups(permissions, sectionByKey('approvals').groups)
 
     return (
         <div className="flex min-h-full flex-1">
             <aside className="side-menu">
                 <nav aria-label="전자결재 메뉴">
-                    {menus.map(([group, items]) => (
-                        <div key={group} className="menu-section">
-                            <div className="menu-group">{group}</div>
-                            {items.map(([to, label]) => (
-                                <NavLink key={to} to={to} className={menuClass}>
-                                    {label}
+                    {menus.map((group) => (
+                        <div key={group.label} className="menu-section">
+                            <div className="menu-group">{group.label}</div>
+                            {group.items.map((item) => (
+                                <NavLink key={item.to} to={item.to} className={menuClass}>
+                                    {item.label}
                                 </NavLink>
                             ))}
                         </div>

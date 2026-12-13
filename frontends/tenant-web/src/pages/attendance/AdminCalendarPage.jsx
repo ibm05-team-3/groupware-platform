@@ -1,5 +1,7 @@
 /** 관리자 근태 달력: 날짜별 상태 인원 집계, 날짜 클릭 시 직원별 출퇴근, 기록 수정 */
 import { useState } from 'react'
+import { allows } from '../../menuAccess'
+import { useSessionPermissions } from '../../sessionPermissions'
 import { STATUS, correctRecord, fetchAllMonth, useLoad } from './attendanceApi'
 import { Badge, Loading, MonthGrid, MonthNav, PageHead, hm, thisMonth } from './CalendarParts'
 
@@ -7,6 +9,8 @@ const ORDER = Object.keys(STATUS)
 const keyOf = (d) => (d?.leaveType ? 'LEAVE' : d?.record?.status)
 
 export default function AdminCalendarPage() {
+  const { permissions } = useSessionPermissions()
+  const canEdit = allows(permissions, 'attendance:editRecord')
   const [month, setMonth] = useState(thisMonth())
   const [dept, setDept] = useState('')
   const [picked, setPicked] = useState(null)
@@ -78,7 +82,7 @@ export default function AdminCalendarPage() {
                     <td>{hm(r.day?.record?.clockOutAt)}</td>
                     <td>{keyOf(r.day) ? <Badge status={keyOf(r.day)} /> : <span className="text-tool">-</span>}</td>
                     <td className="pr-3 text-right">
-                      {r.day?.record && (
+                      {canEdit && r.day?.record && (
                         <button type="button" className="rounded border border-line px-2 py-0.5 text-xs hover:bg-label" onClick={() => setEditing(r)}>수정</button>
                       )}
                     </td>

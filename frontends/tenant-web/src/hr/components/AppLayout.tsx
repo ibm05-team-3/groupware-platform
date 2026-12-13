@@ -1,45 +1,26 @@
 import { NavLink, Outlet } from 'react-router'
+import { sectionByKey, visibleGroups } from '../../menuAccess'
+import { useSessionPermissions } from '../../sessionPermissions'
 import { useFavorites } from '../hooks/useFavorites'
 import { confirmDiscard, hasUnsavedGrid } from '../grid/editableRows'
 import Icon from './Icon'
-
-/** 좌측 메뉴 (인사관리) */
-const MENU = [
-  {
-    group: '기초자료',
-    items: [
-      { to: '/hr/grades', label: '직급코드' },
-      { to: '/hr/positions', label: '직위코드' },
-      { to: '/hr/jobs', label: '직무코드' },
-      { to: '/hr/departments', label: '부서코드' },
-      { to: '/hr/common-codes', label: '공통코드' },
-    ],
-  },
-  { group: '조직관리', items: [{ to: '/hr/org-charts', label: '조직도' }] },
-  {
-    group: '인사정보관리',
-    items: [
-      { to: '/hr/employees', label: '인사정보' },
-      { to: '/hr/my-info', label: '내 인사정보' },
-    ],
-  },
-  { group: '발령관리', items: [{ to: '/hr/appointments', label: '발령등록' }] },
-]
 
 const TOP_MENU = ['근태관리', '인사관리', '예산관리', '회계관리']
 
 /** 좌측 메뉴. 팀 화면(tenant-web)에서는 팀 헤더 아래 이것만 쓴다 */
 export function SideMenu() {
-  // 제목 옆 ☆ 로 고른 화면을 메뉴 맨 위에 모은다 (고른 순서대로)
-  const allItems = MENU.flatMap((section) => section.items)
+  const { permissions } = useSessionPermissions()
+  const groups = visibleGroups(permissions, sectionByKey('hr')?.groups ?? [])
+  // 제목 옆 ☆ 로 고른 화면을 메뉴 맨 위에 모은다. 권한이 없는 화면은 빼 둔다.
+  const allItems = groups.flatMap((section) => section.items)
   const favoriteItems = useFavorites().flatMap((path) => allItems.filter((item) => item.to === path))
-  const menu = favoriteItems.length > 0 ? [{ group: '즐겨찾기', items: favoriteItems }, ...MENU] : MENU
+  const menu = favoriteItems.length > 0 ? [{ label: '즐겨찾기', items: favoriteItems }, ...groups] : groups
 
   return (
     <aside className="w-48 shrink-0 overflow-y-auto border-r border-line bg-[#f7f9fc] py-3">
       {menu.map((section) => (
-        <div key={section.group} className="mb-3">
-          <div className="px-4 py-1.5 text-[11px] font-bold tracking-wide text-ink/45">{section.group}</div>
+        <div key={section.label} className="mb-3">
+          <div className="px-4 py-1.5 text-[11px] font-bold tracking-wide text-ink/45">{section.label}</div>
           {section.items.map((item) => (
             <NavLink
               key={item.to}

@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router'
+import { headerMenus } from '../menuAccess'
+import { useSessionPermissions } from '../sessionPermissions'
 import { appUrl } from '../tenantHost'
-import { canSeeMembership } from '../tenantMenu'
 
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
-
-const MENUS = [
-  // 화면은 /hr 아래다. /members 는 인사정보로 보내는 예전 주소라 여기 두면 헤더가 꺼진다.
-  { to: '/hr', label: '인사관리' },
-  { to: '/payroll', label: '급여관리' },
-  { to: '/attendance', label: '근태관리' },
-  { to: '/approvals', label: '전자결재' },
-  { to: '/iam', label: '멤버십' },
-]
 
 /** 선택한 메뉴와 그 외 메뉴의 글자색과 배경을 가른다. */
 function linkClass(isActive) {
@@ -130,32 +122,10 @@ function TenantProfile() {
   )
 }
 
-/** 테넌트 서브도메인 상단 메뉴. 멤버십은 관리자 권한이 있을 때만 보여 준다. 프로필은 항상 둔다. */
+/** 테넌트 서브도메인 상단 메뉴. 하위 메뉴가 하나도 없으면 그 버튼은 숨긴다. 프로필은 항상 둔다. */
 function SubdomainHeader() {
-  const [showMembership, setShowMembership] = useState(false)
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    async function loadPermissions() {
-      try {
-        const response = await fetch(`${BACKEND_API_BASE_URL}/user-service/user/permissions`, {
-          credentials: 'include',
-          signal: controller.signal,
-        })
-        if (!response.ok) return
-        const body = await response.json().catch(() => null)
-        setShowMembership(canSeeMembership(body?.permissions))
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-      }
-    }
-
-    loadPermissions()
-    return () => controller.abort()
-  }, [])
-
-  const menus = showMembership ? MENUS : MENUS.filter((item) => item.to !== '/iam')
+  const { ready, permissions } = useSessionPermissions()
+  const menus = ready ? headerMenus(permissions) : []
 
   return (
       <header className="border-b border-line bg-label px-4 py-3 sm:px-8 md:px-12">

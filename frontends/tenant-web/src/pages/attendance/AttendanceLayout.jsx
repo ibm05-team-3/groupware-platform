@@ -1,23 +1,22 @@
 /** 근태 관리 영역 공통 레이아웃. 스타일은 index.css 의 side-menu 를 쓴다(멤버십과 같음). */
 import { NavLink, Outlet } from 'react-router'
-
-const MENUS = [
-  ['홈', [['/attendance/dashboard', '대시보드']]],
-  ['내 근태', [['/attendance/me', '내 근태 달력'], ['/attendance/leaves', '내 연차']]],
-  ['관리', [['/attendance/calendar', '근태 달력'], ['/attendance/holidays', '휴일 관리']]],
-]
+import { sectionByKey, visibleGroups } from '../../menuAccess'
+import { useSessionPermissions } from '../../sessionPermissions'
 
 const menuClass = ({ isActive }) => (isActive ? 'menu-item active' : 'menu-item')
 
 export default function AttendanceLayout() {
+  const { permissions } = useSessionPermissions()
+  const menus = visibleGroups(permissions, sectionByKey('attendance').groups)
+
   return (
     <div className="flex min-h-full flex-1">
       <aside className="side-menu">
         <nav aria-label="근태 메뉴">
-          {MENUS.map(([group, items]) => (
-            <div key={group} className="menu-section">
-              <div className="menu-group">{group}</div>
-              {items.map(([to, label]) => <NavLink key={to} to={to} className={menuClass}>{label}</NavLink>)}
+          {menus.map((group) => (
+            <div key={group.label} className="menu-section">
+              <div className="menu-group">{group.label}</div>
+              {group.items.map((item) => <NavLink key={item.to} to={item.to} className={menuClass}>{item.label}</NavLink>)}
             </div>
           ))}
         </nav>
