@@ -16,7 +16,7 @@ function AdminScreen({ sections = [], children }) {
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-white text-ink">
+    <div className="relative flex h-dvh overflow-hidden bg-white text-ink">
       <aside className="side-menu">
         <nav aria-label="관리자">
           {sections.map((section) => (

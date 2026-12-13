@@ -7,6 +7,8 @@ import ScreenPage from './pages/ScreenPage'
 import MonitoringPage from './features/dashboard/pages/MonitoringPage'
 import UsersPage from './pages/UsersPage'
 import CustomersPage from './pages/CustomersPage'
+import { PermissionFaqUploadPage } from './pages/CommonFilePage'
+import PayrollPlatformPage from './pages/PayrollPlatformPage'
 
 /** 관리자 사이드 메뉴와 그 메뉴가 여는 화면. */
 export const navigation = [
@@ -32,6 +34,21 @@ export const navigation = [
         label: '테넌트 관리',
         to: '/operations/customers',
         page: CustomersPage,
+      },
+    ],
+  },
+  {
+    label: '공통 자료',
+    items: [
+      {
+        label: '권한 FAQ 업로드',
+        to: '/files/permission-faq',
+        page: PermissionFaqUploadPage,
+      },
+      {
+        label: '급여 공통 기준',
+        to: '/files/payroll',
+        page: PayrollPlatformPage,
       },
     ],
   },
