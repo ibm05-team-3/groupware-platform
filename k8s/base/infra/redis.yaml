@@ -44,7 +44,19 @@ spec:
         - name: redis
           image: redis:8.10.2
           imagePullPolicy: IfNotPresent
-          args: ["--appendonly", "yes"]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: redis-password
+          command: ["sh", "-c"]
+          args:
+            - |
+              if [ -n "$REDIS_PASSWORD" ]; then
+                exec redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"
+              fi
+              exec redis-server --appendonly yes
           ports:
             - name: redis
               containerPort: 6379

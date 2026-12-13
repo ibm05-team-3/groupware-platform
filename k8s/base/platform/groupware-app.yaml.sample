@@ -1,6 +1,8 @@
 # 샘플만 커밋한다. 값을 채운 뒤 groupware-app.yaml 로 저장하고 클러스터에 적용한다.
 # 이 파일은 kustomization 에 없다. Argo CD Sync 로 덮어쓰지 않는다.
-# Config 저장소 YAML 의 ${NAVER_CLIENT_ID} 같은 자리가 이 값으로 채워진다.
+# user-service 는 JWT_SECRET, JWT_PRIVATE 를 읽는다. 게이트웨이와 다른 서비스는 JWT_PUBLIC_KEY 를 읽는다.
+# JWT_SECRET 과 JWT_PUBLIC_KEY 에는 같은 공개키 PEM 을 넣는다.
+# S3_* 는 직원 사진과 결재 첨부가 같이 쓰는 버킷이다. AWS 이면 S3_ENDPOINT 는 비운다.
 apiVersion: v1
 kind: Secret
 metadata:
@@ -14,14 +16,14 @@ stringData:
   NAVER_CLIENT_SECRET: ""
   GOOGLE_CLIENT_ID: ""
   GOOGLE_CLIENT_SECRET: ""
-  KAKAOPAY_SECRET_KEY: ""
-  KAKAOPAY_CID: ""
   MAIL_USERNAME: ""
   MAIL_APP_PASSWORD: ""
-  PORTONE_STORE_ID: ""
-  PORTONE_API_SECRET: ""
-  GEMINI_API_KEY: ""
-  USER_CRYPTO_KEY: ""
-  COMMUNITY_CRYPTO_KEY: ""
+  GOOGLE_API_KEY: ""
+  JWT_SECRET: ""
   JWT_PUBLIC_KEY: ""
-  JWT_PRIVATE_KEY: ""
+  JWT_PRIVATE: ""
+  S3_BUCKET: ""
+  S3_REGION: ap-northeast-2
+  S3_ENDPOINT: ""
+  S3_ACCESS_KEY: ""
+  S3_SECRET_KEY: ""
