@@ -2,6 +2,7 @@
 import { NavLink, Outlet } from 'react-router'
 
 const MENUS = [
+  ['홈', [['/attendance/dashboard', '대시보드']]],
   ['내 근태', [['/attendance/me', '내 근태 달력'], ['/attendance/leaves', '내 연차']]],
   ['관리', [['/attendance/calendar', '근태 달력'], ['/attendance/holidays', '휴일 관리']]],
 ]

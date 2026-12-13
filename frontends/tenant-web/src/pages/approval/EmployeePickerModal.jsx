@@ -214,7 +214,7 @@ function EmployeePickerModal({ target, approvers, references, onAddMany, onClose
                         type="search"
                         value={keywordInput}
                         onChange={(event) => setKeywordInput(event.target.value)}
-                        placeholder="이름 · 사번 검색"
+                        placeholder="이름 검색"
                         className="w-full shrink-0 rounded-lg border border-line px-2.5 py-2 text-sm outline-none focus:border-brand focus:ring-1 focus:ring-brand"
                     />
 

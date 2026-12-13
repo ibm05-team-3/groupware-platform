@@ -17,6 +17,7 @@ import {
   DOCUMENT_STATUS_META,
   formatDate,
 } from './approvalConstants'
+import { useApprovalPermissions } from './approvalPermissions'
 
 /** 결재함 탭 정의 */
 const BOX_TABS = [
@@ -24,10 +25,12 @@ const BOX_TABS = [
   { key: 'PENDING', label: '결재 대기함', countKey: 'pending' },
   { key: 'COMPLETED', label: '완료함', countKey: 'completed' },
   { key: 'REFERENCE', label: '참조함', countKey: 'reference' },
-  { key: 'ALL', label: '전체 문서 (관리자)', countKey: null },
+  { key: 'ALL', label: '전체 문서', countKey: null },
 ]
 
 const VALID_BOXES = new Set(BOX_TABS.map((tab) => tab.key))
+/** 관리자 권한이 있어야 보이는 탭 */
+const ADMIN_ONLY_BOX = 'ALL'
 const PAGE_SIZE = 20
 
 /** 목록 우측 '상태' 배지를 현재 탭 문맥에 맞게 결정한다. */
@@ -46,8 +49,15 @@ function ApprovalInboxPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
+  const { ready: permissionsReady, canReadAllDocuments } = useApprovalPermissions()
+
   const rawBox = (searchParams.get('box') || 'PENDING').toUpperCase()
-  const activeBox = VALID_BOXES.has(rawBox) ? rawBox : 'PENDING'
+  // 권한이 없으면 주소에 box=ALL 을 직접 넣어도 결재 대기함으로 돌려보낸다.
+  const activeBox =
+    VALID_BOXES.has(rawBox) && (rawBox !== ADMIN_ONLY_BOX || canReadAllDocuments) ? rawBox : 'PENDING'
+  // box=ALL 로 바로 들어오면 권한을 읽을 때까지 목록을 부르지 않는다. 부르면 관리자에게 대기함이 먼저 비친다.
+  const waitingForPermissions = rawBox === ADMIN_ONLY_BOX && !permissionsReady
+  const visibleTabs = BOX_TABS.filter((tab) => tab.key !== ADMIN_ONLY_BOX || canReadAllDocuments)
   const pageParam = Number(searchParams.get('page') || '0')
   const currentPage = Number.isInteger(pageParam) && pageParam >= 0 ? pageParam : 0
 
@@ -70,6 +80,7 @@ function ApprovalInboxPage() {
 
   /** 탭별 문서 건수와 현재 탭의 문서 목록을 조회한다. */
   useEffect(() => {
+    if (waitingForPermissions) return undefined
     const controller = new AbortController()
 
     async function load() {
@@ -95,7 +106,7 @@ function ApprovalInboxPage() {
 
     load()
     return () => controller.abort()
-  }, [activeBox, currentPage])
+  }, [activeBox, currentPage, waitingForPermissions])
 
   /** 탭 전환 시 페이지를 0으로 초기화한다. */
   function handleSelectBox(boxKey) {
@@ -125,7 +136,7 @@ function ApprovalInboxPage() {
 
       {/* 결재함 탭 바 */}
       <div className="flex flex-wrap items-center gap-1 border-b border-line">
-        {BOX_TABS.map((tab) => {
+        {visibleTabs.map((tab) => {
           const isActive = activeBox === tab.key
           const countValue = tab.countKey ? counts[tab.countKey] : null
           return (

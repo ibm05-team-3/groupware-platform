@@ -59,6 +59,7 @@ const SITEMAP = [
   {
     title: '근태관리',
     groups: [
+      { label: '홈', items: [['/attendance/dashboard', '대시보드']] },
       {
         label: '내 근태',
         items: [
@@ -83,6 +84,11 @@ const SITEMAP = [
         items: [
           ['/approvals/inbox', '결재함'],
           ['/approvals/new', '새 결재 작성'],
+        ],
+      },
+      {
+        label: '관리',
+        items: [
           ['/approvals/lines', '결재선 관리'],
           ['/approvals/forms', '양식 관리'],
         ],

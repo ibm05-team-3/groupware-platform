@@ -24,13 +24,13 @@ const MISSING_USER_LINK = '직원 목록에 계정 연결 정보가 없어 직�
  */
 const ASSIGNABLE_ROLES = [
   { code: 'tenant_admin', label: '관리자' },
+  { code: 'hr_drafter', label: '인사-초안' },
   { code: 'hr_approver', label: '인사-승인' },
+  { code: 'payroll_drafter', label: '급여-초안' },
   { code: 'payroll_approver', label: '급여-승인' },
   { code: 'attendance_manager', label: '근태-관리' },
-  { code: 'approval_approver', label: '결재-승인' },
-  { code: 'hr_drafter', label: '인사-초안' },
-  { code: 'payroll_drafter', label: '급여-초안' },
-  { code: 'approval_drafter', label: '결재-초안' },
+  { code: 'approval_manager', label: '결재-운영' },
+  { code: 'approval_auditor', label: '결재-열람' },
 ]
 
 const ROLES = [...ASSIGNABLE_ROLES, { code: MEMBER_ROLE, label: '직원' }]

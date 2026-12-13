@@ -1,7 +1,7 @@
 name: approval.go_drafts
 description: 임시저장한 결재 문서 목록 열기
 kind: shortcut
-permission: approval:readDocument
+permission: null
 shortcut: {title: "임시저장함", route: "/approvals/inbox?box=DRAFT"}
 routes: ["/approvals", "/approvals/**"]
 examples: ["임시저장함 보여줘", "저장해 둔 기안 열어줘"]

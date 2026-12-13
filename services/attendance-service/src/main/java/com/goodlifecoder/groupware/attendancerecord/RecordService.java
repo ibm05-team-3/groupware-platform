@@ -43,7 +43,7 @@ public class RecordService {
         OffsetDateTime scheduledInAt = today.atTime(wt.getStartTime()).atZone(KST).toOffsetDateTime();
         OffsetDateTime scheduledOutAt = today.atTime(wt.getEndTime()).atZone(KST).toOffsetDateTime();
         int grace = wt.getLateGraceMinutes();
-        boolean late = now.isAfter(scheduledInAt.plusMinutes(grace));
+        boolean late = !offDay(tenantId, today) && now.isAfter(scheduledInAt.plusMinutes(grace)); // 휴무·휴일 출근은 지각 판정 안 함
         int lateMinutes = late ? (int ) Duration.between(scheduledInAt,now ).toMinutes() : 0;
 
         Status status =late ? Status.LATE : Status.NORMAL;
@@ -68,7 +68,7 @@ public class RecordService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "오늘 출근 기록이 없습니다"));
         if (r.getClockOutAt() != null)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 퇴근했습니다");
-        Status status = now.isBefore(r.getScheduledOutAt())
+        Status status = !offDay(tenantId, r.getWorkDate()) && now.isBefore(r.getScheduledOutAt())
                 ? (r.getStatus() == Status.LATE ?  Status.LATE_AND_EARLY : Status.EARLY_LEAVE) : r.getStatus();
 
         WorkType wt = workTypes.findById(r.getWorkTypeId()).orElseThrow();  //점심시간 알려고
@@ -86,8 +86,9 @@ public class RecordService {
         OffsetDateTime in = req.clockInAt(), out = req.clockOutAt();
         if (!out.isAfter(in)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "퇴근이 출근보다 늦어야 합니다");
 
-        boolean late = in.isAfter(r.getScheduledInAt().plusMinutes(r.getLateGraceMinutes()));
-        boolean early = out.isBefore(r.getScheduledOutAt());
+        boolean off = offDay(tenantId, r.getWorkDate());
+        boolean late = !off && in.isAfter(r.getScheduledInAt().plusMinutes(r.getLateGraceMinutes()));
+        boolean early = !off && out.isBefore(r.getScheduledOutAt());
         Status status = late ? (early ? Status.LATE_AND_EARLY : Status.LATE) : (early ? Status.EARLY_LEAVE : Status.NORMAL);
         r.correctIn(in, late ? (int) Duration.between(r.getScheduledInAt(), in).toMinutes() : 0, by, req.reason());
 
@@ -95,6 +96,11 @@ public class RecordService {
         int[] m = minutes(r, out, wt, hr.existsByTenantIdAndHolidayDate(tenantId, r.getWorkDate()));
         r.clockOut(out, ClockOutSource.ADMIN, status, m[0], m[1], m[2], m[3]);
         return r;
+    }
+
+    /* 토·일·회사 휴일. 이날 출근은 지각·조퇴 없이 시간만 휴무일·휴일 칸에 쌓인다 (급여에선 연장으로 합산) */
+    private boolean offDay(UUID tenantId, LocalDate d) {
+        return d.getDayOfWeek().getValue() >= 6 || hr.existsByTenantIdAndHolidayDate(tenantId, d);
     }
 
     private static OffsetDateTime max(OffsetDateTime a, OffsetDateTime b) { return a.isAfter(b) ? a : b; }

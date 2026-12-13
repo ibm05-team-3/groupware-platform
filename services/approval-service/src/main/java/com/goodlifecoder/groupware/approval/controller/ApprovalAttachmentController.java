@@ -38,7 +38,7 @@ public class ApprovalAttachmentController {
      * 첨부파일 업로드 (multipart/form-data, 파트명: file) — 201 Created.
      */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("@perm.has(authentication, 'approval:writeDocument')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee')")
     public ResponseEntity<ApprovalAttachmentResponse> upload(
             @PathVariable("documentId") Long documentId,
             @RequestPart("file") MultipartFile file
@@ -53,7 +53,7 @@ public class ApprovalAttachmentController {
      * RFC 5987 UTF-8 Content-Disposition 헤더를 사용해 한글 파일명이 브라우저에서 깨지지 않도록 한다.
      */
     @GetMapping("/{attachmentId}/download")
-    @PreAuthorize("@perm.has(authentication, 'approval:readDocument')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee')")
     public ResponseEntity<byte[]> download(
             @PathVariable("documentId") Long documentId,
             @PathVariable("attachmentId") Long attachmentId
@@ -76,7 +76,7 @@ public class ApprovalAttachmentController {
      * 첨부파일 삭제 (논리 삭제) — 204 No Content.
      */
     @DeleteMapping("/{attachmentId}")
-    @PreAuthorize("@perm.has(authentication, 'approval:writeDocument')")
+    @PreAuthorize("@perm.has(authentication, 'hr:getMyEmployee')")
     public ResponseEntity<Void> delete(
             @PathVariable("documentId") Long documentId,
             @PathVariable("attachmentId") Long attachmentId

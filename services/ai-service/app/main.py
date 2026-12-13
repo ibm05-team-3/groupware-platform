@@ -12,7 +12,7 @@ import httpx
 
 from fastapi import Depends, FastAPI
 
-from app.api import chat, confirmations, sessions
+from app.api import chat, confirmations, permission_faq, sessions
 from app.compliance.report import build_report
 from app.auth.jwt import Authenticator
 from app.auth import require_context
@@ -112,6 +112,7 @@ def create_app() -> FastAPI:
     application.include_router(chat.router)
     application.include_router(sessions.router)
     application.include_router(confirmations.router)
+    application.include_router(permission_faq.router)
     application.mount("/", McpJwtMiddleware(mcp_asgi, lambda: application.state.auth))
     application.add_middleware(RequestMetrics)
     return application

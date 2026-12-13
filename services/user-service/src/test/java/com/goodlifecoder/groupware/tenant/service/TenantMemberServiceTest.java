@@ -17,6 +17,7 @@ import com.goodlifecoder.groupware.tenant.entity.UserTenantMembershipEntity;
 import com.goodlifecoder.groupware.tenant.entity.UserTenantMembershipId;
 import com.goodlifecoder.groupware.tenant.repository.UserTenantMembershipRepository;
 import com.goodlifecoder.groupware.tenant.service.TenantMemberService.ForbiddenException;
+import com.goodlifecoder.groupware.tenant.service.TenantMemberService.InvalidRoleException;
 import com.goodlifecoder.groupware.user.entity.UserEntity;
 import java.util.List;
 import java.util.Optional;
@@ -100,6 +101,26 @@ class TenantMemberServiceTest {
 
         assertThat(service.list(CALLER_ID, TENANT_ID, PERMISSIONS)).containsExactly(
                 new TenantMemberResponse(CALLER_ID, "admin@example.com", true, List.of("hr_drafter", "tenant_admin"), null));
+    }
+
+    @Test
+    void returnsOnlyMembersWhoHaveTheRequestedRole() {
+        when(memberships.findByIdUserIdAndIdTenantId(CALLER_ID, TENANT_ID)).thenReturn(Optional.of(caller()));
+        when(memberships.findWithUserByTenantId(TENANT_ID)).thenReturn(List.of(
+                member(CALLER_ID, "admin@example.com", MembershipStatus.ACTIVE),
+                member(MEMBER_ID, "person@example.com", MembershipStatus.ACTIVE)));
+        when(tenantRoles.findByTenantId(TENANT_ID)).thenReturn(List.of(
+                assignment(CALLER_ID, "tenant_admin"),
+                assignment(MEMBER_ID, "approval_drafter")));
+
+        assertThat(service.list(CALLER_ID, TENANT_ID, PERMISSIONS, "approval_drafter")).containsExactly(
+                new TenantMemberResponse(MEMBER_ID, "person@example.com", false, List.of("approval_drafter"), null));
+    }
+
+    @Test
+    void rejectsARoleCodeThatIsNotAnIdentifier() {
+        assertThatThrownBy(() -> service.list(CALLER_ID, TENANT_ID, PERMISSIONS, "승인"))
+                .isInstanceOf(InvalidRoleException.class);
     }
 
     @Test

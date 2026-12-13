@@ -3,7 +3,7 @@ label: 휴일 목록
 description: 회사의 한 해 휴일(공휴일, 대체공휴일, 사내휴일) 날짜와 이름을 조회한다
 kind: http
 request: {service: attendance, method: GET, path: /attendance/holidays}
-permission: null
+permission: attendance:listHolidays
 requires_confirmation: false
 routes: ["/attendance/holidays"]
 examples: ["올해 휴일 언제야","내년 공휴일 보여줘"]

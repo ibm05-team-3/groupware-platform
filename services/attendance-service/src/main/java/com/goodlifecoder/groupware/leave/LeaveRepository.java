@@ -1,5 +1,6 @@
 package com.goodlifecoder.groupware.leave;
 
+import org.springframework.cglib.core.Local;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -19,6 +20,7 @@ public interface LeaveRepository extends JpaRepository<LeaveRecord, Long> {
             UUID tenantId, LocalDate to, LocalDate from);
     List<LeaveRecord> findByTenantIdAndEmpIdAndStartDateBetweenOrderByStartDate(
             UUID tenantId, Long empId, LocalDate from, LocalDate to);
+
 
     boolean existsByTenantIdAndApprovalDocumentId(UUID tenantId, Long approvalDocumentId);
 

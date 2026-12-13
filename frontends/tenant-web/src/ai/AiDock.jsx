@@ -5,7 +5,11 @@ import { ASSISTANT_NAME } from './assistant.js'
 import { clampWidth, DEFAULT_WIDTH, widthRange } from './layout.js'
 import { Icon } from './icons.jsx'
 
-export default function AiDock({ children }) {
+/**
+ * floating: 링키 아이콘 주변에 띄울 것(예: 메신저 아이콘)을 그리는 함수.
+ * 링키 패널이 열렸는지·좁은 화면인지·패널 너비를 알려 주어 서로 겹치지 않게 한다.
+ */
+export default function AiDock({ children, floating }) {
   const [open, setOpen] = useState(false)
   const [containerWidth, setContainerWidth] = useState(() => window.innerWidth)
   const [height, setHeight] = useState(() => window.innerHeight)
@@ -163,6 +167,7 @@ export default function AiDock({ children }) {
           </span>
         </button>
       )}
+      {floating?.({ linkyOpen: open, mobile, shift: open && !mobile ? actualWidth : 0 })}
     </div>
   )
 }

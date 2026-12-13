@@ -83,6 +83,23 @@ class AccessTokenProviderTest {
                 tenantId));
     }
 
+    @Test
+    void readsTheUserIdWhenTheSubjectIsAUuid() throws Exception {
+        KeyPair pair = ecKey();
+        AccessTokenProvider provider = provider(pair);
+        UUID userId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID tenantId = UUID.fromString("00000000-0000-0000-0000-000000000010");
+
+        String token = provider.issueAccessToken(
+                userId.toString(),
+                new AccessTokenClaims(TokenContext.TENANT, List.of("user:listTenantMemberships"), tenantId));
+
+        assertThat(provider.verify(token)).contains(new AccessTokenProvider.VerifiedAccessToken(
+                userId,
+                List.of("user:listTenantMemberships"),
+                tenantId));
+    }
+
     private static JWTClaimsSet claims(String token, KeyPair pair) throws Exception {
         SignedJWT signed = SignedJWT.parse(token);
         assertThat(signed.verify(new ECDSAVerifier((ECPublicKey) pair.getPublic()))).isTrue();
