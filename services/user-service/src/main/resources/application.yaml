@@ -80,7 +80,7 @@ spring:
 
 app:
   mail:
-    enabled: ${MAIL_ENABLED:false} # false면 가입, 비밀번호 재설정, 직원 초대가 실패한다
+    enabled: ${MAIL_ENABLED:true} # false면 가입, 비밀번호 재설정, 직원 초대가 메일을 보내지 않고 실패한다
     from: ${MAIL_USERNAME:} # Gmail은 로그인 계정 주소여야 한다
     from-name: Groupware
     reset-token-ttl: 30m
