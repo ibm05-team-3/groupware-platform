@@ -24,7 +24,7 @@ public record DayResponse(LocalDate date, RecordResponse record, String holidayN
 
     }
     private static  String hm(OffsetDateTime t){
-        return t == null? null : t.atZoneSameInstant(ZoneId.of("Asia/seoul"))
+        return t == null? null : t.atZoneSameInstant(ZoneId.of("Asia/Seoul"))
                 .format(DateTimeFormatter.ofPattern("HH:mm"));
     }
 }

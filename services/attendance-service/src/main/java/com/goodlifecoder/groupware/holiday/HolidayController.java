@@ -37,6 +37,7 @@ public class HolidayController {
     }
 
     @GetMapping("/holidays")
+    @PreAuthorize("@perm.has(authentication, 'listHolidays')")
     public List<CompanyHoliday> list(@AuthenticationPrincipal TokenUser user, @RequestParam int year ){
 
         return holidays.findByTenantIdAndHolidayDateBetweenOrderByHolidayDate(
