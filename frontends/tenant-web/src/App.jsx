@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router'
+import { Routes, Route } from 'react-router'
 import { lazy, Suspense } from 'react'
 
 import UserLayout from './components/UserLayout'
@@ -14,6 +14,8 @@ import InvitePage from './pages/membership/InvitePage'
 import PermissionAssignPage from './pages/membership/PermissionAssignPage'
 import OrganizationSettingsPage from './pages/membership/OrganizationSettingsPage'
 import { tenantSlug } from './tenantHost'
+import SectionIndex from './menuRedirect'
+import { SessionPermissionsProvider } from './sessionPermissions'
 import LoginPage from './pages/user/LoginPage'
 import SignupPage from './pages/user/SignupPage'
 import SignupCheckEmailPage from './pages/user/SignupCheckEmailPage'
@@ -49,6 +51,7 @@ const MessengerPage = lazy(() => import('./messenger/MessengerPage'))
 /** 테넌트 호스트로 들어온 화면. 헤더와 본문만 둔다. */
 function SubdomainApp() {
   return (
+    <SessionPermissionsProvider>
     <div className="flex min-h-dvh flex-col bg-white text-ink">
       <SubdomainHeader />
       <AiDock floating={(dock) => <MessengerLauncher {...dock} />}>
@@ -58,7 +61,7 @@ function SubdomainApp() {
           <Route path="/hr/*" element={<Suspense fallback={<p role="status" className="p-4">인사 화면을 불러오는 중…</p>}><HrRoutes /></Suspense>} />
           <Route path="/payroll/*" element={<Suspense fallback={<p role="status" className="p-4">급여 화면을 불러오는 중…</p>}><PayrollRoutes /></Suspense>} />
           <Route path="/attendance" element={<AttendanceLayout />}>
-            <Route index element={<Navigate to="/attendance/dashboard" replace />} />
+            <Route index element={<SectionIndex section="attendance" />} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="me" element={<MyCalendarPage />} />
             <Route path="leaves" element={<LeavePage />} />
@@ -66,7 +69,7 @@ function SubdomainApp() {
             <Route path="holidays" element={<HolidayPage />} />
           </Route>
           <Route path="/approvals" element={<ApprovalLayout />}>
-            <Route index element={<Navigate to="/approvals/inbox" replace />} />
+            <Route index element={<SectionIndex section="approvals" />} />
             <Route path="inbox" element={<ApprovalInboxPage />} />
             <Route path="new" element={<ApprovalComposePage />} />
             <Route path="documents/:documentId" element={<ApprovalDocumentDetailPage />} />
@@ -86,6 +89,7 @@ function SubdomainApp() {
       </main>
       </AiDock>
     </div>
+    </SessionPermissionsProvider>
   )
 }
 

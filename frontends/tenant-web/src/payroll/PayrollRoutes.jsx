@@ -1,6 +1,8 @@
 
 import { useState } from 'react'
-import { Link, NavLink, Outlet, Route, Routes } from 'react-router'
+import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router'
+import { firstVisiblePath, sectionByKey, visibleGroups } from '../menuAccess'
+import { useSessionPermissions } from '../sessionPermissions'
 import { PageHeading } from './components/Controls'
 import Dashboard from './dashboard/Dashboard'
 import Reports from './reports/Reports'
@@ -13,23 +15,17 @@ import Withholding from './settings/Withholding'
 import AdminPayslips from './payslips/AdminPayslips'
 import MyPayslips from './payslips/MyPayslips'
 
-const main = [
-  ['', '급여 대시보드'], ['runs', '급여 정산'], ['extra-runs', '추가 급여'], ['payslips', '급여 명세서'],
-  ['reports', '급여 조회'], ['assignments', '직원별 급여'],
-]
-const settings = [['elements', '급여 항목'], ['structures', '급여 체계'], ['withholding', '원천징수·4대보험']]
-const personal = ['my-payslips', '내 급여명세서']
-
 const menuClass = ({ isActive }) => (isActive ? 'menu-item active' : 'menu-item')
 
 /** [급여 메뉴] 현재 급여 하위 경로를 표시하고 각 화면으로 이동한다. */
 function MenuLink({ item }) {
-  const [path, label] = item
-  return <NavLink end={!path} to={path ? '/payroll/' + path : '/payroll'} className={menuClass}>{label}</NavLink>
+  return <NavLink end={item.to === '/payroll'} to={item.to} className={menuClass}>{item.label}</NavLink>
 }
 
 /** [급여 공통 틀] 팀 헤더 아래 고정 목록과 하위 화면을 연결한다. 왼쪽 메뉴는 index.css 의 side-menu 를 쓴다. 변경 중 링크 이동을 확인한다. */
 function PayrollLayout() {
+  const { permissions } = useSessionPermissions()
+  const groups = visibleGroups(permissions, sectionByKey('payroll').groups)
   const [dirty, setDirty] = useState(false)
   function checkNavigation(event) {
     const link = event.target.closest('a[href]')
@@ -38,17 +34,12 @@ function PayrollLayout() {
   return <div onClickCapture={checkNavigation} className="flex min-h-0 flex-1 text-ink">
     <aside className="side-menu no-print">
       <nav aria-label="급여 메뉴">
-        <div className="menu-section">
-          <div className="menu-group">급여</div>
-          {main.map((item) => <MenuLink key={item[0]} item={item} />)}
-        </div>
-        <div className="menu-section">
-          <div className="menu-group">급여 설정</div>
-          {settings.map((item) => <MenuLink key={item[0]} item={item} />)}
-        </div>
-        <div className="menu-section">
-          <MenuLink item={personal} />
-        </div>
+        {groups.map((group) => (
+          <div key={group.label || group.items[0].to} className="menu-section">
+            {group.label ? <div className="menu-group">{group.label}</div> : null}
+            {group.items.map((item) => <MenuLink key={item.to} item={item} />)}
+          </div>
+        ))}
       </nav>
     </aside>
     <section aria-label="급여 업무" className="min-w-0 flex-1 overflow-auto bg-white px-5 pb-6">
@@ -66,11 +57,21 @@ function PendingPage({ title }) {
   </>
 }
 
+/** 급여 홈. 대시보드 권한이 없으면 볼 수 있는 첫 급여 메뉴로 보낸다. */
+function PayrollIndex() {
+  const { ready, permissions } = useSessionPermissions()
+  if (!ready) return <p role="status" className="p-4">메뉴를 불러오는 중…</p>
+  const to = firstVisiblePath(permissions, 'payroll')
+  if (to === '/payroll') return <Dashboard />
+  if (to) return <Navigate to={to} replace />
+  return <p className="p-4">이 메뉴를 볼 권한이 없습니다.</p>
+}
+
 /** [라우트] 회사 화면의 /payroll 하위 경로를 급여 전용 레이아웃으로 연결한다. */
 export default function PayrollRoutes() {
   return <Routes>
     <Route element={<PayrollLayout />}>
-      <Route index element={<Dashboard />} />
+      <Route index element={<PayrollIndex />} />
       <Route path="runs" element={<RunList key="REGULAR" />} />
       <Route path="runs/:runId" element={<RunDetail />} />
       <Route path="extra-runs" element={<RunList key="EXTRA" runType="EXTRA" />} />

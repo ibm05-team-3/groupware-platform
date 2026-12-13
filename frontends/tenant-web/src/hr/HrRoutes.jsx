@@ -4,7 +4,8 @@
  */
 
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
-import { Navigate, Outlet, Route, Routes } from 'react-router'
+import { Outlet, Route, Routes } from 'react-router'
+import SectionIndex from '../menuRedirect'
 import { SideMenu } from './components/AppLayout'
 import AppointmentPage from './pages/AppointmentPage'
 import CommonCodePage from './pages/CommonCodePage'
@@ -36,7 +37,7 @@ export default function HrRoutes() {
   return (
     <Routes>
       <Route element={<HrLayout />}>
-        <Route index element={<Navigate to="/hr/employees" replace />} />
+        <Route index element={<SectionIndex section="hr" />} />
         <Route path="grades" element={<GradeCodePage />} />
         <Route path="positions" element={<PositionCodePage />} />
         <Route path="jobs" element={<JobCodePage />} />
@@ -46,7 +47,7 @@ export default function HrRoutes() {
         <Route path="employees" element={<EmployeeInfoPage />} />
         <Route path="my-info" element={<MyInfoPage />} />
         <Route path="appointments" element={<AppointmentPage />} />
-        <Route path="*" element={<Navigate to="/hr/employees" replace />} />
+        <Route path="*" element={<SectionIndex section="hr" />} />
       </Route>
     </Routes>
   )
