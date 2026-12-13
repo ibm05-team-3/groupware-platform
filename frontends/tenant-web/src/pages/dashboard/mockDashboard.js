@@ -1,5 +1,5 @@
 /** 대시보드 목업 데이터 (시안 4). 필드명은 명세서 API 응답을 따른다. */
-export const PERMS = ['approval:readDocument', 'payroll:getDashboard', 'payroll:getMyPayslips', 'attendance:getDashboard']
+export const PERMS = ['hr:getMyEmployee', 'payroll:getDashboard', 'payroll:getMyPayslips', 'attendance:getDashboard']
 
 export const MOCK = {
   clock: { clockInAt: '09:02', status: 'NORMAL', weekMinutes: 22 * 60 + 40 },

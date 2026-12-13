@@ -8,6 +8,7 @@ import org.springframework.web.service.annotation.GetExchange;
 import org.springframework.web.service.annotation.HttpExchange;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,13 +44,23 @@ public interface HrClient {
         return List.copyOf(all.values());
     }
 
+    /* 그낭 재직자 전부 (휴직 포함, onLeave채워짐)*/
+    default List<Employee> allOn(LocalDate d){
+        List<Employee> all = new ArrayList<>();
+        EmpPage p ;
+        int page = 0;
+        do { p = employeesOn(d.toString(), 200, page++); all.addAll(p.content());}
+        while ( (page < p.totalPages()));
+        return all;
+    }
+
     /*직원 id 목록으로 한 번에 조회 (퇴사자 포함, 페이지 없음)*/
     @GetExchange
     EmpPage byIds(@RequestParam List<Long> ids);
 
 
     record Employee(Long id, String name, String departmentName, LocalDate hireDate,
-                    LocalDate resignDate, String status) {
+                    LocalDate resignDate, String status, Boolean onLeave) {
         public boolean employedOn(LocalDate d) {   // 입사 전·퇴사 후면 false
             return !d.isBefore(hireDate) && (resignDate == null || !d.isAfter(resignDate));
         }

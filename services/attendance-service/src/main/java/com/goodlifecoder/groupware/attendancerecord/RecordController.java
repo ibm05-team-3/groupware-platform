@@ -17,12 +17,14 @@ public class RecordController {
     private final RecordService service;
 
     @PostMapping("/clock-in")
+    @PreAuthorize("@perm.has(authentication, 'clockIn')")
     @ResponseStatus(HttpStatus.CREATED)
     public RecordResponse clockIn(@AuthenticationPrincipal TokenUser user) {
         return RecordResponse.from(service.clockIn(user.requireTenantId()));
     }
 
     @PostMapping("/clock-out")
+    @PreAuthorize("@perm.has(authentication, 'clockOut')")
     public RecordResponse clockOut(@AuthenticationPrincipal TokenUser user) {
         return RecordResponse.from(service.clockOut(user.requireTenantId()));
     }

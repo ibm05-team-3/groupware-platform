@@ -18,6 +18,7 @@ public class CalendarController {
     private final CalendarService service;
 
     @GetMapping("/records/me")
+    @PreAuthorize("@perm.has(authentication, 'getMyCalendar')")
     public List<DayResponse> myMonth(@AuthenticationPrincipal TokenUser user, @RequestParam YearMonth month) {
         return service.findByMonth(user.requireTenantId(), month);
     }
