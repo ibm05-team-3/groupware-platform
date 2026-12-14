@@ -62,7 +62,6 @@ function SubdomainApp() {
           <Route path="/payroll/*" element={<Suspense fallback={<p role="status" className="p-4">급여 화면을 불러오는 중…</p>}><PayrollRoutes /></Suspense>} />
           <Route path="/attendance" element={<AttendanceLayout />}>
             <Route index element={<SectionIndex section="attendance" />} />
-            <Route path="dashboard" element={<DashboardPage />} />
             <Route path="me" element={<MyCalendarPage />} />
             <Route path="leaves" element={<LeavePage />} />
             <Route path="calendar" element={<AdminCalendarPage />} />
