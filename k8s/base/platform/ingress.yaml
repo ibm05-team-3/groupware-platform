@@ -20,7 +20,6 @@ spec:
         - api.darkhanmarie.site
         - eureka.darkhanmarie.site
         - grafana.darkhanmarie.site
-        - kibana.darkhanmarie.site
         - prometheus.darkhanmarie.site
         - rabbitmq.darkhanmarie.site
       secretName: groupware-tls
@@ -75,16 +74,6 @@ spec:
                 name: grafana
                 port:
                   number: 3000
-    - host: kibana.darkhanmarie.site
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: kibana
-                port:
-                  number: 5601
     - host: prometheus.darkhanmarie.site
       http:
         paths:
