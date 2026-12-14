@@ -1,0 +1,23 @@
+meta {
+  name: GP-108 급여 근태 연동
+  seq: 9
+}
+
+docs {
+  # GP-108 급여 근태 연동 (정산 ② 근태 불러오기)
+
+  **준비**
+  - payroll-service: 프로필 `local,dev-auth`, 환경 변수 `PAYROLL_EMPLOYEE_SOURCE=local`, **`PAYROLL_ATTENDANCE_SOURCE=local`** (로컬 고정 근태 — 근태 서비스 없이 확인)
+  - **GP-38 폴더를 한 번 이상 먼저 실행** ('BRU 배정 체계'에 1001~1003 배정)
+  - 실행: `bru run GP-108-attendance-link --env local-direct --sandbox=developer`
+
+  | API | 권한 |
+  |---|---|
+  | POST /payroll/runs/{id}/attendance/import | payroll:editRun |
+
+  **흐름**: 정기 정산(1001~1003) → 1002 제외 → ①에서 불러오기 409 → ② 이동 → 1001 야간 2h · 1003 근무 20일/160h 직접 입력
+  → 불러오기: updated 1(1001) · skipped 1(1002) · missing 1(1003) → 1001 야간·1003 직접 입력값 유지 확인
+  → 권한 403 · 다른 회사 404 → ③에서 409 → 추가 급여 409 → 추가 급여 삭제
+
+  근태 서비스 실제 연동(`period-summaries`)은 근태 코드 머지 후 `PAYROLL_ATTENDANCE_SOURCE` 없이 화면에서 확인한다.
+}

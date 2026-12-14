@@ -1,0 +1,52 @@
+meta {
+  name: 정산 만들기
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  // 실행마다 다른 먼 미래 귀속월 (3000-01부터, 분 단위 카운터) → 같은 달 정기 정산 409를 피함
+  const k = Math.floor(Date.now() / 60000) % 72000;
+  const year = 3000 + Math.floor(k / 12);
+  const month = String((k % 12) + 1).padStart(2, '0');
+  bru.setVar('runYear', String(year));
+  bru.setVar('payMonth', year + '-' + month);
+}
+
+body:json {
+  {
+    "runType": "REGULAR",
+    "payMonth": "{{payMonth}}",
+    "structureId": {{runStructureId}}
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.status: eq TARGET
+  res.body.payMonth: eq {{payMonth}}
+}
+
+tests {
+  test("기본 이름", () => expect(res.body.name).to.equal(bru.getVar('payMonth') + ' 정기 급여'));
+  test("기간 = 귀속월 1일~말일 (시작일 1)", () => {
+    expect(res.body.periodFrom).to.equal(bru.getVar('payMonth') + '-01');
+    const [y, m] = bru.getVar('payMonth').split('-').map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    expect(res.body.periodTo).to.equal(bru.getVar('payMonth') + '-' + String(last).padStart(2, '0'));
+  });
+  test("지급일 = 귀속월 25일 (THIS_MONTH_25)", () => expect(res.body.payDate).to.equal(bru.getVar('payMonth') + '-25'));
+  bru.setVar('runId', res.body.runId);
+  bru.setVar('runVersion', res.body.version);
+}
+
+docs {
+  [정산 만들기] 팝업. 체계를 지정하면 그 체계 배정 직원만 대상. 지급일·기간은 체계 규칙으로 채운다.
+  만들자마자 ① 대상 줄이 채워진다 (hr 기간 첫날·마지막 날 재직자).
+}

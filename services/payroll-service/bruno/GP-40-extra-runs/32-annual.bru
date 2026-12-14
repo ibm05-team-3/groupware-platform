@@ -1,0 +1,20 @@
+meta {
+  name: 연간 누계 — 1001 그 달 실지급 있음
+  type: http
+  seq: 32
+}
+
+get {
+  url: {{baseUrl}}/payroll/reports/annual?year={{xYear}}&employeeId=1001
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const row = res.body.rows.find(r => r.employeeId === 1001);
+  test("귀속월 실지급", () => expect(row.monthlyNet[bru.getVar('xMonth')]).to.be.above(0));
+}

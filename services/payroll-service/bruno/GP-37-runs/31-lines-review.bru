@@ -1,0 +1,41 @@
+meta {
+  name: ③ 금액 — 계산 결과 확인
+  type: http
+  seq: 31
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/lines?step=REVIEW
+  body: none
+  auth: none
+}
+
+params:query {
+  step: REVIEW
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const l5 = res.body.content.find(l => l.employeeId === 1005);
+  const item = (id) => l5.items.find(i => i.elementId === Number(bru.getVar(id)));
+  test("기본급 3,000,000", () => expect(item('basePayId').amount).to.equal(3000000));
+  test("연장 215,310 (14,354 × 1.5 × 10)", () => expect(item('overtimeId').amount).to.equal(215310));
+  test("야간 14,354 (14,354 × 0.5 × 2)", () => expect(item('nightId').amount).to.equal(14354));
+  test("계산 근거 있음", () => expect(item('overtimeId').calcDetail).to.be.a('string').and.not.empty);
+  ['pensionId','healthId','ltcId','employmentId','incomeTaxId'].forEach(id =>
+    test(id + ' 0보다 큼', () => expect(item(id).amount).to.be.above(0)));
+  test("지방소득세 = 소득세 10% (10원 미만 버림)", () =>
+    expect(item('localTaxId').amount).to.equal(Math.floor(item('incomeTaxId').amount * 0.1 / 10) * 10));
+  test("합계 = 지급 − 공제", () => {
+    const pay = l5.items.filter(i => i.kind === 'PAYMENT').reduce((s, i) => s + i.amount, 0);
+    const ded = l5.items.filter(i => i.kind === 'DEDUCTION').reduce((s, i) => s + i.amount, 0);
+    expect(l5.totalPayment).to.equal(pay);
+    expect(l5.totalDeduction).to.equal(ded);
+    expect(l5.totalNet).to.equal(pay - ded);
+  });
+  bru.setVar('line5Version', l5.version);
+  bru.setVar('pensionBefore', item('pensionId').amount);
+}

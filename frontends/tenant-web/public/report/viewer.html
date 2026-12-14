@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>출력</title>
+<!--
+  리포트 출력 팝업 (frontend/src/report/report.ts 의 printReport 가 연다).
+  주소 # 뒤의 id 로 연 창(opener)의 a2rReport(id) 를 불러 { path, title, data } 를 받고,
+  서식(public/report/<path>)을 읽어 리포트 도구 엔진(engine.js)으로 쪽을 그린다.
+-->
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; background: #525659; font-family: "Pretendard Variable", "Malgun Gothic", sans-serif; }
+  .bar { display: flex; align-items: center; gap: 12px; height: 44px; flex-shrink: 0; padding: 0 16px; background: #323639; color: #fff; font-size: 13px; }
+  .bar .title { font-weight: 600; }
+  .bar .pages { color: rgb(255 255 255 / 0.7); }
+  .bar .grow { flex: 1; }
+  .bar button { height: 28px; padding: 0 16px; border: 0; border-radius: 3px; color: #fff; font: inherit; cursor: pointer; }
+  .bar .print { background: #2d5bd7; font-weight: 600; }
+  .bar .print:hover { background: #2349b4; }
+  .bar .close { background: rgb(255 255 255 / 0.15); }
+  .bar .close:hover { background: rgb(255 255 255 / 0.25); }
+  .bar button:disabled { opacity: 0.5; cursor: default; }
+  .msg { padding: 6px 16px; background: #fef3c7; color: #78350f; font-size: 12px; }
+  .msg:empty { display: none; }
+  .scroll { flex: 1; overflow: auto; padding: 24px; }
+  .loading { color: #fff; text-align: center; margin-top: 80px; font-size: 14px; }
+  /* 엔진은 칸 테두리를 배경색 막대로, 머리글 칸을 배경색으로 그린다. 브라우저는 인쇄 때 배경을 빼므로 그대로 찍게 한다 */
+  #pages, #pages * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #pages .a2r-page { margin: 0 auto 16px; box-shadow: 0 0 6px rgb(0 0 0 / 0.45); }
+  @media print {
+    body { display: block; height: auto; background: none; }
+    .bar, .msg { display: none !important; }
+    .scroll { overflow: visible; padding: 0; }
+    #pages .a2r-page { margin: 0; box-shadow: none; break-after: page; }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <span class="title" id="title">출력</span>
+  <span class="pages" id="pages-count"></span>
+  <span class="grow"></span>
+  <button type="button" class="print" id="print" disabled>인쇄</button>
+  <button type="button" class="close" id="close">닫기</button>
+</div>
+<div class="msg" id="msg"></div>
+<div class="scroll"><div id="pages"><div class="loading">출력할 내용을 준비하고 있습니다…</div></div></div>
+<script src="engine.js"></script>
+<script>
+  (async () => {
+    const $ = (id) => document.getElementById(id)
+    const fail = (text) => { $('pages').innerHTML = ''; $('msg').textContent = text }
+    $('close').onclick = () => window.close()
+    $('print').onclick = () => window.print()
+    document.addEventListener('keydown', (e) => e.key === 'Escape' && window.close())
+    try {
+      const id = location.hash.slice(1)
+      const get = window.opener && window.opener.a2rReport
+      if (!id || !get) return fail('출력할 내용이 없습니다. 화면에서 [출력]을 다시 눌러 주세요.')
+      const job = await get(id)
+      if (!job) return fail('출력할 내용이 없습니다. 화면에서 [출력]을 다시 눌러 주세요.')
+      document.title = job.title
+      $('title').textContent = job.title
+      const res = await fetch(job.path)
+      if (!res.ok) return fail('서식을 찾을 수 없습니다: ' + job.path)
+      const form = await res.json()
+      const paper = form.reports && form.reports[0] && form.reports[0].paper
+      const page = document.createElement('style')   // 용지 = 서식 크기 (가로 · 세로)
+      page.textContent = '@page { size: ' + (paper ? paper.w + 'pt ' + paper.h + 'pt' : 'auto') + '; margin: 0; }'
+      document.head.appendChild(page)
+      $('pages').innerHTML = ''
+      const result = window.A2R.render(form, job.data, $('pages'))
+      $('pages-count').textContent = result.pages + '쪽'
+      if (result.errors.length) $('msg').textContent = '서식 오류: ' + result.errors.join(' / ')
+      $('print').disabled = false
+    } catch (e) {
+      fail('출력하지 못했습니다: ' + (e && e.message ? e.message : e))
+    }
+  })()
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+meta {
+  name: 새 회사 첫 조회 — 기본 항목 12개 생성
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  tenantOverride: random
+}
+
+assert {
+  res.status: eq 200
+  res.body.content.length: eq 12
+}
+
+tests {
+  const codes = ['BASE_PAY','MEAL','OVERTIME','NIGHT','HOLIDAY','POSITION',
+    'NATIONAL_PENSION','HEALTH_INSURANCE','LONG_TERM_CARE','EMPLOYMENT_INSURANCE','INCOME_TAX','LOCAL_INCOME_TAX'];
+
+  test("기본 12개 코드가 모두 있음", function() {
+    expect(res.body.content.map(r => r.code).sort()).to.deep.equal([...codes].sort());
+  });
+
+  test("자동 생성 항목은 모두 기본 항목(system=true), version 0", function() {
+    res.body.content.forEach(r => {
+      expect(r.system).to.equal(true);
+      expect(r.version).to.equal(0);
+    });
+  });
+}
+
+docs {
+  항목이 하나도 없는 회사가 처음 들어오면 서버가 기본 12개(지급 6 + 공제 6)를 만든 뒤 돌려준다.
+  tenantOverride=random → 실행마다 새 회사 UUID로 토큰을 만든다.
+  동시 요청에도 ON CONFLICT(tenant_id, code) DO NOTHING으로 중복 생성 없음.
+}

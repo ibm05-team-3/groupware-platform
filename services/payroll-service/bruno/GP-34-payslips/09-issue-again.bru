@@ -1,0 +1,20 @@
+meta {
+  name: 다시 발급 — 이미 있는 건 건너뜀
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{psRunId}}/payslips
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.issued: eq 0
+}
+
+tests {
+  test("전부 skipped", () => expect(res.body.skipped).to.equal(Number(bru.getVar('psHeadcount'))));
+}

@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 근태 수정 권한 없음
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{atRunId}}/attendance/import
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getRuns"]
+}
+
+assert {
+  res.status: eq 403
+  res.body.code: eq ACCESS_DENIED
+}

@@ -1,0 +1,37 @@
+meta {
+  name: 체계에 넣을 항목 ID 찾기
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const rows = res.body.content;
+  const find = (code) => rows.find(r => r.code === code);
+  const base = find('BASE_PAY'), meal = find('MEAL'), pension = find('NATIONAL_PENSION');
+
+  test("기본급·식대·국민연금 항목 있음", function() {
+    expect(base).to.exist; expect(meal).to.exist; expect(pension).to.exist;
+  });
+  test("식대는 일반 항목(테스트 회사 시드) — 15에서 ELEMENT_IN_USE 확인용", function() {
+    expect(meal.system).to.equal(false);
+  });
+
+  bru.setVar('basePayId', base.id);
+  bru.setVar('mealId', meal.id);
+  bru.setVar('mealVersion', meal.version);
+  bru.setVar('pensionId', pension.id);
+}
+
+docs {
+  체계 항목은 급여 항목 ID로 연결한다. 테스트 회사(03-seed)의 BASE_PAY·MEAL·NATIONAL_PENSION ID를 저장.
+}

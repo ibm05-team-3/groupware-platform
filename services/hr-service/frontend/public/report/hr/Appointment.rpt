@@ -1,0 +1,1830 @@
+{
+ "a2r": 1,
+ "name": "Appointment",
+ "pgm": "",
+ "params": {
+  "cond1": "",
+  "cond2": "",
+  "cond3": "",
+  "cond4": "",
+  "cond5": ""
+ },
+ "calcs": {},
+ "datasets": [
+  {
+   "name": "grdR01",
+   "source": "screen",
+   "sql": "",
+   "style": "sql",
+   "fields": [
+    {
+     "name": "EMP_NO"
+    },
+    {
+     "name": "EMPLOYEE_NAME"
+    },
+    {
+     "name": "CURRENT_DEPARTMENT_NAME"
+    },
+    {
+     "name": "CURRENT_POSITION_NAME"
+    },
+    {
+     "name": "CURRENT_GRADE_NAME"
+    },
+    {
+     "name": "TARGET_DEPARTMENT_NAME"
+    },
+    {
+     "name": "TARGET_POSITION_NAME"
+    },
+    {
+     "name": "TARGET_GRADE_NAME"
+    },
+    {
+     "name": "REMARK"
+    }
+   ]
+  }
+ ],
+ "functions": "",
+ "resources": {},
+ "reports": [
+  {
+   "name": "Report1",
+   "paper": {
+    "w": 842.0,
+    "h": 595.0
+   },
+   "margin": {
+    "left": 28.35,
+    "top": 28.35,
+    "right": 28.35,
+    "bottom": 28.35
+   },
+   "content": {
+    "w": 785.3,
+    "h": 538.3
+   },
+   "events": {
+    "onRender": "setVar(\"cnt\",0);"
+   },
+   "bands": [
+    {
+     "name": "PageHeaderBand1",
+     "type": "pageHeader",
+     "height": 52.0,
+     "dataset": null,
+     "parent": null,
+     "header": null,
+     "footer": null,
+     "master": null,
+     "connected": null,
+     "groupFields": [],
+     "forceNewPage": false,
+     "fixedTitle": false,
+     "visible": true,
+     "autosize": false,
+     "events": {},
+     "items": [
+      {
+       "kind": "line",
+       "name": "Line1",
+       "x": 0.0,
+       "y": 0.0,
+       "w": 785.3,
+       "h": 2.835,
+       "thickness": 4.0,
+       "color": "#ffcc00",
+       "dash": 0.0,
+       "gap": 0.0
+      },
+      {
+       "kind": "text",
+       "name": "Txt1",
+       "x": 0,
+       "y": 5.1,
+       "w": 785.3,
+       "h": 21.5,
+       "text": "발령 명단",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 14.0,
+        "bold": true,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "line",
+       "name": "Line2",
+       "x": 0.0,
+       "y": 26.65,
+       "w": 785.3,
+       "h": 2.835,
+       "thickness": 4.0,
+       "color": "#ffcc00",
+       "dash": 0.0,
+       "gap": 0.0
+      },
+      {
+       "kind": "text",
+       "name": "Txt2",
+       "x": 0.0,
+       "y": 32.0,
+       "w": 130.883,
+       "h": 13.6,
+       "text": "",
+       "src": {
+        "kind": "param",
+        "col": "cond1"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "left",
+       "valign": "middle",
+       "border": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt3",
+       "x": 130.883,
+       "y": 32.0,
+       "w": 130.883,
+       "h": 13.6,
+       "text": "",
+       "src": {
+        "kind": "param",
+        "col": "cond2"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "left",
+       "valign": "middle",
+       "border": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt4",
+       "x": 261.767,
+       "y": 32.0,
+       "w": 130.883,
+       "h": 13.6,
+       "text": "",
+       "src": {
+        "kind": "param",
+        "col": "cond3"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "left",
+       "valign": "middle",
+       "border": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt5",
+       "x": 392.65,
+       "y": 32.0,
+       "w": 261.767,
+       "h": 13.6,
+       "text": "",
+       "src": {
+        "kind": "param",
+        "col": "cond4"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "left",
+       "valign": "middle",
+       "border": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt6",
+       "x": 654.417,
+       "y": 32.0,
+       "w": 130.883,
+       "h": 13.6,
+       "text": "",
+       "src": {
+        "kind": "param",
+        "col": "cond5"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "left",
+       "valign": "middle",
+       "border": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      }
+     ]
+    },
+    {
+     "name": "DataHeaderBand1",
+     "type": "dataHeader",
+     "height": 17.0,
+     "dataset": null,
+     "parent": "DataBand1",
+     "header": null,
+     "footer": null,
+     "master": null,
+     "connected": null,
+     "groupFields": [],
+     "forceNewPage": false,
+     "fixedTitle": false,
+     "visible": true,
+     "autosize": false,
+     "events": {},
+     "items": [
+      {
+       "kind": "text",
+       "name": "Txt10",
+       "x": 0.0,
+       "y": 0.0,
+       "w": 28.0,
+       "h": 17.0,
+       "text": "No.",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": true,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": "#cce6dd",
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt11",
+       "x": 28.0,
+       "y": 0.0,
+       "w": 57.001,
+       "h": 17.0,
+       "text": "사번",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": true,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": "#cce6dd",
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt12",
+       "x": 85.001,
+       "y": 0.0,
+       "w": 65.144,
+       "h": 17.0,
+       "text": "성명",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": true,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": "#cce6dd",
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt13",
+       "x": 150.145,
+       "y": 0.0,
+       "w": 105.859,
+       "h": 17.0,
+       "text": "현 부서",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": true,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": "#cce6dd",
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt14",
+       "x": 256.004,
+       "y": 0.0,
+       "w": 65.144,
+       "h": 17.0,
+       "text": "현 직위",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": true,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": "#cce6dd",
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt15",
+       "x": 321.148,
+       "y": 0.0,
+       "w": 57.001,
+       "h": 17.0,
+       "text": "현 직급",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": true,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": "#cce6dd",
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt16",
+       "x": 378.149,
+       "y": 0.0,
+       "w": 105.859,
+       "h": 17.0,
+       "text": "발령부서",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": true,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": "#cce6dd",
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt17",
+       "x": 484.009,
+       "y": 0.0,
+       "w": 65.144,
+       "h": 17.0,
+       "text": "발령직위",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": true,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": "#cce6dd",
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt18",
+       "x": 549.153,
+       "y": 0.0,
+       "w": 57.001,
+       "h": 17.0,
+       "text": "발령직급",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": true,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": "#cce6dd",
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt19",
+       "x": 606.154,
+       "y": 0.0,
+       "w": 179.146,
+       "h": 17.0,
+       "text": "발령사항",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": true,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": "#cce6dd",
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      }
+     ]
+    },
+    {
+     "name": "DataBand1",
+     "type": "data",
+     "height": 17.0,
+     "dataset": "grdR01",
+     "parent": null,
+     "header": null,
+     "footer": null,
+     "master": null,
+     "connected": null,
+     "groupFields": [],
+     "forceNewPage": false,
+     "fixedTitle": true,
+     "visible": true,
+     "autosize": false,
+     "events": {
+      "onRender": "setVar(\"cnt\",getVar(\"cnt\")+1);"
+     },
+     "items": [
+      {
+       "kind": "text",
+       "name": "Txt40",
+       "x": 0.0,
+       "y": 0.0,
+       "w": 28.0,
+       "h": 17.0,
+       "text": "",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {
+        "onRender": "me.setText(getVar(\"cnt\"));"
+       },
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Fld1",
+       "x": 28.0,
+       "y": 0.0,
+       "w": 57.001,
+       "h": 17.0,
+       "text": "",
+       "src": {
+        "kind": "data",
+        "ds": "grdR01",
+        "col": "EMP_NO"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Fld2",
+       "x": 85.001,
+       "y": 0.0,
+       "w": 65.144,
+       "h": 17.0,
+       "text": "",
+       "src": {
+        "kind": "data",
+        "ds": "grdR01",
+        "col": "EMPLOYEE_NAME"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Fld3",
+       "x": 150.145,
+       "y": 0.0,
+       "w": 105.859,
+       "h": 17.0,
+       "text": "",
+       "src": {
+        "kind": "data",
+        "ds": "grdR01",
+        "col": "CURRENT_DEPARTMENT_NAME"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "left",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Fld4",
+       "x": 256.004,
+       "y": 0.0,
+       "w": 65.144,
+       "h": 17.0,
+       "text": "",
+       "src": {
+        "kind": "data",
+        "ds": "grdR01",
+        "col": "CURRENT_POSITION_NAME"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Fld5",
+       "x": 321.148,
+       "y": 0.0,
+       "w": 57.001,
+       "h": 17.0,
+       "text": "",
+       "src": {
+        "kind": "data",
+        "ds": "grdR01",
+        "col": "CURRENT_GRADE_NAME"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Fld6",
+       "x": 378.149,
+       "y": 0.0,
+       "w": 105.859,
+       "h": 17.0,
+       "text": "",
+       "src": {
+        "kind": "data",
+        "ds": "grdR01",
+        "col": "TARGET_DEPARTMENT_NAME"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "left",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Fld7",
+       "x": 484.009,
+       "y": 0.0,
+       "w": 65.144,
+       "h": 17.0,
+       "text": "",
+       "src": {
+        "kind": "data",
+        "ds": "grdR01",
+        "col": "TARGET_POSITION_NAME"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Fld8",
+       "x": 549.153,
+       "y": 0.0,
+       "w": 57.001,
+       "h": 17.0,
+       "text": "",
+       "src": {
+        "kind": "data",
+        "ds": "grdR01",
+        "col": "TARGET_GRADE_NAME"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Fld9",
+       "x": 606.154,
+       "y": 0.0,
+       "w": 179.146,
+       "h": 17.0,
+       "text": "",
+       "src": {
+        "kind": "data",
+        "ds": "grdR01",
+        "col": "REMARK"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "left",
+       "valign": "middle",
+       "border": {
+        "left": 0.125,
+        "top": 0.125,
+        "right": 0.125,
+        "bottom": 0.125
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "smalleronly",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      }
+     ],
+     "link": [],
+     "emptyHeader": true
+    },
+    {
+     "name": "PageFooterBand1",
+     "type": "pageFooter",
+     "height": 18.0,
+     "dataset": null,
+     "parent": null,
+     "header": null,
+     "footer": null,
+     "master": null,
+     "connected": null,
+     "groupFields": [],
+     "forceNewPage": false,
+     "fixedTitle": false,
+     "visible": true,
+     "autosize": false,
+     "events": {},
+     "items": [
+      {
+       "kind": "text",
+       "name": "Txt80",
+       "x": 352.65,
+       "y": 2.2,
+       "w": 25.5,
+       "h": 13.6,
+       "text": "Page",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "center",
+       "valign": "middle",
+       "border": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt81",
+       "x": 378.65,
+       "y": 2.2,
+       "w": 40,
+       "h": 13.6,
+       "text": "",
+       "src": {
+        "kind": "system",
+        "col": "PageOfTotal",
+        "sep": "/"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "left",
+       "valign": "middle",
+       "border": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt82",
+       "x": 651.3,
+       "y": 2.2,
+       "w": 46,
+       "h": 13.6,
+       "text": "출력일시 :",
+       "src": null,
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "left",
+       "valign": "middle",
+       "border": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      },
+      {
+       "kind": "text",
+       "name": "Txt83",
+       "x": 697.3,
+       "y": 2.2,
+       "w": 88,
+       "h": 13.6,
+       "text": "",
+       "src": {
+        "kind": "system",
+        "col": "DateTime"
+       },
+       "font": {
+        "family": [
+         "굴림체",
+         "GulimChe"
+        ],
+        "size": 8.0,
+        "bold": false,
+        "italic": false,
+        "underline": false
+       },
+       "color": "#000000",
+       "bg": null,
+       "align": "right",
+       "valign": "middle",
+       "border": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+       },
+       "borderColor": {
+        "left": "#000000",
+        "top": "#000000",
+        "right": "#000000",
+        "bottom": "#000000"
+       },
+       "pad": {
+        "left": 3.0,
+        "top": 0.0,
+        "right": 3.0,
+        "bottom": 0.0
+       },
+       "lineGap": 0.0,
+       "spacing": 0.0,
+       "indent": 0.0,
+       "wrap": false,
+       "autosize": false,
+       "clip": false,
+       "autoFont": "false",
+       "format": null,
+       "imgStyle": "Center",
+       "events": {},
+       "script": ""
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

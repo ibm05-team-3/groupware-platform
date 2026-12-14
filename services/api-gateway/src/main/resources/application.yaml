@@ -1,0 +1,110 @@
+server:
+  port: 8081
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          websocket:
+            allowed-origin-patterns:
+              - http://lvh.me:3000
+              - http://lvh.me:5173
+              - http://*.lvh.me:5173
+              - https://user.darkhanmarie.site
+              - https://*.user.darkhanmarie.site
+              - https://admin.darkhanmarie.site
+          routes:
+            # ai-service 채팅 SSE: 이 라우트에만 연결/응답 제한을 적용한다.
+            - id: ai-service
+              predicates:
+                - Path=/ai-service/**
+              filters:
+                - StripPrefix=1
+              uri: lb://ai-service
+              metadata:
+                response-timeout: 60000
+                connect-timeout: 3000
+
+            - id: user-service
+              predicates:
+                - Path=/user-service/user/**, /user-service/platform/**
+              filters:
+                - StripPrefix=1
+              uri: lb://user-service
+            - id: payroll-service
+              predicates:
+                - Path=/payroll-service/**
+              filters:
+                - StripPrefix=1
+              uri: lb://payroll-service
+
+            - id: hr-service
+              predicates:
+                - Path=/hr-service/**
+              filters:
+                - StripPrefix=1
+              uri: lb://hr-service
+
+            # approval-service 메신저 WebSocket: lb:ws:// 라우트가 따로 있어야 업그레이드가 통과한다.
+            # 일반 approval-service 라우트보다 위에 둔다. (먼저 매칭되어야 한다)
+            - id: approval-service-messenger-ws
+              predicates:
+                - Path=/approval-service/messenger/ws
+              filters:
+                - StripPrefix=1
+              uri: lb:ws://approval-service
+
+            - id: approval-service
+              predicates:
+                - Path=/approval-service/**
+              filters:
+                - StripPrefix=1
+              uri: lb://approval-service
+
+            - id: attendance-service
+              predicates:
+                - Path=/attendance-service/**
+              filters:
+                - StripPrefix=1
+              uri: lb://attendance-service
+
+management:
+  server:
+    port: 18081       # API 포트(8081)와 분리. 게이트웨이 라우트에 올리지 않는다
+  endpoint:
+    health:
+      show-details: never
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http:
+          server:
+            requests: true
+
+app:
+  cors:
+    allowed-origins:
+      - http://lvh.me:3000
+      - http://lvh.me:5173
+      - http://*.lvh.me:5173
+      - https://user.darkhanmarie.site
+      - https://*.user.darkhanmarie.site
+      - https://admin.darkhanmarie.site
+
+auth:
+  access-token-issuer: user-service
+  access-token-key-id: es256-2026
+  access-token-public: ${JWT_PUBLIC_KEY:-----BEGIN PUBLIC KEY-----MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7wOxzOM9xtHw9RvbS19kvJeoioQxiI9vA5BfCEUAkO4bzjy+ODGws6oL7Vv6Dv0YXGdwLqmIkrn6RKujHYoH7g==-----END PUBLIC KEY-----}

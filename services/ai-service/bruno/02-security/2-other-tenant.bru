@@ -1,0 +1,24 @@
+meta {
+  name: 다른 회사로 내 대화 조회 → 404
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/ai/chat/sessions/{{sessionId}}/messages
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  tenantOverride: 22222222-2222-2222-2222-222222222222
+}
+
+assert {
+  res.status: eq 404
+  res.body.code: eq SESSION_NOT_FOUND
+}
+
+docs {
+  다른 회사 토큰으로는 대화가 "없는 것"처럼 보여야 한다 (존재 여부를 흘리지 않음).
+}

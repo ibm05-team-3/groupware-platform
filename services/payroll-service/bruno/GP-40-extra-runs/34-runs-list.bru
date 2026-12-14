@@ -1,0 +1,21 @@
+meta {
+  name: 정산 목록 — runType=EXTRA
+  type: http
+  seq: 34
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs?year={{xYear}}&runType=EXTRA&size=100
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const r = res.body.content.find(x => x.runId === Number(bru.getVar('xRunId')));
+  test("확정한 상여 보임", () => { expect(r.status).to.equal('CONFIRMED'); expect(r.extraKind).to.equal('BONUS'); });
+  test("정기 정산 섞이지 않음", () => res.body.content.forEach(x => expect(x.runType).to.equal('EXTRA')));
+}

@@ -1,0 +1,20 @@
+meta {
+  name: 7-4 급여대장 엑셀
+  type: http
+  seq: 31
+}
+
+get {
+  url: {{baseUrl}}/payroll/reports/ledger.xlsx?fromMonth={{rpMonthA}}&toMonth={{rpMonthB}}&employeeId=1005
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("엑셀 형식", () => expect(String(res.headers['content-type'])).to.contain('spreadsheetml'));
+  test("파일명", () => expect(decodeURIComponent(String(res.headers['content-disposition']))).to.contain('payroll-ledger-' + bru.getVar('rpMonthA') + '-' + bru.getVar('rpMonthB') + '.xlsx'));
+}

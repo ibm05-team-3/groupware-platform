@@ -1,0 +1,21 @@
+meta {
+  name: 대시보드 — 확정 추가 급여 포함, currentRun은 정기만
+  type: http
+  seq: 33
+}
+
+get {
+  url: {{baseUrl}}/payroll/dashboard?month={{xMonth}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.kpi.totalLaborCost: eq 1900000
+}
+
+tests {
+  test("그 달 정기 정산 없음 → currentRun null", () => expect(res.body.currentRun).to.equal(null));
+  test("할 일에 추가 급여 (아직 SENT 아님)", () => expect(res.body.todo.openRuns.some(o => o.runId === Number(bru.getVar('xRunId')) && o.runType === 'EXTRA')).to.equal(true));
+}

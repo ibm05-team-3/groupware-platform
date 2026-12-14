@@ -1,0 +1,54 @@
+meta {
+  name: 급여 항목 목록
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const rows = res.body.content;
+
+  test("content 배열, 테스트 회사 항목 12개 이상", function() {
+    expect(rows).to.be.an('array');
+    expect(rows.length).to.be.at.least(12);
+  });
+
+  test("지급 → 공제 순서", function() {
+    const firstDeduction = rows.findIndex(r => r.kind === 'DEDUCTION');
+    const lastPayment = rows.map(r => r.kind).lastIndexOf('PAYMENT');
+    expect(lastPayment).to.be.below(firstDeduction);
+  });
+
+  test("응답 필드 (boolean·version)", function() {
+    const r = rows[0];
+    ['id','code','name','kind','category','taxable','calcType','ordinaryWage','system','sortOrder','use','version']
+      .forEach(k => expect(r).to.have.property(k));
+    expect(r.system).to.be.a('boolean');
+    expect(r.use).to.be.a('boolean');
+  });
+
+  // 10-기본 항목 삭제(잠금) 요청에 쓸 값
+  const pension = rows.find(r => r.code === 'NATIONAL_PENSION');
+  test("기본 항목 국민연금 있음 (system=true)", function() {
+    expect(pension).to.exist;
+    expect(pension.system).to.equal(true);
+  });
+  if (pension) {
+    bru.setVar('pensionId', pension.id);
+    bru.setVar('pensionVersion', pension.version);
+  }
+}
+
+docs {
+  급여 항목 화면 [조회] 버튼. 조건 없이 전체(사용 안 함 포함)를 지급 → 공제 → sortOrder → code 순으로 돌려준다.
+  권한 payroll:getElements. 페이지 없음.
+}

@@ -1,0 +1,8 @@
+{
+  "name": "ai-service-bruno",
+  "private": true,
+  "description": "Bruno 컬렉션 스크립트용 라이브러리 (dev 모드 JWT 서명)",
+  "dependencies": {
+    "jsonwebtoken": "^9.0.2"
+  }
+}

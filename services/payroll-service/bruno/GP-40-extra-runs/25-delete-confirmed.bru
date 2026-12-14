@@ -1,0 +1,16 @@
+meta {
+  name: 실패 — 확정한 추가 급여 삭제
+  type: http
+  seq: 25
+}
+
+delete {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}?version={{xVer}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq RUN_NOT_DELETABLE
+}

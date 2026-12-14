@@ -1,0 +1,44 @@
+meta {
+  name: 실패 — 다른 회사 항목 수정
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/payroll/elements/batch
+  body: json
+  auth: none
+}
+
+vars:pre-request {
+  tenantOverride: random
+}
+
+body:json {
+  {
+    "rows": [
+      {
+        "rowStatus": "U",
+        "id": {{elementId}},
+        "version": {{elementVersionAfterUpdate}},
+        "code": "{{newCode}}",
+        "name": "남의 회사 항목",
+        "kind": "PAYMENT",
+        "category": "VARIABLE",
+        "taxable": true,
+        "calcType": "MANUAL",
+        "use": true
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 404
+  res.body.code: eq RESOURCE_NOT_FOUND
+}
+
+docs {
+  테스트 회사의 항목 id를 다른 회사 토큰으로 수정 → 404 (존재 여부를 알리지 않음).
+  조회·잠금·수정 SQL이 모두 토큰의 tenant_id 조건을 쓰는지 확인하는 요청.
+}

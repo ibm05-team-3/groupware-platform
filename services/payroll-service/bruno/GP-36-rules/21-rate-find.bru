@@ -1,0 +1,25 @@
+meta {
+  name: 추가한 요율 찾기
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{baseUrl}}/payroll/insurance-rates?year=1990
+  body: none
+  auth: none
+}
+
+params:query {
+  year: 1990
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const r = res.body.content.find(x => x.insuranceType === 'EMPLOYMENT' && x.startDate === '1990-01-01');
+  test("1990 고용보험 행", () => expect(r).to.exist);
+  bru.setVar('rateId', r.id);
+}

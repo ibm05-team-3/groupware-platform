@@ -1,0 +1,24 @@
+meta {
+  name: ② 다시 확정 → ③ (재계산)
+  type: http
+  seq: 39
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/steps/ATTENDANCE/lock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{runVersion}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq REVIEW
+}
+
+tests {
+  bru.setVar('runVersion', res.body.version);
+}

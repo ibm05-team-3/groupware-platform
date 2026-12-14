@@ -1,0 +1,26 @@
+meta {
+  name: 미배정 직원 목록
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/payroll/assignments?status=UNASSIGNED
+  body: none
+  auth: none
+}
+
+params:query {
+  status: UNASSIGNED
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("모두 미배정, 배정 정보 null", () => res.body.content.forEach(r => {
+    expect(r.status).to.equal('UNASSIGNED'); expect(r.assignmentId).to.equal(null);
+  }));
+  test("1001은 없음", () => expect(res.body.content.some(r => r.employeeId === 1001)).to.equal(false));
+}

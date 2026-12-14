@@ -1,0 +1,17 @@
+meta {
+  name: ① 대상 다시 불러오기
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/targets/reload
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.added: isNumber
+  res.body.removed: isNumber
+}

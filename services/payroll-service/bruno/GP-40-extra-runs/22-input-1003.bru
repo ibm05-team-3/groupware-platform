@@ -1,0 +1,21 @@
+meta {
+  name: 1003 금액 입력 (직책 300,000)
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [
+    { "rowStatus": "U", "id": {{xLine1003}}, "version": {{xLineVer1003}}, "items": [ { "elementId": {{xPosId}}, "amount": 300000 } ] }
+  ] }
+}
+
+assert {
+  res.status: eq 200
+}

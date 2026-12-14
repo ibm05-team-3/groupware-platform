@@ -1,0 +1,19 @@
+meta {
+  name: [B] ② 줄 version
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{rpRunB}}/lines?step=ATTENDANCE
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  bru.setVar('rpLineVerB', res.body.content.find(x => x.employeeId === 1005).version);
+}

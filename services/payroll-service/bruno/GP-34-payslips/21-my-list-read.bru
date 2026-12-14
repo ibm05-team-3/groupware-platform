@@ -1,0 +1,28 @@
+meta {
+  name: 직원 — 열어 본 뒤 isNew = false
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{baseUrl}}/payroll/my-payslips?year={{psYear}}
+  body: none
+  auth: none
+}
+
+params:query {
+  year: {{psYear}}
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getMyPayslips"]
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const r = res.body.content.find(x => x.payslipId === Number(bru.getVar('mySlipId')));
+  test("isNew = false", () => expect(r.isNew).to.equal(false));
+}

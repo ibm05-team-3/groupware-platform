@@ -1,0 +1,24 @@
+meta {
+  name: 실패 — 다른 회사 체계 조회
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/payroll/structures/{{structureId}}
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  tenantOverride: random
+}
+
+assert {
+  res.status: eq 404
+  res.body.code: eq RESOURCE_NOT_FOUND
+}
+
+docs {
+  테스트 회사의 체계 id를 다른 회사 토큰으로 조회 → 404 (존재 여부를 알리지 않음).
+}

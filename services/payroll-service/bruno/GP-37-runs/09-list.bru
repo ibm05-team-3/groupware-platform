@@ -1,0 +1,25 @@
+meta {
+  name: 정산 목록
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs?year={{runYear}}&runType=REGULAR
+  body: none
+  auth: none
+}
+
+params:query {
+  year: {{runYear}}
+  runType: REGULAR
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("방금 만든 정산 있음", () => expect(res.body.content.some(r => r.runId === Number(bru.getVar('runId')))).to.equal(true));
+  ['page','size','totalElements','totalPages'].forEach(k => test(k, () => expect(res.body).to.have.property(k)));
+}

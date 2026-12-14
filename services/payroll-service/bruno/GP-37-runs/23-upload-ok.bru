@@ -1,0 +1,29 @@
+meta {
+  name: ② 근태 엑셀 업로드
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/attendance/upload
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  file: @file(GP-37-runs/fixtures/generated/attendance-ok.xlsx)
+}
+
+assert {
+  res.status: eq 200
+  res.body.updated: eq 1
+  res.body.skipped: eq 1
+}
+
+tests {
+  test("없는 사번은 notFound", () => expect(res.body.notFound).to.deep.equal(['BRU-NOPE']));
+}
+
+docs {
+  [엑셀 업로드]. 숫자 칸만 반영, 빈 칸은 그대로. 제외된 직원은 skipped, 정산에 없는 사번은 notFound.
+}

@@ -1,0 +1,21 @@
+meta {
+  name: 실패 — 직원 연결이 없는 사용자
+  type: http
+  seq: 29
+}
+
+get {
+  url: {{baseUrl}}/payroll/my-payslips
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getMyPayslips"]
+  subOverride: 44444444-4444-4444-4444-444444444444
+}
+
+assert {
+  res.status: eq 404
+  res.body.code: eq MY_EMPLOYEE_NOT_LINKED
+}

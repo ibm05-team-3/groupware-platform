@@ -1,0 +1,43 @@
+meta {
+  name: 실패 — 입력 오류 (행별 errors)
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/payroll/elements/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "rows": [
+      { "rowStatus": "C", "code": "BRU_NO_NAME", "kind": "PAYMENT", "category": "FIXED", "calcType": "FIXED" },
+      { "rowStatus": "C", "code": "BRU_NONTAX", "name": "비과세 유형 없음", "kind": "PAYMENT", "category": "FIXED", "taxable": false, "calcType": "FIXED" },
+      { "rowStatus": "C", "code": "BRU_NORATE", "name": "요율 없음", "kind": "PAYMENT", "category": "VARIABLE", "taxable": true, "calcType": "PERCENT" },
+      { "rowStatus": "C", "code": "BRU_BADCAT", "name": "공제인데 지급 분류", "kind": "DEDUCTION", "category": "FIXED", "calcType": "MANUAL" }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}
+
+tests {
+  const errs = res.body.errors || [];
+  const has = (rowIndex, code) => errs.some(e => e.rowIndex === rowIndex && e.code === code);
+
+  test("0행 이름 없음 → REQUIRED", function() { expect(has(0, 'REQUIRED')).to.equal(true); });
+  test("1행 과세 해제인데 비과세 유형 없음 → NONTAX_CODE_REQUIRED", function() { expect(has(1, 'NONTAX_CODE_REQUIRED')).to.equal(true); });
+  test("2행 PERCENT인데 요율 없음 → CALC_RATE_REQUIRED", function() { expect(has(2, 'CALC_RATE_REQUIRED')).to.equal(true); });
+  test("3행 공제에 지급 분류 → INVALID_VALUE", function() { expect(has(3, 'INVALID_VALUE')).to.equal(true); });
+  test("각 오류에 field 있음", function() { errs.forEach(e => expect(e.field).to.be.a('string')); });
+}
+
+docs {
+  400 VALIDATION_FAILED + errors[{ rowIndex(요청 rows 순서, 0부터), field, code }].
+  화면은 해당 행·칸에 빨간 테두리. 오류가 있으면 한 행도 저장하지 않는다.
+}

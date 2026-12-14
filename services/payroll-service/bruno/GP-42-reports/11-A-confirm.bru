@@ -1,0 +1,20 @@
+meta {
+  name: [A] ④ 확정
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{rpRunA}}/confirm
+  body: json
+  auth: none
+}
+
+body:json {
+  { "force": true, "reason": "Bruno GP-42 준비", "version": {{rpVerA}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq CONFIRMED
+}

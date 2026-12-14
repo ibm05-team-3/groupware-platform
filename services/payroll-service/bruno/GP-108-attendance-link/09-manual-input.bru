@@ -1,0 +1,26 @@
+meta {
+  name: 불러오기 전 직접 입력 (1001 야간 2h / 1003 근무 20일·160h)
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{atRunId}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [
+    { "rowStatus": "U", "id": {{atLine1001}}, "version": {{atLineVer1001}}, "nightHours": 2 },
+    { "rowStatus": "U", "id": {{atLine1003}}, "version": {{atLineVer1003}}, "workDays": 20, "workHours": 160 }
+  ] }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  불러오기 뒤에도 1001 야간과, 근태에 없는 1003의 직접 입력값이 남는지 보려고 먼저 넣는다.
+}

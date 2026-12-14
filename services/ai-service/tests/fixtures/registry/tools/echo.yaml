@@ -1,0 +1,11 @@
+# GP-70 테스트 전용 등록: 실제 도구 폴더에는 배포하지 않는다.
+name: echo
+kind: python
+description: 사용자가 요청한 문구를 그대로 돌려주는 테스트 도구. 명세서 조회나 메뉴 검색은 하지 않는다.
+handler: fixtures.registry.handlers:tool
+permission: null
+requires_confirmation: false
+routes: ["/test/echo/**"]
+examples: ["테스트 문구를 그대로 돌려줘"]
+input_schema: {text: string}
+output_schema: {text: string}

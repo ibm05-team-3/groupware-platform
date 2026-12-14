@@ -1,0 +1,30 @@
+meta {
+  name: 항목 ID 찾기
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const codes = ['BASE_PAY','OVERTIME','NIGHT','NATIONAL_PENSION','HEALTH_INSURANCE','LONG_TERM_CARE','EMPLOYMENT_INSURANCE','INCOME_TAX','LOCAL_INCOME_TAX'];
+  const f = (c) => res.body.content.find(r => r.code === c);
+  codes.forEach(c => test(c + ' 있음', () => expect(f(c)).to.exist));
+  bru.setVar('basePayId', f('BASE_PAY').id);
+  bru.setVar('overtimeId', f('OVERTIME').id);
+  bru.setVar('nightId', f('NIGHT').id);
+  bru.setVar('pensionId', f('NATIONAL_PENSION').id);
+  bru.setVar('healthId', f('HEALTH_INSURANCE').id);
+  bru.setVar('ltcId', f('LONG_TERM_CARE').id);
+  bru.setVar('employmentId', f('EMPLOYMENT_INSURANCE').id);
+  bru.setVar('incomeTaxId', f('INCOME_TAX').id);
+  bru.setVar('localTaxId', f('LOCAL_INCOME_TAX').id);
+}

@@ -1,0 +1,47 @@
+meta {
+  name: 급여 항목 추가
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/payroll/elements/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "rows": [
+      {
+        "rowStatus": "C",
+        "code": "{{newCode}}",
+        "name": "추가 수당",
+        "kind": "PAYMENT",
+        "category": "VARIABLE",
+        "taxable": true,
+        "calcType": "MANUAL",
+        "ordinaryWage": false,
+        "sortOrder": 100,
+        "use": true
+      }
+    ]
+  }
+}
+
+script:pre-request {
+  // 실행마다 다른 코드 → 여러 번 돌려도 DUPLICATE_CODE가 나지 않는다
+  bru.setVar('newCode', 'BRU_' + Date.now().toString(36).toUpperCase());
+}
+
+assert {
+  res.status: eq 200
+  res.body.created: eq 1
+  res.body.updated: eq 0
+  res.body.deleted: eq 0
+}
+
+docs {
+  급여 항목 화면 [행 추가] → 입력 → [저장]. 권한 payroll:saveElements(승인).
+  새 행의 system은 요청과 상관없이 false. tenant_id는 토큰에서만 읽는다.
+}

@@ -1,0 +1,25 @@
+meta {
+  name: 'BRU 배정 체계' 찾기 + 귀속월 정하기
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/payroll/structures
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const s = res.body.content.find(r => r.name === 'BRU 배정 체계');
+  test("GP-38 체계 있음 (없으면 GP-38 폴더를 먼저 실행)", () => expect(s).to.exist);
+  bru.setVar('atStructureId', s ? s.id : '');
+  // 2000~2499년: 다른 폴더(2500~)와 겹치지 않음, 실행(분)마다 다른 달
+  const k = Math.floor(Date.now() / 60000) % 6000;
+  const year = 2000 + Math.floor(k / 12);
+  bru.setVar('atMonth', year + '-' + String((k % 12) + 1).padStart(2, '0'));
+}

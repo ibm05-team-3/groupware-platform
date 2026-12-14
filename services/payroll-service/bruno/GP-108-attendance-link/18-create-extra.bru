@@ -1,0 +1,23 @@
+meta {
+  name: 추가 급여 만들기 (불러오기 거절 확인용)
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs
+  body: json
+  auth: none
+}
+
+body:json {
+  { "runType": "EXTRA", "extraKind": "BONUS", "payMonth": "{{atMonth}}", "payDate": "{{atMonth}}-28", "structureId": {{atStructureId}}, "elementIds": [{{atPosId}}] }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  bru.setVar('atExtraId', res.body.runId); bru.setVar('atExtraVer', res.body.version);
+}

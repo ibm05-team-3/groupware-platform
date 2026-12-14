@@ -1,0 +1,24 @@
+meta {
+  name: ④ 확인 필요 건이 있을 때 — 사유와 함께 확정
+  type: http
+  seq: 41
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/confirm
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  if (bru.getVar('confirmed') === 'Y') bru.runner.skipRequest();
+}
+
+body:json {
+  { "force": true, "reason": "Bruno 확인 완료", "version": {{runVersion}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq CONFIRMED
+}

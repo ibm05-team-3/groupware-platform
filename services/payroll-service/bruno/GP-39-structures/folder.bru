@@ -1,0 +1,19 @@
+meta {
+  name: GP-39 급여 체계
+  seq: 2
+}
+
+docs {
+  # GP-39 급여 체계 (화면 /payroll/structures, 마스터-디테일)
+
+  | API | 권한 |
+  |---|---|
+  | GET /payroll/structures, /{id} | payroll:getStructures (초안·승인) |
+  | POST /payroll/structures, PUT /{id}, POST /{id}/copy, DELETE /{id}?version= | payroll:saveStructures (승인) |
+
+  - 01~05 정상 흐름 (항목 ID 찾기 → 생성 → 목록 → 상세 → 수정)
+  - 06~14 실패 요청 + 복사, 체계에 들어간 급여 항목 삭제(ELEMENT_IN_USE)
+  - 15~19 정리 (복사본·원본 삭제) → 여러 번 돌려도 데이터가 쌓이지 않음
+  - 체계 이름은 실행마다 다르게 (BRU 체계 …)
+  - STRUCTURE_IN_USE(배정·정산에 쓰인 체계 삭제)는 배정 API(GP-38) 후 추가
+}

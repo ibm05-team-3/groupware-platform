@@ -1,0 +1,29 @@
+meta {
+  name: 급여 체계 상세
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/payroll/structures/{{structureId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const items = res.body.items;
+  test("지급 → 공제 순서, 항목 정보 조인", function() {
+    expect(items.map(i => i.kind)).to.deep.equal(['PAYMENT','PAYMENT','DEDUCTION']);
+    expect(items[0].elementCode).to.equal('BASE_PAY');
+    items.forEach(i => expect(i.elementUse).to.equal(true));
+  });
+  test("작성 중 정산 없음", function() { expect(res.body.draftRunExists).to.equal(false); });
+}
+
+docs {
+  왼쪽 행 선택 → 오른쪽 폼·항목 탭. elementUse=false면 화면이 '사용 안 함' 표시.
+}

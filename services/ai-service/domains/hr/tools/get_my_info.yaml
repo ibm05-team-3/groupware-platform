@@ -1,0 +1,10 @@
+name: hr.get_my_info
+label: 내 인사정보
+description: 로그인한 직원 본인의 사번·이름·재직 상태·입사일·부서·직위·직급·직무·내선번호·담당업무를 조회한다
+kind: python
+handler: app.domains.hr.tools:get_my_info
+permission: hr:getMyEmployeeDetail
+requires_confirmation: false
+routes: ["/hr/my-info"]
+examples: ["내 입사일 언제야?", "내 부서랑 직급 알려줘", "내 사번 뭐야?"]
+input_schema: {}

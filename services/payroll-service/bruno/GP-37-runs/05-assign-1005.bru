@@ -1,0 +1,39 @@
+meta {
+  name: 1005를 정산 체계에 배정 (월급 3,000,000)
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/payroll/assignments/employees/1005
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "structureId": {{runStructureId}},
+    "inputMode": "MONTHLY",
+    "baseAmount": 3000000,
+    "startDate": "{{a1005Start}}",
+    "taxFamilyCount": 1,
+    "taxChildCount": 0,
+    "withholdingRate": 100,
+    "pension": true,
+    "health": true,
+    "employment": true,
+    "insuranceAcquiredDate": "2026-01-01",
+    "items": [],
+    "remark": "Bruno GP-37",
+    "version": {{a1005Version}}
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.current.baseAmount: eq 3000000
+}
+
+tests {
+  test("정산 체계로 배정", () => expect(res.body.current.structureId).to.equal(Number(bru.getVar('runStructureId'))));
+}

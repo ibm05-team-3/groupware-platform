@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 정기에 extraKind
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs
+  body: json
+  auth: none
+}
+
+body:json {
+  { "runType": "REGULAR", "extraKind": "BONUS", "payMonth": "{{xMonth}}" }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}

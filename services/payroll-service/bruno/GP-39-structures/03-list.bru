@@ -1,0 +1,32 @@
+meta {
+  name: 급여 체계 목록
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/payroll/structures?use=true
+  body: none
+  auth: none
+}
+
+params:query {
+  use: true
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const row = res.body.content.find(r => r.id === Number(bru.getVar('structureId')));
+  test("방금 만든 체계가 목록에 있음, 배정 인원 0", function() {
+    expect(row).to.exist;
+    expect(row.headcount).to.equal(0);
+    ['id','name','payType','annualInput','headcount','use','version'].forEach(k => expect(row).to.have.property(k));
+  });
+}
+
+docs {
+  왼쪽 체계 목록. headcount = 현재 배정 수(GP-38 전이라 0).
+}

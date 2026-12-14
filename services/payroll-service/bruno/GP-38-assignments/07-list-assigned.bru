@@ -1,0 +1,38 @@
+meta {
+  name: 직원별 급여 목록 (배정 상태 필터)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/payroll/assignments?status=ASSIGNED&page=0&size=20
+  body: none
+  auth: none
+}
+
+params:query {
+  status: ASSIGNED
+  page: 0
+  size: 20
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const row = res.body.content.find(r => r.employeeId === 1001);
+  test("1001이 배정 상태, 체계 이름 표시", () => {
+    expect(row).to.exist;
+    expect(row.status).to.equal('ASSIGNED');
+    expect(row.structureName).to.equal('BRU 배정 체계');
+  });
+  test("모두 ASSIGNED, 퇴사자 없음", () => {
+    res.body.content.forEach(r => { expect(r.status).to.equal('ASSIGNED'); expect(r.employeeStatus).to.not.equal('RESIGNED'); });
+  });
+  ['page','size','totalElements','totalPages'].forEach(k => test(k, () => expect(res.body).to.have.property(k)));
+}
+
+docs {
+  hr 직원(재직·휴직) + 현재 배정. status: ASSIGNED / UNASSIGNED / MISSING_INFO(가입 보험이 있는데 취득일 없음).
+}

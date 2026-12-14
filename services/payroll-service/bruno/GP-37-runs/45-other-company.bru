@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 다른 회사 정산
+  type: http
+  seq: 45
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{runId}}
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  tenantOverride: random
+}
+
+assert {
+  res.status: eq 404
+  res.body.code: eq RESOURCE_NOT_FOUND
+}

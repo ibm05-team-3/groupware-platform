@@ -1,0 +1,16 @@
+meta {
+  name: 실패 — 시작월이 종료월보다 늦음
+  type: http
+  seq: 27
+}
+
+get {
+  url: {{baseUrl}}/payroll/reports/ledger?fromMonth=2026-12&toMonth=2026-11
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}

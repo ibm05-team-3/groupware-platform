@@ -1,0 +1,54 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: approval-service
+  config:
+    import: "optional:configserver:http://localhost:8888/"
+  cloud:
+    config:
+      fail-fast: true
+  profiles:
+    active: dev
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 50MB
+
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://localhost:5432/approval_service
+    username: postgres
+    password: admin
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+
+app:
+  storage:
+    endpoint: http://localhost:3900
+    region: garage
+    bucket: groupware-dev
+    access-key: GK0123456789abcdef01234567
+    secret-key: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+  # 메신저 (messenger 패키지). 설정은 app.messenger.* 로 분리한다.
+  messenger:
+    # 쿠키 인증이라 WebSocket 접속 Origin 을 명시해야 한다. ("*" 금지 — 다른 사이트의 연결 가로채기 방지)
+    # 게이트웨이 websocket.allowed-origin-patterns 의 테넌트 화면과 맞춘다. 본사 화면(3000, admin)은 메신저가 없다.
+    allowed-origins:
+      - http://localhost:5173
+      - http://lvh.me:5173
+      - http://*.lvh.me:5173
+      - https://user.darkhanmarie.site
+      - https://*.user.darkhanmarie.site
+
+# api-gateway/application.yaml과 동일한 ES256 공개키 설정 (SecurityConfig / AuthProperties에서 사용)
+auth:
+  access-token-issuer: user-service
+  access-token-key-id: es256-2026
+  access-token-public: ${JWT_PUBLIC_KEY:-----BEGIN PUBLIC KEY-----MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7wOxzOM9xtHw9RvbS19kvJeoioQxiI9vA5BfCEUAkO4bzjy+ODGws6oL7Vv6Dv0YXGdwLqmIkrn6RKujHYoH7g==-----END PUBLIC KEY-----}

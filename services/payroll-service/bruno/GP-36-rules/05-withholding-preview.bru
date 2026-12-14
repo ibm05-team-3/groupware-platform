@@ -1,0 +1,36 @@
+meta {
+  name: 원천징수 미리보기 (300만·가족3·자녀1)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/payroll/calculations/withholding-preview
+  body: json
+  auth: none
+}
+
+body:json {
+  { "taxableAmount": 3000000, "taxFamilyCount": 3, "taxChildCount": 1, "withholdingRate": 100, "payDate": "2026-12-25" }
+}
+
+assert {
+  res.status: eq 200
+  res.body.incomeTax: eq 11110
+  res.body.localIncomeTax: eq 1110
+  res.body.nationalPension: eq 142500
+  res.body.health: eq 107850
+  res.body.longTermCare: eq 14170
+  res.body.employment: eq 27000
+}
+
+tests {
+  test("근거: 간이세액표 2026-03-01, 자녀 공제 20,830", () => {
+    expect(res.body.basis.taxTableEffectiveDate).to.equal('2026-03-01');
+    expect(res.body.basis.childDeduction).to.equal(20830);
+  });
+}
+
+docs {
+  원천징수·4대보험 화면 [계산 미리보기]. 표 31,940 − 자녀 20,830 = 11,110, 지방 10%. 저장 안 함.
+}

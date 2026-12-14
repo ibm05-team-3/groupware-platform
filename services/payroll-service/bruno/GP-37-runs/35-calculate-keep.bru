@@ -1,0 +1,20 @@
+meta {
+  name: ③ 다시 계산 (수기 값 유지)
+  type: http
+  seq: 35
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/calculate
+  body: json
+  auth: none
+}
+
+body:json {
+  { "keepEdited": true }
+}
+
+assert {
+  res.status: eq 200
+  res.body.summary.totalPayment: eq 3329664
+}

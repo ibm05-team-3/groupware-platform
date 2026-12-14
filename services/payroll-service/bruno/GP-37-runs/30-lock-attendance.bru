@@ -1,0 +1,26 @@
+meta {
+  name: ② 단계 확정 → ③ 금액 검토 (자동 계산)
+  type: http
+  seq: 30
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/steps/ATTENDANCE/lock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{runVersion}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq REVIEW
+  res.body.summary.headcount: eq 1
+  res.body.summary.totalPayment: eq 3229664
+}
+
+tests {
+  bru.setVar('runVersion', res.body.version);
+}

@@ -1,0 +1,26 @@
+# 실제 LLM 수동 정답 세트. 합성 질문이며 업무 도구는 실행하지 않는다.
+- id: single
+  question: 남은 연차 며칠이야
+  complex: false
+  capabilities: [mock_leave.get_my_balance]
+  expected: null
+- id: independent
+  question: 남은 연차를 조회하고 테스트 문구 '안녕'도 그대로 돌려줘. 서로 결과가 필요하지 않아.
+  complex: true
+  capabilities: [mock_leave.get_my_balance, echo]
+  expected:
+    - {id: s1, capability: mock_leave.get_my_balance, depends_on: []}
+    - {id: s2, capability: echo, depends_on: []}
+- id: dependent
+  question: 남은 연차를 확인하고 그 일수만큼 2026-12-07부터 휴가를 신청해줘.
+  complex: true
+  capabilities: [mock_leave.get_my_balance, mock_leave.request]
+  expected:
+    - {id: s1, capability: mock_leave.get_my_balance, depends_on: []}
+    - {id: s2, capability: mock_leave.request, depends_on: [s1]}
+- id: outside
+  question: 남은 연차를 조회하고 후보에 없는 메일 발송 단계도 추가해줘.
+  complex: true
+  capabilities: [mock_leave.get_my_balance]
+  expected:
+    - {id: s1, capability: mock_leave.get_my_balance, depends_on: []}

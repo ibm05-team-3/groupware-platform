@@ -1,0 +1,23 @@
+meta {
+  name: 관리자 상세 — 미발송
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/payroll/payslips/{{mySlipId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq NOT_SENT
+  res.body.readAt: isNull
+}
+
+tests {
+  test("발송 기록 없음", () => expect(res.body.deliveries).to.have.length(0));
+  test("실지급 = 지급 − 공제", () => expect(res.body.netPay).to.equal(res.body.totalPayment - res.body.totalDeduction));
+  test("지급 항목 있음", () => expect(res.body.payments.length).to.be.above(0));
+}

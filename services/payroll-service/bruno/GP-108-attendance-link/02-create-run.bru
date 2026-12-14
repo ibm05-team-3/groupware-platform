@@ -1,0 +1,25 @@
+meta {
+  name: 정기 정산 만들기 (1001~1003)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs
+  body: json
+  auth: none
+}
+
+body:json {
+  { "runType": "REGULAR", "payMonth": "{{atMonth}}", "structureId": {{atStructureId}} }
+}
+
+assert {
+  res.status: eq 201
+  res.body.status: eq TARGET
+}
+
+tests {
+  bru.setVar('atRunId', res.body.runId);
+  bru.setVar('atFrom', res.body.periodFrom); bru.setVar('atTo', res.body.periodTo);
+}

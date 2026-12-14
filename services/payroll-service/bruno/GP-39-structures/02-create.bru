@@ -1,0 +1,57 @@
+meta {
+  name: 급여 체계 생성
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/payroll/structures
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  // 실행마다 다른 이름 → 여러 번 돌려도 DUPLICATE_NAME이 나지 않는다
+  bru.setVar('structureName', 'BRU 체계 ' + Date.now().toString(36).toUpperCase());
+}
+
+body:json {
+  {
+    "name": "{{structureName}}",
+    "payType": "MONTHLY",
+    "annualInput": true,
+    "payDayRule": "THIS_MONTH_25",
+    "periodStartDay": 1,
+    "attendanceMode": "MANUAL",
+    "payslipFooter": "문의: 인사팀",
+    "items": [
+      { "elementId": {{basePayId}}, "required": true, "sortOrder": 10 },
+      { "elementId": {{mealId}}, "defaultAmount": 200000, "sortOrder": 20 },
+      { "elementId": {{pensionId}}, "required": true, "sortOrder": 30 }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.version: eq 0
+  res.body.items.length: eq 3
+}
+
+tests {
+  const b = res.body;
+  test("기본값·입력값", function() {
+    expect(b.name).to.equal(bru.getVar('structureName'));
+    expect(b.use).to.equal(true);
+    expect(b.annualInput).to.equal(true);
+    expect(b.draftRunExists).to.equal(false);
+  });
+  bru.setVar('structureId', b.id);
+  bru.setVar('structureVersion', b.version);
+  bru.setVar('baseItemId', b.items.find(i => i.elementId === Number(bru.getVar('basePayId'))).id);
+}
+
+docs {
+  급여 체계 화면 [신규] → 기본 설정 + 지급·공제 항목 입력 → [저장]. 권한 payroll:saveStructures(승인).
+  응답은 상세(2-2)와 같은 형식.
+}

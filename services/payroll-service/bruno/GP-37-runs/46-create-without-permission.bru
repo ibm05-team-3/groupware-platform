@@ -1,0 +1,24 @@
+meta {
+  name: 실패 — 정산 만들기 권한 없음
+  type: http
+  seq: 46
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs
+  body: json
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getRuns"]
+}
+
+body:json {
+  { "runType": "REGULAR", "payMonth": "2999-12" }
+}
+
+assert {
+  res.status: eq 403
+  res.body.code: eq ACCESS_DENIED
+}

@@ -1,0 +1,11 @@
+# 메뉴 위치 검색용 테스트 등록.
+name: static_sitemap.search
+kind: python
+description: 사내 메뉴 이름과 화면 경로를 검색해 바로가기를 찾는다. 연차 신청 화면 위치 등의 질문에 사용하며 데이터를 변경하지 않는다.
+handler: fixtures.registry.handlers:tool
+permission: null
+requires_confirmation: false
+routes: []
+examples: ["연차 신청 화면 어디 있어?"]
+input_schema: {query: string}
+output_schema: {items: array}

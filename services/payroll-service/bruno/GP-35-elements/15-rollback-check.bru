@@ -1,0 +1,24 @@
+meta {
+  name: 전체 취소 확인
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements?q={{rollbackCode}}
+  body: none
+  auth: none
+}
+
+params:query {
+  q: {{rollbackCode}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.content.length: eq 0
+}
+
+docs {
+  14의 정상 행이 없어야 한다 (한 트랜잭션).
+}

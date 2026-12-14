@@ -1,0 +1,24 @@
+meta {
+  name: ③ 줄 ID·version
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/lines?step=REVIEW
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  [1001, 1002, 1003].forEach(id => {
+    const l = res.body.content.find(x => x.employeeId === id);
+    bru.setVar('xLine' + id, l.lineId); bru.setVar('xLineVer' + id, l.version);
+  });
+  const l1 = res.body.content.find(x => x.employeeId === 1001);
+  test("시작 금액 0", () => expect(l1.items.find(i => i.elementId === Number(bru.getVar('xPosId'))).amount).to.equal(0));
+}

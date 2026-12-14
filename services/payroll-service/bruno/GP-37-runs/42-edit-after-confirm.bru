@@ -1,0 +1,25 @@
+meta {
+  name: 실패 — 확정 후 금액 수정
+  type: http
+  seq: 42
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "U", "id": {{line5Id}}, "version": 99,
+                "items": [ { "elementId": {{basePayId}}, "amount": 1, "editReason": "확정 후" } ] } ] }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq RUN_ALREADY_CONFIRMED
+}
+
+docs {
+  확정된 정산은 고치지 않는다. 정정은 GP-40 추가 급여(RETRO)로 차액을 준다.
+}

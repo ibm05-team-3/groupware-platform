@@ -1,0 +1,17 @@
+meta {
+  name: 명세서 발급
+  type: http
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/payslips
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.issued: eq 3
+  res.body.skipped: eq 0
+}

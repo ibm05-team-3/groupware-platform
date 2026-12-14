@@ -1,0 +1,27 @@
+meta {
+  name: ① 잠금 → 바로 ③ REVIEW
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/steps/TARGET/lock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{xVer}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq REVIEW
+}
+
+tests {
+  const ids = res.body.elements.map(e => e.elementId);
+  const has = (v) => ids.includes(Number(bru.getVar(v)));
+  test("고른 지급 항목 + 고용보험·소득세·지방소득세", () => ['xPosId','xMealId','xEmpInsId','xIncomeTaxId','xLocalTaxId'].forEach(v => expect(has(v), v).to.equal(true)));
+  test("국민연금·건강보험 없음", () => { expect(has('xPensionId')).to.equal(false); expect(has('xHealthId')).to.equal(false); });
+}

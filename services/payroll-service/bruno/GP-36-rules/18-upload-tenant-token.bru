@@ -1,0 +1,29 @@
+meta {
+  name: 실패 — 고객사 토큰으로 본사 업로드
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/platform/payroll/tax-tables
+  body: multipartForm
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:manageTaxTables"]
+}
+
+body:multipart-form {
+  effectiveDate: 2099-12-30
+  file: @file(../src/main/resources/db/tax-tables/2026-03-01.csv)
+}
+
+assert {
+  res.status: eq 403
+  res.body.code: eq ACCESS_DENIED
+}
+
+docs {
+  권한 이름이 있어도 context=tenant 토큰은 /platform/** 에 못 들어간다.
+}

@@ -1,0 +1,25 @@
+meta {
+  name: [이전 단계] ③ → ② 근태
+  type: http
+  seq: 38
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/steps/ATTENDANCE/unlock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "reason": "근태 재확인", "version": {{runVersion}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq ATTENDANCE
+}
+
+tests {
+  test("계산 금액은 남아 있음", () => expect(res.body.summary.totalPayment).to.equal(3229664));
+  bru.setVar('runVersion', res.body.version);
+}

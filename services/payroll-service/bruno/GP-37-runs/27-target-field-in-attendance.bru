@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — ② 단계에서 포함 체크 변경
+  type: http
+  seq: 27
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "U", "id": {{line5Id}}, "version": {{line5Version}}, "included": false, "excludeReason": "테스트" } ] }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq STEP_LOCKED
+}

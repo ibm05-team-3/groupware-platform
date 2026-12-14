@@ -1,0 +1,30 @@
+meta {
+  name: 실패 — 다른 사람이 먼저 수정 (version 충돌)
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/payroll/structures/{{structureId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "{{structureName}}",
+    "payType": "MONTHLY",
+    "payDayRule": "THIS_MONTH_25",
+    "version": {{oldStructureVersion}},
+    "items": [ { "elementId": {{basePayId}}, "required": true, "sortOrder": 10 } ]
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq VERSION_CONFLICT
+}
+
+docs {
+  05에서 이미 version이 올라갔는데 옛 version으로 저장 → 409. 화면은 다시 조회 안내.
+}

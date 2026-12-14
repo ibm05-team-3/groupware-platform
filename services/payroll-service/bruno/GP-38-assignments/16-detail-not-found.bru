@@ -1,0 +1,16 @@
+meta {
+  name: 실패 — 없는 직원 상세
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/payroll/assignments/employees/9999
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+  res.body.code: eq EMPLOYEE_NOT_FOUND
+}

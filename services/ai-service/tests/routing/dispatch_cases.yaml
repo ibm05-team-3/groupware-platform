@@ -1,0 +1,31 @@
+﻿# 합성 인자 정답 세트. today는 실제 실행일과 독립된 서울 날짜다.
+- id: D01
+  today: '2026-12-02'
+  question: 지난달 명세서 보여줘
+  schema: {year_month: 'string: 귀속월 YYYY-MM'}
+  args: {year_month: '2026-11'}
+- id: D02
+  today: '2026-12-02'
+  question: 명세서 보여줘
+  schema: {year_month: 'string: 귀속월 YYYY-MM'}
+  missing: [year_month]
+- id: D03
+  today: '2026-12-02'
+  question: 이번 달 명세서 보여줘
+  schema: {year_month: 'string: 귀속월 YYYY-MM'}
+  args: {year_month: '2026-12'}
+- id: D04
+  today: '2026-01-02'
+  question: 지난달 명세서 보여줘
+  schema: {year_month: 'string: 귀속월 YYYY-MM'}
+  args: {year_month: '2025-12'}
+- id: D05
+  today: '2026-12-02'
+  question: 부서 12번을 상세 조회해줘
+  schema: {department_id: 'integer: 부서 ID', include_detail: 'boolean: 상세 조회 여부'}
+  args: {department_id: 12, include_detail: true}
+- id: D06
+  today: '2026-12-02'
+  question: '[이름_1] 직원 조회해줘'
+  schema: {employee_name: 'string: 직원 이름'}
+  args: {employee_name: '[이름_1]'}

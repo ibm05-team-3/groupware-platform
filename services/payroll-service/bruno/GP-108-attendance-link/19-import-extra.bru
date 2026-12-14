@@ -1,0 +1,16 @@
+meta {
+  name: 실패 — 추가 급여에서 불러오기
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{atExtraId}}/attendance/import
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq NOT_SUPPORTED_FOR_EXTRA
+}

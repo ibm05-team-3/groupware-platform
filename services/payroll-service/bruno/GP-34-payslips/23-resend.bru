@@ -1,0 +1,20 @@
+meta {
+  name: 다시 발송
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/payroll/payslips/send
+  body: json
+  auth: none
+}
+
+body:json {
+  { "payslipIds": [{{mySlipId}}], "channels": ["APP"] }
+}
+
+assert {
+  res.status: eq 200
+  res.body.sent: eq 1
+}

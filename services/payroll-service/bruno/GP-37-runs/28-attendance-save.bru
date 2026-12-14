@@ -1,0 +1,21 @@
+meta {
+  name: ② 근태 그리드 저장
+  type: http
+  seq: 28
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "U", "id": {{line5Id}}, "version": {{line5Version}},
+                "workDays": 21, "workHours": 160, "overtimeHours": 10, "nightHours": 2, "holidayHours": 0 } ] }
+}
+
+assert {
+  res.status: eq 200
+  res.body.updated: eq 1
+}

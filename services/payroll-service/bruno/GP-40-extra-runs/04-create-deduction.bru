@@ -1,0 +1,24 @@
+meta {
+  name: 실패 — 공제 항목 선택
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs
+  body: json
+  auth: none
+}
+
+body:json {
+  { "runType": "EXTRA", "extraKind": "BONUS", "payMonth": "{{xMonth}}", "payDate": "{{xPayDate}}", "elementIds": [{{xPosId}}, {{xPensionId}}] }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}
+
+tests {
+  test("PAYMENT_ONLY", () => expect((res.body.errors || []).some(e => e.code === 'PAYMENT_ONLY')).to.equal(true));
+}

@@ -1,0 +1,25 @@
+meta {
+  name: 1001 명세서 발송 (앱 공개)
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/payroll/payslips/send
+  body: json
+  auth: none
+}
+
+body:json {
+  { "payslipIds": [{{mySlipId}}], "channels": ["APP"] }
+}
+
+assert {
+  res.status: eq 200
+  res.body.sent: eq 1
+  res.body.failed: eq 0
+}
+
+docs {
+  [발송] = 직원의 '내 급여명세서'에 공개 + 발송 기록 1줄. 메일·알림은 팀 방식이 정해지면 추가.
+}

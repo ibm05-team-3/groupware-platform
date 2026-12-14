@@ -1,0 +1,21 @@
+meta {
+  name: 7-3 연간 누계 (1005)
+  type: http
+  seq: 30
+}
+
+get {
+  url: {{baseUrl}}/payroll/reports/annual?year={{rpYear}}&employeeId=1005
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.total.totalPayment: eq 6100000
+}
+
+tests {
+  const row = res.body.rows.find(r => r.employeeId === 1005);
+  test("두 달 실지급", () => { expect(Object.keys(row.monthlyNet)).to.have.length(2); expect(row.totalNet).to.equal(row.monthlyNet[bru.getVar('rpMonthA')] + row.monthlyNet[bru.getVar('rpMonthB')]); });
+}

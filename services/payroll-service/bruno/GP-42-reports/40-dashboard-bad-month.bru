@@ -1,0 +1,16 @@
+meta {
+  name: 실패 — 잘못된 월
+  type: http
+  seq: 40
+}
+
+get {
+  url: {{baseUrl}}/payroll/dashboard?month=2026-13
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}

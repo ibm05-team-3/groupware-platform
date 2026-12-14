@@ -1,0 +1,51 @@
+meta {
+  name: 실패 — 한 행 실패하면 전체 취소
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/payroll/elements/batch
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  bru.setVar('rollbackCode', 'BRU_RB_' + Date.now().toString(36).toUpperCase());
+}
+
+body:json {
+  {
+    "rows": [
+      {
+        "rowStatus": "C",
+        "code": "{{rollbackCode}}",
+        "name": "저장되면 안 되는 행",
+        "kind": "PAYMENT",
+        "category": "VARIABLE",
+        "taxable": true,
+        "calcType": "MANUAL",
+        "use": true
+      },
+      {
+        "rowStatus": "C",
+        "code": "BASE_PAY",
+        "name": "중복 행",
+        "kind": "PAYMENT",
+        "category": "FIXED",
+        "taxable": true,
+        "calcType": "FIXED",
+        "use": true
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq DUPLICATE_CODE
+}
+
+docs {
+  정상 행 + 중복 행을 함께 보냄 → 409. 15에서 정상 행도 저장되지 않았는지 확인한다.
+}

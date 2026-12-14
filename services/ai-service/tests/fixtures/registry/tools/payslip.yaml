@@ -1,0 +1,11 @@
+# 개인 명세서 조회용 가짜 등록. 월을 모르면 되묻고 다른 직원 조회·확정은 지원하지 않는다.
+name: mock_payroll.get_my_payslip
+kind: python
+description: 본인의 특정 월 급여 명세서를 조회한다. 조회할 월이 필요하며 다른 직원 명세서나 정산 확정은 지원하지 않는다.
+handler: fixtures.registry.handlers:tool
+permission: payroll:viewPayslip
+requires_confirmation: false
+routes: ["/payroll/**"]
+examples: ["2026-11 내 명세서 보여줘"]
+input_schema: {month: string}
+output_schema: {netPay: number}

@@ -1,0 +1,28 @@
+meta {
+  name: 'BRU 배정 체계' 찾기 + 귀속월 정하기
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/payroll/structures
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const s = res.body.content.find(r => r.name === 'BRU 배정 체계');
+  test("GP-38 체계 있음 (없으면 GP-38 폴더를 먼저 실행)", () => expect(s).to.exist);
+  bru.setVar('xStructureId', s ? s.id : '');
+  // 2500~2999년: GP-37·GP-34(3000~8999)·GP-42(9000~)와 겹치지 않음, 실행(분)마다 다름
+  const k = Math.floor(Date.now() / 60000) % 6000;
+  const year = 2500 + Math.floor(k / 12);
+  const month = String((k % 12) + 1).padStart(2, '0');
+  bru.setVar('xYear', String(year));
+  bru.setVar('xMonth', year + '-' + month);
+  bru.setVar('xPayDate', year + '-' + month + '-28');
+}

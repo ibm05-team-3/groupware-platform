@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 토큰 없음
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/payroll/structures
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  noAuth: true
+}
+
+assert {
+  res.status: eq 401
+  res.body.code: eq AUTHENTICATION_REQUIRED
+}

@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — ② 근태 잠금 (EXTRA에는 없음)
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/steps/ATTENDANCE/lock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{xVer}} }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq STEP_ORDER_INVALID
+}

@@ -1,0 +1,46 @@
+meta {
+  name: 계산 체계 만들기 (없을 때만)
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/payroll/structures
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  if (bru.getVar('calcStructureId')) bru.runner.skipRequest();
+}
+
+body:json {
+  {
+    "name": "BRU 계산 체계",
+    "payType": "MONTHLY",
+    "annualInput": true,
+    "payDayRule": "THIS_MONTH_25",
+    "items": [
+      { "elementId": {{el_BASE_PAY}}, "required": true, "sortOrder": 10 },
+      { "elementId": {{el_MEAL}}, "defaultAmount": 200000, "sortOrder": 20 },
+      { "elementId": {{el_NATIONAL_PENSION}}, "required": true, "sortOrder": 50 },
+      { "elementId": {{el_HEALTH_INSURANCE}}, "required": true, "sortOrder": 51 },
+      { "elementId": {{el_LONG_TERM_CARE}}, "required": true, "sortOrder": 52 },
+      { "elementId": {{el_EMPLOYMENT_INSURANCE}}, "required": true, "sortOrder": 53 },
+      { "elementId": {{el_INCOME_TAX}}, "required": true, "sortOrder": 54 },
+      { "elementId": {{el_LOCAL_INCOME_TAX}}, "required": true, "sortOrder": 55 }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  bru.setVar('calcStructureId', res.body.id);
+}
+
+docs {
+  월급제(연봉 입력 허용): 기본급 + 식대(20만, 비과세) + 기본 공제 6개. 배정하지 않으므로 GP-38 체계와 별개.
+}

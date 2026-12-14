@@ -1,0 +1,24 @@
+meta {
+  name: ① 로 되돌리기 (사유)
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/steps/TARGET/unlock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "reason": "Bruno 대상 재확인", "version": {{xVer}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq TARGET
+}
+
+tests {
+  bru.setVar('xVer', res.body.version);
+}

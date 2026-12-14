@@ -1,0 +1,22 @@
+meta {
+  name: ② 줄 version
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{atRunId}}/lines?step=ATTENDANCE
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  [1001, 1003].forEach(id => bru.setVar('atLineVer' + id, res.body.content.find(x => x.employeeId === id).version));
+  // 1002 말고도 체계 밖·미배정 직원이 제외 줄로 들어 있을 수 있다 → 제외 줄 수를 기억
+  bru.setVar('atExcluded', res.body.content.filter(x => x.included === false).length);
+  test("1002 제외됨", () => expect(res.body.content.find(x => x.employeeId === 1002).included).to.equal(false));
+}

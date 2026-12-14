@@ -1,0 +1,19 @@
+meta {
+  name: 직책수당 항목 ID
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  bru.setVar('atPosId', res.body.content.find(r => r.code === 'POSITION').id);
+}

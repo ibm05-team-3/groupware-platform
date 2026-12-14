@@ -1,0 +1,25 @@
+meta {
+  name: 실패 — 다른 사람이 먼저 수정 (version 충돌)
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/payroll/assignments/employees/1001
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "structureId": {{structureId}}, "inputMode": "ANNUAL", "baseAmount": 40000000, "startDate": "{{nextStart}}",
+    "taxFamilyCount": 2, "taxChildCount": 0, "withholdingRate": 100,
+    "pension": true, "health": true, "employment": true, "insuranceAcquiredDate": "2024-03-02",
+    "items": [], "version": {{staleVersion}}
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq VERSION_CONFLICT
+}

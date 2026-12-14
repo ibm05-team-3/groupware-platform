@@ -1,0 +1,28 @@
+meta {
+  name: GP-40 추가 급여
+  seq: 8
+}
+
+docs {
+  # GP-40 추가 급여 (상여 · 성과급 · 소급)
+
+  **준비**
+  - `PAYROLL_EMPLOYEE_SOURCE=local`, 04·05 SQL 적용, payroll-service `local,dev-auth`
+  - **GP-38 폴더를 한 번 이상 먼저 실행** ('BRU 배정 체계'에 1001~1003 배정)
+  - 실행: `bru run GP-40-extra-runs --env local-direct --sandbox=developer`
+
+  | API | 권한 |
+  |---|---|
+  | POST /payroll/runs (runType=EXTRA) | payroll:createRun |
+  | POST /payroll/runs/{id}/lines/batch · /calculate | payroll:editRun |
+  | POST /payroll/runs/{id}/steps/TARGET/lock·unlock · /confirm | payroll:confirmRun |
+  | DELETE /payroll/runs/{id}?version= | payroll:editRun (미확정 EXTRA만) |
+  | 명세서·조회·대시보드 | 기존 권한 |
+
+  **흐름**: 상여 만들기(직책수당+식대) → ① 대상 3명 → ① 잠금 = 바로 ③ → 금액 입력(사유 없음) → 간이 공제(고용보험·소득세·지방소득세) 확인
+  → ①로 되돌렸다 다시 와도 입력 유지 → 0원 직원 때문에 확정 409 → 금액 채우고 확정 → 명세서 -E- → 1001 공개 → 내 명세서 BONUS
+  → 대장·누계·대시보드 집계 → 두 번째 상여는 삭제
+
+  **숫자**: 지급 합계 1,100,000 + 500,000 + 300,000 = 1,900,000. 공제 금액은 배정·간이세액표에 따라 달라서 규칙(지방세 = 소득세 10%, 연금·건강 없음)만 검사한다.
+  귀속월은 2500~2999년 중 실행(분)마다 다른 달.
+}

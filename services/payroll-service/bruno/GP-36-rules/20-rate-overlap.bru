@@ -1,0 +1,30 @@
+meta {
+  name: 실패 — 요율 기간 겹침
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/platform/payroll/insurance-rates/batch
+  body: json
+  auth: none
+}
+
+vars:pre-request {
+  contextOverride: platform
+  permissionsOverride: ["payroll:manageTaxTables"]
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "C", "insuranceType": "EMPLOYMENT", "startDate": "1990-06-01", "endDate": "1990-06-30",
+                "employeeRate": 0.5, "employerRate": 0.5 } ] }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}
+
+tests {
+  test("PERIOD_OVERLAP", () => expect((res.body.errors || []).some(e => e.code === 'PERIOD_OVERLAP')).to.equal(true));
+}

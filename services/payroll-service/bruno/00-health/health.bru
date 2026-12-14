@@ -1,0 +1,21 @@
+meta {
+  name: 서비스 살아있는지
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/actuator/health
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq UP
+}
+
+docs {
+  payroll-service가 떠 있는지 확인. 인증 없이 열려 있어야 함 (SecurityConfig에서 permitAll).
+  gateway 모드에서 actuator를 라우팅하지 않으면 404 → 그때는 local-direct로 확인.
+}

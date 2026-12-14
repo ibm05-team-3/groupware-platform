@@ -1,0 +1,19 @@
+meta {
+  name: 1002 제외
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{atRunId}}/lines/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "U", "id": {{atLine1002}}, "version": {{atLineVer1002}}, "included": false, "excludeReason": "Bruno 제외" } ] }
+}
+
+assert {
+  res.status: eq 200
+}

@@ -1,0 +1,21 @@
+meta {
+  name: 최신 version 읽기
+  type: http
+  seq: 29
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{runId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq ATTENDANCE
+}
+
+tests {
+  test("근태 누락 경고 0", () => expect(res.body.summary.warnings.attendanceMissing).to.equal(0));
+  bru.setVar('runVersion', res.body.version);
+}

@@ -1,0 +1,23 @@
+meta {
+  name: 나머지 명세서 발송
+  type: http
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/payroll/payslips/send
+  body: json
+  auth: none
+}
+
+body:json {
+  { "payslipIds": {{otherSlipIds}}, "channels": ["APP"] }
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("나머지 전부 발송", () => expect(res.body.sent).to.equal(JSON.parse(bru.getVar('otherSlipIds')).length));
+}

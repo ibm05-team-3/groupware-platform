@@ -1,0 +1,25 @@
+meta {
+  name: ④ 확정 (근태 누락 경고 → 사유와 함께)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{psRunId}}/confirm
+  body: json
+  auth: none
+}
+
+body:json {
+  { "force": true, "reason": "Bruno GP-34 준비", "version": {{psRunVersion}} }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq CONFIRMED
+}
+
+tests {
+  bru.setVar('psHeadcount', res.body.summary.headcount);
+  test("1001~1003 포함 (3명)", () => expect(res.body.summary.headcount).to.equal(3));
+}

@@ -1,0 +1,22 @@
+meta {
+  name: 계산 체계용 항목 ID 찾기
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const f = (c) => res.body.content.find(r => r.code === c);
+  const codes = ['BASE_PAY','MEAL','POSITION','NATIONAL_PENSION','HEALTH_INSURANCE','LONG_TERM_CARE','EMPLOYMENT_INSURANCE','INCOME_TAX','LOCAL_INCOME_TAX'];
+  codes.forEach(c => test(c + ' 있음', () => expect(f(c)).to.exist));
+  codes.forEach(c => bru.setVar('el_' + c, f(c).id));
+}

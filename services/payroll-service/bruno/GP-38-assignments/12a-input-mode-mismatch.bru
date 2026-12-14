@@ -1,0 +1,34 @@
+meta {
+  name: 실패 — 체계와 입력 방식 불일치
+  type: http
+  seq: 12
+}
+
+put {
+  url: {{baseUrl}}/payroll/assignments/employees/1001
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "structureId": {{structureId}}, "inputMode": "HOURLY", "baseAmount": 12000, "startDate": "{{nextStart}}",
+    "taxFamilyCount": 3, "taxChildCount": 1, "withholdingRate": 100,
+    "pension": true, "health": true, "employment": true, "insuranceAcquiredDate": "2024-03-02",
+    "items": [], "version": {{curVersion}}
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.code: eq VALIDATION_FAILED
+}
+
+tests {
+  test("월급제 체계에 시급 입력 → INPUT_MODE_MISMATCH", () =>
+    expect((res.body.errors || []).some(x => x.code === 'INPUT_MODE_MISMATCH')).to.equal(true));
+}
+
+docs {
+  필드 형식이 모두 맞을 때 체계와 대조하는 검사. 형식 오류가 있으면 그것부터 돌려준다(12번).
+}

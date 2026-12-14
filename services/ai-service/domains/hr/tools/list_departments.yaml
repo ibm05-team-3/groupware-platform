@@ -1,0 +1,15 @@
+name: hr.list_departments
+label: 부서 찾기
+table:
+  columns:
+    - {key: code, label: 부서코드}
+    - {key: name, label: 부서명}
+description: 사용 중인 부서를 이름·코드 일부로 찾아 부서 ID·코드·이름을 조회한다. 부서로 직원을 찾기 전에 부서 ID를 얻는 데도 쓴다
+kind: http
+request: {service: hr, method: GET, path: /hr/departments}
+permission: hr:listDepartments
+requires_confirmation: false
+routes: ["/hr/**"]
+examples: ["우리 회사 부서 뭐 있어?", "개발 들어가는 부서 찾아줘"]
+input_schema:
+  keyword: "string?: 부서 이름 또는 부서코드 일부"

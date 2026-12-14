@@ -1,0 +1,27 @@
+meta {
+  name: 직원 — 명세서 열기 (열람 기록)
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{baseUrl}}/payroll/my-payslips/{{mySlipId}}
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getMyPayslips"]
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("발급번호", () => expect(res.body.slipNo).to.match(/-R-\d{6}$/));
+  test("성명·사번", () => { expect(res.body.employee.name).to.be.a('string'); expect(res.body.employee.empNo).to.be.a('string'); });
+  test("지급일·귀속월", () => { expect(res.body.payMonth).to.equal(bru.getVar('psMonth')); expect(res.body.payDate).to.be.a('string'); });
+  test("항목별 금액", () => expect(res.body.payments.length).to.be.above(0));
+  test("실지급 = 지급 − 공제", () => expect(res.body.netPay).to.equal(res.body.totalPayment - res.body.totalDeduction));
+}

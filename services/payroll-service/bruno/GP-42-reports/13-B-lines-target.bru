@@ -1,0 +1,20 @@
+meta {
+  name: [B] ① 줄 — 1005
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{rpRunB}}/lines?step=TARGET
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const l = res.body.content.find(x => x.employeeId === 1005);
+  bru.setVar('rpLineB', l.lineId); bru.setVar('rpLineVerB', l.version);
+}

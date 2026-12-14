@@ -1,0 +1,42 @@
+meta {
+  name: 배정용 체계 만들기 (없을 때만)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/payroll/structures
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  // 02에서 찾았으면 이 요청은 건너뜀
+  if (bru.getVar('structureId')) bru.runner.skipRequest();
+}
+
+body:json {
+  {
+    "name": "BRU 배정 체계",
+    "payType": "MONTHLY",
+    "annualInput": true,
+    "payDayRule": "THIS_MONTH_25",
+    "items": [
+      { "elementId": {{basePayId}}, "required": true, "sortOrder": 10 },
+      { "elementId": {{mealId}}, "defaultAmount": 200000, "sortOrder": 20 }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  bru.setVar('structureId', res.body.id);
+  bru.setVar('structureVersion', res.body.version);
+}
+
+docs {
+  월급제(연봉 입력 허용), 기본급(필수) + 식대(선택). 배정 후에는 삭제할 수 없다(21 확인).
+}

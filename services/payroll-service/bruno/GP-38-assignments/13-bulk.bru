@@ -1,0 +1,35 @@
+meta {
+  name: 일괄 배정
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/payroll/assignments/bulk
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  // 오늘(서울) — 같은 날 다시 돌리면 같은 시작일이라 정정, 다른 날이면 이력
+  bru.setVar('today', new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10));
+}
+
+body:json {
+  {
+    "employeeIds": [1002, 1003, 1003],
+    "structureId": {{structureId}},
+    "inputMode": "MONTHLY",
+    "baseAmount": 2800000,
+    "startDate": "{{today}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.assigned: eq 2
+}
+
+docs {
+  체크한 직원 → [일괄 배정] 팝업. 중복 id는 한 번만. 세금·보험은 현재 배정에서 이어받고(없으면 기본값) 개인 항목은 비움.
+}

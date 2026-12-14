@@ -1,0 +1,22 @@
+meta {
+  name: 자녀 공제
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/payroll/child-deductions?effectiveDate=2026-03-01
+  body: none
+  auth: none
+}
+
+params:query {
+  effectiveDate: 2026-03-01
+}
+
+assert {
+  res.status: eq 200
+  res.body.oneChild: eq 20830
+  res.body.twoChildren: eq 45830
+  res.body.extraPerChild: eq 33330
+}

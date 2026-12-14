@@ -1,0 +1,28 @@
+meta {
+  name: 실패 — 초안 담당이 저장
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/payroll/elements/batch
+  body: json
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getElements"]
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "D", "id": {{pensionId}}, "version": {{pensionVersion}} } ] }
+}
+
+assert {
+  res.status: eq 403
+  res.body.code: eq ACCESS_DENIED
+}
+
+docs {
+  payroll_drafter(초안)는 getElements만 있다 → 저장 403. 화면도 [행 추가]·[삭제]·[저장]을 숨긴다(숨김은 권한 검사가 아님).
+}

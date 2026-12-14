@@ -1,0 +1,47 @@
+docs {
+  # ai-service Bruno 컬렉션
+
+  다른 서비스와 연동되기 전에 ai-service API (오케스트레이터·챗봇)를 단독으로 테스트한다.
+  요청 하나 = API 하나, 폴더 = Jira 이슈 (예: `GP-70-classifier/`).
+
+  ## 두 가지 모드 (환경 선택)
+  | 환경 | authMode | 경로 | 필요한 것 |
+  |---|---|---|---|
+  | local-direct | dev | ai-service(8100)로 바로 | dev 키 + 서비스를 AUTH_MODE=dev로 실행 |
+  | local-gateway | gateway | api-gateway(8081) 경유 | user-service 로그인 → 세션 쿠키 (Bruno 쿠키 저장 사용) |
+
+  ## dev 모드 준비 (처음 1번)
+  1. 📁 services/payroll-service/bruno · Git Bash → `npm install` 후 `bash scripts/dev-jwt-key.sh`
+  2. Bruno 앱 설정에서 스크립트 Developer Mode 켜기 (fs·npm 모듈 사용)
+  3. ai-service를 `AUTH_MODE=dev`, `DEV_JWT_PUBLIC_KEY=<공개 키 경로>`로 실행 (PyJWT ES256 검증 키만 바뀜)
+
+  ## 권한 바꿔 테스트
+  환경 변수 `permissions`(쉼표 구분)를 바꾸면 403 테스트를 할 수 있다. 다른 테넌트 테스트는 `otherTenantId`로.
+}
+
+script:pre-request {
+  // ── 인증 헤더 붙이기 ─────────────────────────────────────────────
+  // dev     : 로컬 dev 키로 user-service와 같은 모양의 JWT(ES256, kid=es256-2026)를 만들어 Authorization에 붙인다
+  //           (클레임: iss=user-service, sub=userId, context, tenant_id, permissions)
+  // gateway : 아무것도 붙이지 않는다 → 세션 쿠키를 Gateway가 JWT로 바꿔 준다
+  // 요청 파일의 vars:pre-request 로 덮어쓰기 (테스트용):
+  //   tenantOverride(다른 회사) · userOverride(다른 사용자) · contextOverride(account 등) · permissionsOverride(권한)
+  const mode = bru.getEnvVar("authMode");
+  if (mode === "dev") {
+    const fs = require("fs");
+    const path = require("path");
+    const jwt = require("jsonwebtoken");
+    const pick = (k) => { const v = bru.getRequestVar(k); return v === undefined || v === null || v === "" ? undefined : v; };
+    const privateKey = fs.readFileSync(path.join(bru.cwd(), ".dev-keys", "jwt-dev-private.pem"), "utf8");
+    const context = pick("contextOverride") || "tenant";
+    const permRaw = pick("permissionsOverride") ?? bru.getEnvVar("permissions") ?? "";
+    const permissions = permRaw === "NONE" ? [] : String(permRaw).split(",").map((p) => p.trim()).filter(Boolean);
+    const claims = { context, permissions };
+    if (context === "tenant") claims.tenant_id = pick("tenantOverride") || bru.getEnvVar("tenantId");
+    const token = jwt.sign(claims, privateKey, {
+      algorithm: "ES256", keyid: "es256-2026", issuer: "user-service",
+      subject: pick("userOverride") || bru.getEnvVar("userId"), expiresIn: "10m",
+    });
+    req.setHeader("Authorization", "Bearer " + token);
+  }
+}

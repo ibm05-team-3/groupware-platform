@@ -1,0 +1,21 @@
+meta {
+  name: GP-38 직원별 급여
+  seq: 3
+}
+
+docs {
+  # GP-38 직원별 급여 (화면 /payroll/assignments)
+
+  **준비**: IntelliJ 실행 설정 환경 변수에 `PAYROLL_EMPLOYEE_SOURCE=local` 추가 (hr-service 대신 고정 직원).
+  고정 직원: 재직 1001~1004, 휴직 1005, 퇴사 1006 (테스트 회사만).
+
+  | API | 권한 |
+  |---|---|
+  | GET /payroll/assignments, /employees/{id} | payroll:getAssignments |
+  | PUT /payroll/assignments/employees/{id}, POST /bulk | payroll:saveAssignments |
+
+  - 01~03: 고정 이름 체계 'BRU 배정 체계'를 찾고 없으면 생성 (배정된 체계는 지울 수 없어서 매번 새로 만들지 않음)
+  - 04~08: 상세 → 같은 날 저장(정정) → 이후 날짜 저장(이력) → 목록·인원
+  - 09~21: 실패 요청 + 일괄 배정, 배정된 체계 삭제 409 STRUCTURE_IN_USE
+  - 여러 번 돌리면 1001의 이력이 한 달씩 늘어난다 (테스트 회사 로컬 데이터)
+}

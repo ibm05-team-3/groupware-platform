@@ -1,0 +1,30 @@
+meta {
+  name: 4대보험 요율 (2026년)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/payroll/insurance-rates?year=2026
+  body: none
+  auth: none
+}
+
+params:query {
+  year: 2026
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const np = res.body.content.filter(r => r.insuranceType === 'NATIONAL_PENSION');
+  test("국민연금 2행: ~6/30 상한 637만, 7/1~ 상한 659만", () => {
+    expect(np.length).to.equal(2);
+    expect(np.map(r => r.baseMax).sort()).to.deep.equal([6370000, 6590000]);
+    expect(np.map(r => r.baseMin).sort()).to.deep.equal([400000, 410000]);
+  });
+  ['HEALTH','LONG_TERM_CARE','EMPLOYMENT'].forEach(t =>
+    test(t + ' 있음', () => expect(res.body.content.some(r => r.insuranceType === t)).to.equal(true)));
+}

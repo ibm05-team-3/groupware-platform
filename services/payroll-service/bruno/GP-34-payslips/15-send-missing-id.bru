@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 없는 명세서 섞어 발송 (아무것도 안 바뀜)
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/payroll/payslips/send
+  body: json
+  auth: none
+}
+
+body:json {
+  { "payslipIds": [{{mySlipId}}, 999999999], "channels": ["APP"] }
+}
+
+assert {
+  res.status: eq 404
+  res.body.code: eq RESOURCE_NOT_FOUND
+}

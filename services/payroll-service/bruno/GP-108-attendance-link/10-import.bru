@@ -1,0 +1,27 @@
+meta {
+  name: 근태 불러오기
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{atRunId}}/attendance/import
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.updated: eq 1
+}
+
+tests {
+  const m = res.body.missing || [];
+  test("skipped = 제외 줄 수 (1002 포함)", () => expect(res.body.skipped).to.equal(Number(bru.getVar('atExcluded'))));
+  test("누락 1명 = 1003", () => { expect(m).to.have.length(1); expect(m[0].employeeId).to.equal(1003); });
+  test("누락 직원 사번·이름", () => { expect(m[0].empNo).to.be.a('string'); expect(m[0].employeeName).to.be.a('string'); });
+}
+
+docs {
+  로컬 근태(PAYROLL_ATTENDANCE_SOURCE=local): 1001은 기록 있음, 1003은 기록 없음. 제외 줄(1002 + 체계 밖·미배정으로 제외된 직원)은 요청에 안 들어가고 skipped.
+}

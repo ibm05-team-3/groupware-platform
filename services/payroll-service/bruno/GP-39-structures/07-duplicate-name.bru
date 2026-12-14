@@ -1,0 +1,29 @@
+meta {
+  name: 실패 — 체계 이름 중복
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/payroll/structures
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "{{structureName}}",
+    "payType": "HOURLY",
+    "payDayRule": "THIS_MONTH_10",
+    "items": []
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq DUPLICATE_NAME
+}
+
+docs {
+  같은 회사에 같은 이름의 체계 → 409 DUPLICATE_NAME.
+}

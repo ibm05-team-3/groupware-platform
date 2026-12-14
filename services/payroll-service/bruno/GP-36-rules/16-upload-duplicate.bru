@@ -1,0 +1,26 @@
+meta {
+  name: 실패 — 같은 시행일 다시 업로드
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/platform/payroll/tax-tables
+  body: multipartForm
+  auth: none
+}
+
+vars:pre-request {
+  contextOverride: platform
+  permissionsOverride: ["payroll:manageTaxTables"]
+}
+
+body:multipart-form {
+  effectiveDate: {{uploadDate}}
+  file: @file(../src/main/resources/db/tax-tables/2026-03-01.csv)
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq TAX_TABLE_EXISTS
+}

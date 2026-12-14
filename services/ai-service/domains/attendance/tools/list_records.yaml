@@ -1,0 +1,20 @@
+name: attendance.list_records
+label: 직원 근태 조회
+description: 회사 전체 직원 중 한 달 동안 특정 근태 상태(지각, 조퇴, 지각+조퇴, 미퇴근, 정상)이었던 날을 조회한다.결근·휴가는 조회할 수 없다.
+kind: http
+request: {service: attendance, method: GET, path: /attendance/records}
+permission: attendance:getCalendar
+requires_confirmation: false
+routes: ["/attendance/calendar"]
+examples: ["이번 달 지각한 직원 보여줘","지난달 미퇴근한 사람 누구야"]
+input_schema:
+  month: "string: 조회할 달 YYYY-MM.말하지 않으면 이번달"
+  status: "string: LATE : 지각, EARLY_LEAVE : 조퇴, LATE_AND_EARLY: 지각,조퇴, MISSING_OUT: 미퇴근,NORMAL:정상출퇴근"
+table:
+  columns:
+    - {key: name, label: 이름 }
+    - {key: departmentName, label: 부서}
+    - {key: date, label: 날짜}
+    - {key: status, label: 상태, values: {LATE : 지각, EARLY_LEAVE : 조퇴, LATE_AND_EARLY: 지각+조퇴, MISSING_OUT: 미퇴근, NORMAL: 정상출퇴근}}
+    - {key: clockInAt, label: 출근}
+    - {key: clockOutAt, label: 퇴근}

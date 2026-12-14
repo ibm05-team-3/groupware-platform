@@ -1,0 +1,19 @@
+meta {
+  name: GP-36 원천징수·4대보험
+  seq: 4
+}
+
+docs {
+  # GP-36 원천징수·4대보험 + 계산 엔진
+
+  | API | 토큰 · 권한 |
+  |---|---|
+  | GET /payroll/tax-tables, /versions, /child-deductions, /insurance-rates | tenant · payroll:getTaxTables |
+  | POST /payroll/calculations/withholding-preview, /preview | tenant · payroll:previewCalculation |
+  | POST /platform/payroll/tax-tables (multipart), /insurance-rates/batch | **platform** · payroll:manageTaxTables |
+
+  - 정답 값: 300만·가족3·자녀1 → 소득세 11,110 / 지방 1,110, 보험 142,500 / 107,850 / 14,170 / 27,000
+  - 본사 업로드(12)는 실행마다 새 미래 시행일로 647행을 넣는다 → 로컬 DB에 쌓인다 (본사 삭제 API 없음)
+  - 요율 저장(17~20)은 1990년 기간을 만들고 지운다 → 데이터가 남지 않음
+  - 사전 조건: 04·05 SQL이 로컬 DB에 들어가 있어야 함
+}

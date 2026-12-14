@@ -1,0 +1,71 @@
+meta {
+  name: ② 근태 줄 + 업로드용 엑셀 만들기
+  type: http
+  seq: 22
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/lines?step=ATTENDANCE
+  body: none
+  auth: none
+}
+
+params:query {
+  step: ATTENDANCE
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const l5 = res.body.content.find(l => l.employeeId === 1005);
+  test("1005 근태 아직 없음 → 누락 표시", () => expect(l5.attendanceMissing).to.equal(true));
+  bru.setVar('line5Version', l5.version);
+
+  // 업로드용 xlsx를 만든다 (사번은 정산 줄 값). 압축 없는 최소 xlsx — POI가 읽는 형식.
+  const fs = require('fs');
+  const path = require('path');
+  function makeXlsx(rows) {
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const col = (i) => String.fromCharCode(65 + i);
+    const sheetRows = rows.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => {
+      if (v === null || v === undefined || v === '') return '';
+      const ref = col(ci) + (ri + 1);
+      return typeof v === 'number'
+        ? '<c r="' + ref + '"><v>' + v + '</v></c>'
+        : '<c r="' + ref + '" t="inlineStr"><is><t>' + esc(v) + '</t></is></c>';
+    }).join('') + '</row>').join('');
+    const files = {
+      '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+      '_rels/.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+      'xl/workbook.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="근태" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+      'xl/worksheets/sheet1.xml': '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + sheetRows + '</sheetData></worksheet>'
+    };
+    const table = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; }
+    const crc32 = (buf) => { let c = 0xFFFFFFFF; for (const b of buf) c = table[(c ^ b) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+    const locals = []; const centrals = []; let offset = 0;
+    for (const [name, text] of Object.entries(files)) {
+      const data = Buffer.from(text, 'utf8'); const nm = Buffer.from(name, 'utf8'); const crc = crc32(data);
+      const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x0800, 6); lh.writeUInt16LE(0, 8);
+      lh.writeUInt32LE(0, 10); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(nm.length, 26); lh.writeUInt16LE(0, 28);
+      const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0x0800, 8); ch.writeUInt16LE(0, 10);
+      ch.writeUInt32LE(0, 12); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(data.length, 20); ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(nm.length, 28);
+      ch.writeUInt16LE(0, 30); ch.writeUInt16LE(0, 32); ch.writeUInt16LE(0, 34); ch.writeUInt16LE(0, 36); ch.writeUInt32LE(0, 38); ch.writeUInt32LE(offset, 42);
+      locals.push(lh, nm, data); centrals.push(ch, nm); offset += 30 + nm.length + data.length;
+    }
+    const cd = Buffer.concat(centrals); const end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 8); end.writeUInt16LE(Object.keys(files).length, 10);
+    end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+    return Buffer.concat([...locals, cd, end]);
+  }
+  const dir = path.join(bru.cwd(), 'GP-37-runs', 'fixtures', 'generated');
+  fs.mkdirSync(dir, { recursive: true });
+  const head = ['사번', '이름', '근무일', '근무시간', '연장', '야간', '휴일'];
+  const e5 = bru.getVar('emp5No'), e4 = bru.getVar('emp4No');
+  // 정상: 1005 연장 12 (다른 칸은 빈칸 = 그대로), 제외된 1004 = skipped, 없는 사번 = notFound
+  fs.writeFileSync(path.join(dir, 'attendance-ok.xlsx'), makeXlsx([head, [e5, '', null, null, 12, null, null], [e4, '', null, null, 5, null, null], ['BRU-NOPE', '', null, null, 1, null, null]]));
+  // 오류: 숫자 칸에 문자(2행) + 같은 사번 두 번(3행) → 전체 취소
+  fs.writeFileSync(path.join(dir, 'attendance-bad.xlsx'), makeXlsx([head, [e5, '', null, null, '열시간', null, null], [e5, '', null, null, 3, null, null]]));
+}

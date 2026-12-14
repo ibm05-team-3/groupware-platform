@@ -1,0 +1,25 @@
+meta {
+  name: 배정용 체계 찾기
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/payroll/structures
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const s = res.body.content.find(r => r.name === 'BRU 배정 체계');
+  bru.setVar('structureId', s ? s.id : '');
+  bru.setVar('structureVersion', s ? s.version : '');
+}
+
+docs {
+  'BRU 배정 체계'가 있으면 그 id를 쓰고, 없으면 03에서 만든다.
+}

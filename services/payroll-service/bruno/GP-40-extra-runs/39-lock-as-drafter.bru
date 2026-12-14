@@ -1,0 +1,24 @@
+meta {
+  name: 실패 — 초안 담당자는 단계 잠금 못 함
+  type: http
+  seq: 39
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}/steps/TARGET/lock
+  body: json
+  auth: none
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getRuns","payroll:createRun","payroll:editRun"]
+}
+
+body:json {
+  { "version": {{xVer}} }
+}
+
+assert {
+  res.status: eq 403
+  res.body.code: eq ACCESS_DENIED
+}

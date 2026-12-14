@@ -1,0 +1,32 @@
+meta {
+  name: 정산 만들기
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  // GP-37과 겹치지 않게 같은 분 카운터에서 36,000칸 떨어진 먼 미래 달
+  const k = (Math.floor(Date.now() / 60000) + 36000) % 72000;
+  const year = 3000 + Math.floor(k / 12);
+  const month = String((k % 12) + 1).padStart(2, '0');
+  bru.setVar('psYear', String(year));
+  bru.setVar('psMonth', year + '-' + month);
+}
+
+body:json {
+  { "runType": "REGULAR", "payMonth": "{{psMonth}}", "structureId": {{psStructureId}} }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  bru.setVar('psRunId', res.body.runId);
+}

@@ -1,0 +1,34 @@
+meta {
+  name: 직원 — 내 명세서 목록 (새 명세서)
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/payroll/my-payslips?year={{psYear}}
+  body: none
+  auth: none
+}
+
+params:query {
+  year: {{psYear}}
+}
+
+vars:pre-request {
+  permissionsOverride: ["payroll:getMyPayslips"]
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const r = res.body.content.find(x => x.payslipId === Number(bru.getVar('mySlipId')));
+  test("발송된 명세서 보임", () => expect(r).to.exist);
+  test("isNew = true", () => expect(r.isNew).to.equal(true));
+  test("귀속월", () => expect(r.payMonth).to.equal(bru.getVar('psMonth')));
+}
+
+docs {
+  요청에 직원 id 없음. 토큰 사용자 → hr /employees/me → 내 직원(로컬은 1001).
+}

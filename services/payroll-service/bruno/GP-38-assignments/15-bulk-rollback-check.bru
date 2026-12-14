@@ -1,0 +1,16 @@
+meta {
+  name: 일괄 실패 시 저장 안 됨 확인
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/payroll/assignments/employees/1004
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.current: isNull
+}

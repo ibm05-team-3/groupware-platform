@@ -1,0 +1,30 @@
+meta {
+  name: 공제 항목만 조회
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements?kind=DEDUCTION
+  body: none
+  auth: none
+}
+
+params:query {
+  kind: DEDUCTION
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("모두 공제 항목", function() {
+    expect(res.body.content.length).to.be.at.least(6);
+    res.body.content.forEach(r => expect(r.kind).to.equal('DEDUCTION'));
+  });
+}
+
+docs {
+  조회 조건 구분=공제. 다른 조건: category, use(true/false), q(코드·이름 부분 일치, 대소문자 무시).
+}

@@ -1,0 +1,38 @@
+meta {
+  name: 급여 체계 복사
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/payroll/structures/{{structureId}}/copy
+  body: json
+  auth: none
+}
+
+body:json {
+  { "name": "{{structureName}} (복사)" }
+}
+
+assert {
+  res.status: eq 201
+  res.body.version: eq 0
+  res.body.use: eq true
+  res.body.items.length: eq 2
+}
+
+tests {
+  test("새 체계 id, 항목 id도 새로", function() {
+    expect(res.body.id).to.not.equal(Number(bru.getVar('structureId')));
+    expect(res.body.items.find(i => i.elementCode === 'BASE_PAY').id).to.not.equal(Number(bru.getVar('baseItemId')));
+  });
+  test("항목 값까지 복사 (식대 220000)", function() {
+    expect(res.body.items.find(i => i.elementCode === 'MEAL').defaultAmount).to.equal(220000);
+  });
+  bru.setVar('copyId', res.body.id);
+  bru.setVar('copyVersion', res.body.version);
+}
+
+docs {
+  툴바 [복사] → 새 이름 입력. 기본 설정·항목 전체 복사, use=true, version 0.
+}

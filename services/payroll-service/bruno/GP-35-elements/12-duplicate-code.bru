@@ -1,0 +1,37 @@
+meta {
+  name: 실패 — 코드 중복
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/payroll/elements/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "rows": [
+      {
+        "rowStatus": "C",
+        "code": "BASE_PAY",
+        "name": "기본급 두 번째",
+        "kind": "PAYMENT",
+        "category": "FIXED",
+        "taxable": true,
+        "calcType": "FIXED",
+        "use": true
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq DUPLICATE_CODE
+}
+
+docs {
+  같은 회사에 이미 있는 코드 → 409 DUPLICATE_CODE. 요청 안에서 같은 코드가 두 번 와도 같은 code.
+}

@@ -1,0 +1,30 @@
+meta {
+  name: 직원 급여 상세
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/payroll/assignments/employees/1001
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.employee.empNo: isString
+}
+
+tests {
+  const cur = res.body.current;
+  test("history 배열", () => expect(res.body.history).to.be.an('array'));
+  // 다음 요청에 쓸 값: 현재 배정이 있으면 그 시작일·version, 없으면 오늘(서울)
+  const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  bru.setVar('curStart', cur ? cur.startDate : today);
+  bru.setVar('curVersion', cur ? cur.version : 'null');
+  bru.setVar('historyCount', res.body.history.length);
+}
+
+docs {
+  왼쪽 직원 행 선택 → 오른쪽 폼. current가 null이면 미배정. 직원 정보는 hr(로컬은 고정 직원)에서.
+}

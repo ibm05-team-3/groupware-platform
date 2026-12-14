@@ -1,0 +1,29 @@
+meta {
+  name: 같은 달 상여 하나 더 → 이름 (2)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs
+  body: json
+  auth: none
+}
+
+body:json {
+  { "runType": "EXTRA", "extraKind": "BONUS", "payMonth": "{{xMonth}}", "payDate": "{{xPayDate}}", "structureId": {{xStructureId}}, "elementIds": [{{xPosId}}] }
+}
+
+assert {
+  res.status: eq 201
+}
+
+tests {
+  test("이름 뒤에 (2)", () => expect(res.body.name).to.equal(bru.getVar('xMonth') + ' 상여 (2)'));
+  bru.setVar('xRun2Id', res.body.runId);
+  bru.setVar('xRun2Ver', res.body.version);
+}
+
+docs {
+  같은 귀속월 추가 정산은 여러 개 가능. 이 정산은 뒤에서 삭제 API로 지운다.
+}

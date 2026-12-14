@@ -1,0 +1,16 @@
+meta {
+  name: A월 명세서 발급
+  type: http
+  seq: 35
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{rpRunA}}/payslips
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.issued: eq 1
+}

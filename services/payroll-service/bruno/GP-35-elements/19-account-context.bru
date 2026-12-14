@@ -1,0 +1,25 @@
+meta {
+  name: 실패 — 회사 밖(account) 토큰
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/payroll/elements
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  contextOverride: account
+}
+
+assert {
+  res.status: eq 403
+  res.body.code: eq ACCESS_DENIED
+}
+
+docs {
+  회사를 고르기 전(context=account, tenant_id 없음) 토큰으로 /payroll/** → 403.
+  권한이 있어도 회사 맥락이 없으면 거절한다.
+}

@@ -1,0 +1,25 @@
+meta {
+  name: 실패 — 체계에 들어간 급여 항목 삭제 (ELEMENT_IN_USE)
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/payroll/elements/batch
+  body: json
+  auth: none
+}
+
+body:json {
+  { "rows": [ { "rowStatus": "D", "id": {{mealId}}, "version": {{mealVersion}} } ] }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq ELEMENT_IN_USE
+}
+
+docs {
+  GP-35 항목 API. 식대가 체계 항목으로 쓰이고 있어 삭제 대신 409 → 화면은 "사용 안 함으로 바꾸세요".
+  (GP-35 Bruno에서 못 했던 요청)
+}

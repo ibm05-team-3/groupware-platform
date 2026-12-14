@@ -1,0 +1,12 @@
+.gradle/
+build/
+.idea/
+*.iml
+.vscode/
+bin/
+
+# Claude Code 개인 설정 (훅 등)
+.claude/
+
+# A2M 리포트 도구 엔진 사본 — 배포 금지(도구 설치 폴더 web/engine.js 를 각자 복사)
+frontend/public/report/engine.js

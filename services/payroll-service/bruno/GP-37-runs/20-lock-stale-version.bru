@@ -1,0 +1,20 @@
+meta {
+  name: 실패 — 오래된 version으로 잠금
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/steps/ATTENDANCE/lock
+  body: json
+  auth: none
+}
+
+body:json {
+  { "version": {{staleRunVersion}} }
+}
+
+assert {
+  res.status: eq 409
+  res.body.code: eq VERSION_CONFLICT
+}

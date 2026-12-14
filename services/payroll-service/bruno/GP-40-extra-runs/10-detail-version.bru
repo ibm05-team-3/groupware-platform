@@ -1,0 +1,19 @@
+meta {
+  name: version
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{xRunId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  bru.setVar('xVer', res.body.version);
+}

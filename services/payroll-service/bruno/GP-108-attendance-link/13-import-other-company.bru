@@ -1,0 +1,19 @@
+meta {
+  name: 실패 — 다른 회사의 정산
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/payroll/runs/{{atRunId}}/attendance/import
+  body: none
+  auth: none
+}
+
+vars:pre-request {
+  tenantOverride: random
+}
+
+assert {
+  res.status: eq 404
+}

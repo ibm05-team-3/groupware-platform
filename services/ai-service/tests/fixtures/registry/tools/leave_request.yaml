@@ -1,0 +1,13 @@
+# GP-71 테스트 전용. 사용자 확인 전에는 handler도 실행하지 않는다.
+name: mock_leave.request
+description: 남은 연차 조회 결과의 일수와 사용자가 알려 준 시작일로 휴가 신청을 모의한다. 실제 업무 데이터는 저장하지 않는다.
+kind: python
+handler: fixtures.registry.handlers:leave_request
+permission: mock:write
+requires_confirmation: true
+input_schema:
+  days: "integer: 신청 일수"
+  start_date: "string: 시작일 YYYY-MM-DD"
+output_schema: {requested: boolean}
+routes: ["/test/leave/**"]
+examples: ["남은 연차만큼 휴가 신청해줘"]

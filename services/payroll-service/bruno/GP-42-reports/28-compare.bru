@@ -1,0 +1,25 @@
+meta {
+  name: 7-2 월별 비교 (전월, 1005)
+  type: http
+  seq: 28
+}
+
+get {
+  url: {{baseUrl}}/payroll/reports/compare?baseMonth={{rpMonthB}}&compareTo=PREV_MONTH&employeeId=1005
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.compareMonth: eq {{rpMonthA}}
+  res.body.summary.base.totalPayment: eq 3100000
+  res.body.summary.compare.totalPayment: eq 3000000
+}
+
+tests {
+  const r = res.body.rows.find(x => x.elementId === Number(bru.getVar('rpBasePayId')));
+  test("기본급 차이 100,000, 3.33%", () => { expect(r.diff).to.equal(100000); expect(r.changeRate).to.equal(3.33); });
+  test("실지급 차이 = 기준 − 비교", () => expect(res.body.summary.diff).to.equal(res.body.summary.base.totalNet - res.body.summary.compare.totalNet));
+  test("공제 항목도 비교됨 (국민연금 등)", () => expect(res.body.rows.some(x => x.kind === 'DEDUCTION')).to.equal(true));
+}

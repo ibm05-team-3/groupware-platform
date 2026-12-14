@@ -1,0 +1,23 @@
+meta {
+  name: 급여 체계 삭제 (복사본)
+  type: http
+  seq: 15
+}
+
+delete {
+  url: {{baseUrl}}/payroll/structures/{{copyId}}?version={{copyVersion}}
+  body: none
+  auth: none
+}
+
+params:query {
+  version: {{copyVersion}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  배정·정산에 안 쓰인 체계 → 항목과 함께 삭제. 쓰였으면 409 STRUCTURE_IN_USE (GP-38 후 Bruno 추가).
+}

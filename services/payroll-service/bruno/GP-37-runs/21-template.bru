@@ -1,0 +1,20 @@
+meta {
+  name: ② 근태 양식 받기
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{baseUrl}}/payroll/runs/{{runId}}/attendance/template.xlsx
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("엑셀 형식", () => expect(String(res.headers['content-type'])).to.contain('spreadsheetml'));
+  test("파일 이름에 귀속월", () => expect(String(res.headers['content-disposition'] || '')).to.contain(bru.getVar('payMonth')));
+}

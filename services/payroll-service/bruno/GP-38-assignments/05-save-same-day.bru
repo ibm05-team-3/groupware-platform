@@ -1,0 +1,55 @@
+meta {
+  name: 직원 급여 저장 (같은 시작일 = 정정)
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/payroll/assignments/employees/1001
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "structureId": {{structureId}},
+    "inputMode": "MONTHLY",
+    "baseAmount": 3000000,
+    "startDate": "{{curStart}}",
+    "taxFamilyCount": 3,
+    "taxChildCount": 1,
+    "withholdingRate": 100,
+    "pension": true,
+    "health": true,
+    "employment": true,
+    "insuranceAcquiredDate": "2024-03-02",
+    "items": [
+      { "elementId": {{mealId}}, "action": "EXCLUDE" },
+      { "elementId": {{positionId}}, "action": "ADD", "amount": 150000 }
+    ],
+    "remark": "Bruno",
+    "version": {{curVersion}}
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.current.startDate: eq {{curStart}}
+  res.body.current.items.length: eq 2
+}
+
+tests {
+  test("이력이 늘지 않음 (같은 시작일)", () => expect(res.body.history.length).to.equal(Number(bru.getVar('historyCount'))));
+  test("식대 제외 + 직책수당 추가", () => {
+    const it = res.body.current.items;
+    expect(it.find(i => i.elementId === Number(bru.getVar('mealId'))).action).to.equal('EXCLUDE');
+    expect(it.find(i => i.elementId === Number(bru.getVar('positionId'))).amount).to.equal(150000);
+  });
+  bru.setVar('staleVersion', res.body.current.version - (bru.getVar('curVersion') === 'null' ? 0 : 0));
+  bru.setVar('curVersion', res.body.current.version);
+}
+
+docs {
+  [저장] — 첫 배정이면 새로 만들고, 시작일이 현재와 같으면 그 행을 고친다(이력 안 생김).
+  개인 항목: 체계 항목 EXCLUDE(필수는 불가), 체계 밖 항목 ADD(금액 필수). items는 필수(빈 배열 허용).
+}
