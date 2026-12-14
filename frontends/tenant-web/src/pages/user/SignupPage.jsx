@@ -110,6 +110,13 @@ function SignupPage() {
         <form onSubmit={handleSubmit} className="grid w-full gap-4 rounded-lg border border-line bg-label p-6 shadow-sm sm:gap-5 sm:p-8">
           <h2 className="text-xl font-semibold text-brand sm:text-2xl">회원가입</h2>
           <p className="text-sm text-tool sm:text-base">이메일로 확인 코드를 보냅니다. 코드를 확인한 뒤에 비밀번호를 정합니다.</p>
+          <p className="text-sm text-tool">
+            가입하면{' '}
+            <Link to="/terms" className="font-semibold text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+              이용약관
+            </Link>
+            에 동의한 것으로 봅니다.
+          </p>
           <TextField
             id="email"
             label="이메일"
