@@ -302,9 +302,10 @@ DNS 레코드 수정의 호스트 칸에는 이름만 적습니다. 화면이 `.
 | A | `api` | 탄력적 IP | 600 | |
 | A | `eureka` | 탄력적 IP | 600 | |
 | A | `grafana` | 탄력적 IP | 600 | |
-| A | `kibana` | 탄력적 IP | 600 | |
 | A | `prometheus` | 탄력적 IP | 600 | |
 | A | `rabbitmq` | 탄력적 IP | 600 | |
+
+Kibana는 이 표에 없습니다. Ingress에 넣지 않아서 인터넷 주소를 만들지 않습니다.
 
 `*.user`는 고객사 슬러그입니다. 호스트에 `acme`를 가진 테넌트는 `acme.user.example.com`으로 tenant-web에 들어갑니다. 슬러그마다 A 레코드를 추가하지 않습니다.
 
@@ -312,7 +313,7 @@ DNS 레코드 수정의 호스트 칸에는 이름만 적습니다. 화면이 `.
 
 ## 8. 고정 주소 인증서
 
-이 장은 `user`, `admin`, `api`, `eureka`, `grafana`, `kibana`, `prometheus`, `rabbitmq` 인증서를 발급합니다. 결과는 Secret `groupware-tls`입니다. 고객사 주소 `*.user.example.com`은 9장에서 인증서 한 장으로 발급합니다.
+이 장은 `user`, `admin`, `api`, `eureka`, `grafana`, `prometheus`, `rabbitmq` 인증서를 발급합니다. Kibana는 Ingress에 넣지 않습니다. 클러스터 안에서만 열려 있고, 인터넷 주소는 만들지 않습니다. 결과는 Secret `groupware-tls`입니다. 고객사 주소 `*.user.example.com`은 9장에서 인증서 한 장으로 발급합니다.
 
 cert-manager가 이 서버에서 인증서를 발급합니다. `k8s/base/platform/ingress.yaml`에는 `cert-manager.io/cluster-issuer: letsencrypt-prod`와 Secret `groupware-tls`가 이미 있습니다. 그 파일에 같은 값을 다시 넣지 않습니다.
 
