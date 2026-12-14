@@ -1,4 +1,4 @@
-"""[기본 PII, GP-64 전용 연결점] loader → NoopMasker → 원문 그대로. 실제 PII 보호는 GP-64에서 교체한다."""
+"""[통과 마스커] 명시적으로 지정할 때만 원문을 그대로 둔다. 운영 기동의 기본값은 VaultMasker다."""
 
 from app.auth.context import RunContext
 from app.privacy.base import MaskedText

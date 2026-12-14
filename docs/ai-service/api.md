@@ -17,7 +17,7 @@
 | 인증 | 세션 쿠키 → Gateway가 JWT(ES256)로 교환 → ai-service가 다시 검증 (`iss=user-service`, 헤더 `kid=es256-2026`, `exp`, `context`, `permissions`). `context=tenant` 토큰만 사용 가능. 화면은 `fetch(url, { credentials: 'include' })`, 토큰을 직접 다루지 않음 |
 | 테넌트·주체 | `tenant_id`·사용자 ID는 JWT에서만. 요청에 넣어도 쓰지 않으며, 정의되지 않은 최상위 필드는 400 |
 | 권한 | 0-3 |
-| 개인정보 | 질문·답변·도구 입출력은 PII 마스킹(GP-64) 후 저장. 지금은 Noop 마스커라 **테스트 데이터로만** 사용 |
+| 개인정보 | 질문·답변·도구 입출력은 `VaultMasker`로 가린 뒤 저장. 같은 값은 세션에서 같은 표시를 쓴다. SSE와 본인 대화 조회만 원래 값으로 되돌리고, 대응표는 `ai_chat_sessions.pii_vault` 암호문이다. 운영의 `NoopMasker`는 기동하지 않는다 |
 | 날짜·시간 | ISO-8601 시간대 포함 |
 | 응답 형식 | 채팅 전송은 **SSE**(`text/event-stream`, POST라서 브라우저 `EventSource` 대신 `fetch` 스트림으로 읽음), 나머지는 JSON |
 
@@ -184,7 +184,7 @@ data: {"type":"shortcut","title":"급여 관리 > 급여 명세서","path":"/pay
     "runId": "<UUID>", "feedback": "UP", "createdAt": "2026-12-02T15:10:03+09:00" }
 ] }
 ```
-- `afterId`보다 큰 메시지부터(오래된 순). 저장본은 마스킹된 내용. 다른 회사·사용자·삭제한 대화 404 `SESSION_NOT_FOUND`.
+- `afterId`보다 큰 메시지부터(오래된 순). 데이터베이스 행은 마스킹된 본문이고, 본인 응답의 제목·내용·카드만 대응표로 되돌린다. 표가 없거나 깨지면 저장본을 그대로 준다. 다른 회사·사용자·삭제한 대화 404 `SESSION_NOT_FOUND`.
 - 화면은 지난 대화의 confirm 카드를 **버튼 없이** 표시한다 (재실행 방지).
 
 ### 1-4. 답변 평가

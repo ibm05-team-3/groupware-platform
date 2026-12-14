@@ -3,6 +3,7 @@
 개발 서명 키는 fixture 메모리에만 존재하며 운영/저장소에 남기지 않는다.
 """
 
+import base64
 from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 
@@ -52,6 +53,8 @@ def auth_environment(signing_key):
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("JWT_PUBLIC_KEY", public)
         patch.setenv("AUTH_MODE", "prod")
+        patch.setenv("PII_MASKER", "app.privacy.vault:VaultMasker")
+        patch.setenv("PII_VAULT_KEY", base64.urlsafe_b64encode(b"0123456789abcdef0123456789abcdef").decode())
         yield
 
 

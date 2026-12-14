@@ -17,6 +17,7 @@ import httpx
 
 from app.auth.context import RunContext
 from app.config import Settings
+from app.privacy.vault import remember_person
 from app.registry.input_schema import parse_input_schema, validate_args
 from app.registry.invoker import ToolResult
 from app.registry.schemas import AgentDefinition, Definition, SubResult, ToolDefinition
@@ -64,6 +65,8 @@ def private_value(value: Any, ctx: RunContext, *, restore: bool = False) -> Any:
         ctx.pii_tokens.update(masked.tokens)
         return masked.text
     if isinstance(value, dict):
+        if not restore:
+            remember_person(value, ctx)
         return {private_value(str(k), ctx, restore=restore): private_value(v, ctx, restore=restore)
                 for k, v in value.items()}
     if isinstance(value, list):

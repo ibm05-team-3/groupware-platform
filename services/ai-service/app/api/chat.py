@@ -23,6 +23,8 @@ from app.engine.intent import OUT_OF_SCOPE_ANSWER
 from app.engine.memory_store import Turn
 from app.engine.runner import private_value
 from app.engine.execution_answer import FAILED_ANSWER, execution_answer
+from app.errors import Problem
+from app.privacy.vault import VaultError, VaultMasker, load_session, save_session
 from app.trace import TraceRecorder
 
 router = APIRouter(prefix="/ai")
@@ -48,10 +50,22 @@ async def chat(body: ChatRequest, request: Request,
     """
     db, masker = request.app.state.db, request.app.state.masker
     ctx.run_id = uuid4()
-    # 1) 경로도 사용자 입력이므로 저장 전 마스킹한다. 인증 주체는 body에서 읽지 않는다.
-    ctx.entry_route = masker.mask(body.context.route, ctx).text[:255]
-    masked = masker.mask(body.message, ctx)
-    ctx.masker, ctx.pii_tokens = masker, dict(masked.tokens)
+    ctx.masker = masker
+    # 1) 이어 쓰는 대화는 세션 대응표를 먼저 읽는다. 깨진 암호면 원문을 모델에 보내지 않는다.
+    if isinstance(masker, VaultMasker) and body.session_id is not None:
+        try:
+            async with db.sessions() as session:
+                ctx.pii_tokens = await load_session(session, masker, ctx, body.session_id)
+        except VaultError:
+            raise Problem(503, "SERVICE_UNAVAILABLE", "개인정보를 가리지 못해 요청을 처리하지 않습니다.") from None
+    try:
+        routed = masker.mask(body.context.route, ctx)
+        ctx.pii_tokens = dict(routed.tokens)
+        ctx.entry_route = routed.text[:255]
+        masked = masker.mask(body.message, ctx)
+        ctx.pii_tokens = dict(masked.tokens)
+    except VaultError:
+        raise Problem(503, "SERVICE_UNAVAILABLE", "개인정보를 가리지 못해 요청을 처리하지 않습니다.") from None
     ctx.runner = request.app.state.runner
     ctx.confirmations = request.app.state.confirmations
     trace = TraceRecorder(db, masker, ctx)
@@ -62,6 +76,8 @@ async def chat(body: ChatRequest, request: Request,
         ctx.session_id = await prepare_session(session, ctx, body.session_id, body.message, masker)
         await trace.start(session, body.message)
         question_id = await save_message(session, ctx, "USER", body.message, masker)
+        if isinstance(masker, VaultMasker):
+            await save_session(session, masker, ctx)
 
     async def stream() -> AsyncIterator[dict[str, str]]:
         """저장된 실행 → 진행 상황/답변. 연결 종료·예외 시 RUNNING을 FAILED로 정리한다."""
@@ -99,6 +115,8 @@ async def chat(body: ChatRequest, request: Request,
             async with db.sessions() as session, session.begin():
                 message_id = await save_message(session, ctx, "ASSISTANT", answer, masker, cards=cards)
                 await trace.finish(session, final_status)
+                if isinstance(masker, VaultMasker):
+                    await save_session(session, masker, ctx)
             completed = True
             # 6) DB 커밋 뒤에만 턴을 캐시에 반영한다. 요약/후처리 실패로 저장된 답변을 되돌리지 않는다.
             try:

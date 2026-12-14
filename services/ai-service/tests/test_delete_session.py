@@ -27,9 +27,9 @@ def test_delete_and_all_followup_access(chat_client, identity, database, tenant_
     assert chat_client.get(f'/ai/chat/sessions/{sid}/messages', headers=identity['owner']).status_code == 404
     assert send(chat_client, identity['owner'], session_id=sid).status_code == 404
     assert chat_client.post(f'/ai/chat/messages/{mid}/feedback', headers=identity['owner'], json={'feedback':'UP'}).status_code == 404
-    row = database.execute('SELECT use_yn,summary FROM ai_chat_sessions WHERE tenant_id=%s AND id=%s',
+    row = database.execute('SELECT use_yn,summary,pii_vault FROM ai_chat_sessions WHERE tenant_id=%s AND id=%s',
                            (tenant_ids[0], UUID(sid))).fetchone()
-    assert row == {'use_yn': 'N', 'summary': None}
+    assert row == {'use_yn': 'N', 'summary': None, 'pii_vault': None}
     assert database.execute('SELECT count(*) AS n FROM ai_chat_messages WHERE tenant_id=%s AND session_id=%s',
                             (tenant_ids[0], UUID(sid))).fetchone()['n'] == 2
 

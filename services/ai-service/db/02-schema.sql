@@ -36,6 +36,7 @@ CREATE TABLE ai_chat_sessions (
     entry_route       VARCHAR(255),                         -- 패널을 연 화면 경로 (예: /payroll/runs/12)
     summary           TEXT,                                 -- 긴 대화 요약 (메모리 관리가 갱신)
     use_yn            CHAR(1)       NOT NULL DEFAULT 'Y',   -- 사용자가 대화 삭제 시 'N'
+    pii_vault         BYTEA,                                -- 세션 대응표 암호문. 실행 기록에는 넣지 않는다
     created_at        TIMESTAMPTZ   NOT NULL DEFAULT now(),
     updated_at        TIMESTAMPTZ   NOT NULL DEFAULT now(),
     CONSTRAINT uq_ai_chat_sessions_tenant_id UNIQUE (tenant_id, id),

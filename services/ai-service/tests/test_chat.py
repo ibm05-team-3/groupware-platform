@@ -123,6 +123,27 @@ def test_fake_masker_all_persistence_and_display(chat_client, identity, database
     assert items[0]["title"] == "[이름_1] 질문"
 
 
+def test_vault_reuses_the_same_email_token_across_turns(chat_client, identity, database, tenant_ids):
+    email = "person@example.com"
+    first = parse_sse(send(chat_client, identity["owner"], message=f"메일 {email}"))
+    session_id = first[0][1]["sessionId"]
+    parse_sse(send(chat_client, identity["owner"], session_id=session_id, message=f"다시 {email}"))
+    rows = database.execute(
+        "SELECT role, content FROM ai_chat_messages WHERE tenant_id=%s AND session_id=%s AND role='USER' ORDER BY id",
+        (tenant_ids[0], UUID(session_id)),
+    ).fetchall()
+    assert [row["content"] for row in rows] == ["메일 [이메일_1]", "다시 [이메일_1]"]
+    shown = chat_client.get(f"/ai/chat/sessions/{session_id}/messages", headers=identity["owner"]).json()["items"]
+    assert [row["content"] for row in shown if row["role"] == "USER"] == [f"메일 {email}", f"다시 {email}"]
+    title = chat_client.get("/ai/chat/sessions", headers=identity["owner"]).json()["items"][0]["title"]
+    assert email in title and "[이메일_1]" not in title
+    vault = database.execute(
+        "SELECT pii_vault FROM ai_chat_sessions WHERE tenant_id=%s AND id=%s",
+        (tenant_ids[0], UUID(session_id)),
+    ).fetchone()["pii_vault"]
+    assert vault and email.encode() not in bytes(vault)
+
+
 def test_feedback_updates_message_and_run(chat_client, identity, database, tenant_ids):
     chat_client.app.state.masker = FakeMasker()
     events = parse_sse(send(chat_client, identity["owner"]))

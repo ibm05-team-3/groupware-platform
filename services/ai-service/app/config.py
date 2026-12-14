@@ -48,7 +48,8 @@ class Settings(BaseSettings):
     jwt_key_id: str = "es256-2026"
     auth_mode: Literal["prod", "dev"] = "prod"
     dev_jwt_public_key: Path | None = None
-    pii_masker: str = "app.privacy.noop:NoopMasker"
+    pii_masker: str = "app.privacy.vault:VaultMasker"
+    pii_vault_key: SecretStr = SecretStr("")
     redis_url: SecretStr = SecretStr("")
     memory_recent_turns: int = Field(default=10, ge=1)
     memory_ttl_seconds: int = Field(default=86400, ge=1)

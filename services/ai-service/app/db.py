@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator
 
 from fastapi import Request
 from sqlalchemy import (
-    BigInteger, Column, DateTime, Integer, MetaData, SmallInteger, String, Table, Text,
+    BigInteger, Column, DateTime, Integer, LargeBinary, MetaData, SmallInteger, String, Table, Text,
 )
 from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -35,7 +35,7 @@ sessions = Table(
     "ai_chat_sessions", metadata, Column("id", UUID, primary_key=True),
     *_identity_columns(), Column("user_id", UUID), Column("title", String(200)),
     Column("entry_route", String(255)), Column("summary", Text), Column("use_yn", String(1)),
-    Column("updated_at", DateTime(timezone=True)),
+    Column("updated_at", DateTime(timezone=True)), Column("pii_vault", LargeBinary),
 )
 messages = Table(
     "ai_chat_messages", metadata, Column("id", BigInteger, primary_key=True),

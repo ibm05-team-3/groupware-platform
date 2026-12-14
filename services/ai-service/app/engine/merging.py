@@ -16,6 +16,7 @@ from app.auth.context import RunContext
 from app.config import Settings
 from app.engine.classification import bounded_memory
 from app.engine.runner import private_value
+from app.privacy.vault import replace_known
 from app.llm import get_chat_model, log_llm_error
 
 PROMPT = (Path(__file__).parent / 'prompts/merge.md').read_text(encoding='utf-8')
@@ -50,12 +51,12 @@ def sanitize(value: Any, ctx: RunContext) -> Any:
     if isinstance(value, list):
         return [sanitize(v, ctx) for v in value]
     if isinstance(value, str):
-        # 1) 마스커 구현에 기대지 않고 주체/인증을 먼저 차단한다. 토큰 원문으로 복원하지 않는다.
+        # 1) 대응표의 원래 값은 같은 표시로 바꾸고, 주체/인증만 [비공개]로 지운다.
+        principals = {str(ctx.tenant_id), str(ctx.user_id), ctx.authorization,
+                      ctx.authorization.partition(' ')[2]} - {''}
+        value = replace_known(value, ctx.pii_tokens, redact=principals)
         for marker in protected_markers(ctx):
             value = value.replace(marker, '[비공개]')
-        for secret in sorted(private_strings(ctx), key=len, reverse=True):
-            if secret:
-                value = value.replace(secret, '[비공개]')
         value = PRIVATE_KEY.sub('[비공개]', BEARER.sub('[비공개]', value))
         return private_value(value, ctx)
     return value

@@ -29,6 +29,7 @@ from app.errors import install_handlers
 from app.eureka import register as register_eureka
 from app.metrics import RequestMetrics, prometheus_metrics
 from app.privacy import load_masker
+from app.privacy.noop import NoopMasker
 from app.registry import load_registry
 from app.models import ComplianceReport, TaskRequest, TaskResponse
 from app.orchestrator.graph import run_task
@@ -44,6 +45,8 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.settings = settings
     application.state.auth = Authenticator(settings)
     application.state.masker = load_masker(settings.pii_masker)
+    if settings.auth_mode == "prod" and isinstance(application.state.masker, NoopMasker):
+        raise RuntimeError("운영 모드에서는 개인정보를 가리는 마스커가 필요합니다.")
     application.state.registry = load_registry(settings.registry_dirs, service_urls=settings.service_urls)
     application.state.db = Database(settings)
     application.state.tool_client = httpx.AsyncClient(
