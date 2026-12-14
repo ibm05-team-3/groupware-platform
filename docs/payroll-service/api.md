@@ -107,7 +107,8 @@
 | `payroll:getElements` · `payroll:getStructures` | `payroll_drafter` · `payroll_approver` | 1-1, 2-1·2-2 |
 | `payroll:saveElements` · `payroll:saveStructures` | `payroll_approver` | 1-2, 2-3~2-6 (회사 급여 정책) |
 | `payroll:getAssignments` · `payroll:saveAssignments` | `payroll_drafter` · `payroll_approver` | 3장 |
-| `payroll:previewCalculation` · `payroll:getTaxTables` | `payroll_drafter` · `payroll_approver` | 3-5, 4-1~4-5 |
+| `payroll:getTaxTables` | `payroll_drafter` · `payroll_approver` · `platform_admin` | 4-1~4-4 |
+| `payroll:previewCalculation` | `payroll_drafter` · `payroll_approver` · `platform_admin` | 3-5는 고객사 토큰, 4-5는 고객사·본사 토큰 |
 | `payroll:manageTaxTables` | `platform_admin` (본사) | 4-6, 4-7 |
 | `payroll:getRuns` · `payroll:createRun` · `payroll:editRun` | `payroll_drafter` · `payroll_approver` | 5-1~5-8, 5-11 |
 | `payroll:confirmRun` | `payroll_approver` | 5-9 (단계 잠금·해제), 5-10 (확정) |
@@ -554,6 +555,7 @@
 ```
 - `pension`, `health`, `employment`는 선택이며 각각 기본 `true`다. 건강보험 미가입에는 장기요양도 0이다. `rateStartDates`에는 적용한 보험 요율이 들어간다.
 - 자녀 수는 0 이상이고 가족 수보다 적어야 한다. 잘못된 금액·가족 수·비율·지급일은 400 `VALIDATION_FAILED`, 지급일 기준 표·요율·초과식 누락은 400 `RULE_NOT_FOUND`다. 세금과 보험은 10원 미만을 버린다.
+- 본사 토큰도 4-1~4-5와 같은 주소를 호출한다. `platform_admin`에 `payroll:getTaxTables`와 `payroll:previewCalculation`이 있다. 회사 급여 주소와 3-5 지급 예상은 본사 토큰으로 열리지 않는다.
 
 ### 4-6. 간이세액표 업로드 (본사 — 플랫폼 운영사)
 
@@ -1003,3 +1005,4 @@ Request `{ "force": false, "reason": null, "version": 6 }`
 | 2026-12-06 | v0.2.7 | GP-42 확정 급여대장·월별 비교·연간 누계·엑셀과 GP-41 급여 대시보드 구현 |
 | 2026-12-07 | v0.2.8 | GP-40 추가 정산 단계·입력·간이 공제, 명세서 E 연번 및 미확정 삭제 |
 | 2026-12-08 | v0.2.9 | GP-108 정산 ② 근태 불러오기와 근태 기간 조회 계약 추가 |
+| 2026-12-14 | v0.2.10 | 본사도 4-1~4-5 조회로 공통 기준을 읽는다. `platform_admin`에 `getTaxTables`·`previewCalculation`을 더한다 |

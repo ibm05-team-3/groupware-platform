@@ -285,7 +285,15 @@ class RuleIntegrationTest {
       mvc.perform(body(post(PREVIEW), form(structure, "MONTHLY", 3000000))
           .header("Authorization", token)).andExpect(status().isOk());
     }
-    problem(platform(get(RULES + "/tax-tables"), READ), 403, "ACCESS_DENIED");
+    for (String path : List.of("/tax-tables", "/tax-tables/versions", "/child-deductions", "/insurance-rates")) {
+      platform(get(RULES + path), READ).andExpect(status().isOk());
+    }
+    platform(body(post(WITHHOLDING), withholding(3_000_000, 3, 1, 100, "2026-12-25")), CALCULATE)
+        .andExpect(status().isOk()).andExpect(jsonPath("$.incomeTax").isNumber());
+    problem(platform(get(RULES + "/tax-tables"), MANAGE), 403, "ACCESS_DENIED");
+    problem(platform(body(post(WITHHOLDING), withholding(3_000_000, 3, 1, 100, "2026-12-25")), READ),
+        403, "ACCESS_DENIED");
+    problem(platform(body(post(PREVIEW), form(structure, "MONTHLY", 3000000)), CALCULATE), 403, "ACCESS_DENIED");
     problem(platform(body(post(BATCH), Map.of("rows", List.of())), READ), 403, "ACCESS_DENIED");
     problem(tenant(body(post(BATCH), Map.of("rows", List.of()))), 403, "ACCESS_DENIED");
     var csv = new MockMultipartFile("file", "rates.csv", "text/csv", new byte[0]);

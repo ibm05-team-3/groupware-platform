@@ -2,6 +2,7 @@ package com.goodlifecoder.groupware.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -18,8 +19,9 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
   /**
-   * Spring → 보안 필터 체인 생성. health·prometheus는 공개, /platform/**는 본사만, 나머지는 tenant만. 입력 JWT의 서명·발급자·만료
-   * 검증 → 컨텍스트 변환 → 경로 인가 → @PreAuthorize 순서다. 무토큰·불량 토큰은 401, 인증 후 범위·권한 부족은 403 ProblemDetail이다.
+   * Spring → 보안 필터 체인 생성. health·prometheus는 공개, /platform/**는 본사만, 공통 기준 조회는 고객사와 본사, 나머지 급여
+   * 데이터는 고객사만. 입력 JWT의 서명·발급자·만료 검증 → 컨텍스트 변환 → 경로 인가 → @PreAuthorize 순서다. 무토큰·불량 토큰은 401,
+   * 인증 후 범위·권한 부족은 403 ProblemDetail이다.
    */
   @Bean
   SecurityFilterChain securityFilterChain(
@@ -33,7 +35,7 @@ public class SecurityConfig {
         .httpBasic(AbstractHttpConfigurer::disable)
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        // 2) 토큰의 context를 경로와 대조: 회사 밖 토큰은 급여 데이터에 진입할 수 없다.
+        // 2) 공통 기준 조회는 권한 있는 본사 토큰도 통과한다. 회사 급여 데이터는 고객사 토큰만 통과한다.
         .authorizeHttpRequests(
             auth ->
                 auth.requestMatchers(
@@ -41,6 +43,15 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers("/platform/payroll/**")
                     .hasAuthority("CONTEXT_platform")
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/payroll/tax-tables",
+                        "/payroll/tax-tables/**",
+                        "/payroll/child-deductions",
+                        "/payroll/insurance-rates")
+                    .hasAnyAuthority("CONTEXT_tenant", "CONTEXT_platform")
+                    .requestMatchers(HttpMethod.POST, "/payroll/calculations/withholding-preview")
+                    .hasAnyAuthority("CONTEXT_tenant", "CONTEXT_platform")
                     .requestMatchers("/payroll/**")
                     .hasAuthority("CONTEXT_tenant")
                     .anyRequest()

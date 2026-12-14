@@ -46,7 +46,7 @@ export const navigation = [
         page: PermissionFaqUploadPage,
       },
       {
-        label: '급여 공통 기준',
+        label: '원천징수·4대보험',
         to: '/files/payroll',
         page: PayrollPlatformPage,
       },

@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-/** 테넌트 화면의 기준표 조회와 미리보기를 급여 규칙 서비스로 연결한다. */
+/** 공통 기준 조회와 미리보기를 급여 규칙 서비스로 연결한다. 고객사와 본사가 같은 주소를 쓴다. */
 @RestController
 @RequestMapping("/payroll")
 public class RuleController {
