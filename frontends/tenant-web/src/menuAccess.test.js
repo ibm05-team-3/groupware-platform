@@ -28,12 +28,10 @@ describe('visible menus', () => {
   it('shows a member only the menus their permissions open', () => {
     const labels = visibleSections(MEMBER).flatMap((section) => section.groups.flatMap((group) => group.items.map((item) => item.label)))
     assert.deepEqual(labels, [
-      '조직도',
       '내 인사정보',
       '내 급여명세서',
       '내 근태 달력',
       '내 연차',
-      '휴일 관리',
       '결재함',
       '새 결재 작성',
       '결재선 관리',
@@ -51,8 +49,27 @@ describe('visible menus', () => {
     ])
     assert.deepEqual(groups.map((group) => group.label), ['급여'])
     assert.equal(firstVisiblePath(['payroll:getMyPayslips'], 'payroll'), '/payroll/my-payslips')
-    assert.equal(firstVisiblePath(['attendance:getDashboard'], 'attendance'), '/attendance/dashboard')
+    assert.equal(firstVisiblePath(['attendance:getDashboard'], 'attendance'), '')
+    assert.equal(firstVisiblePath(['attendance:getDashboard', 'attendance:getMyCalendar'], 'attendance'), '/attendance/me')
     assert.equal(firstVisiblePath([], 'hr'), '')
+  })
+
+  it('keeps employee attendance screens and drops manager screens', () => {
+    const labels = visibleSections([
+      'attendance:getMyCalendar',
+      'attendance:getMyLeave',
+      'attendance:listHolidays',
+    ]).flatMap((section) => section.groups.flatMap((group) => group.items.map((item) => item.to)))
+    assert.deepEqual(labels, ['/attendance/me', '/attendance/leaves'])
+    assert.equal(firstVisiblePath([
+      'attendance:getMyCalendar',
+      'attendance:getMyLeave',
+      'attendance:listHolidays',
+    ], 'attendance'), '/attendance/me')
+    assert.equal(firstVisiblePath(['attendance:saveHolidays'], 'attendance'), '/attendance/holidays')
+    assert.equal(firstVisiblePath(['hr:listOrgCharts'], 'hr'), '')
+    assert.equal(firstVisiblePath(['hr:saveOrgCharts'], 'hr'), '/hr/org-charts')
+    assert.equal(firstVisiblePath(['hr:confirmOrgChart'], 'hr'), '/hr/org-charts')
   })
 
   it('shows membership and form admin only with those permissions', () => {

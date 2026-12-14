@@ -1,5 +1,6 @@
 /**
- * 테넌트 루트. 들어온 테넌트 이름과 직원 이름으로 환영하고, 아래에 사이트맵을 둔다.
+ * 테넌트 루트. 들어온 테넌트 이름과 직원 이름으로 환영하고,
+ * 그 아래에는 권한 있는 대시보드 카드를 두고, 이어서 사이트맵을 둔다.
  *
  * @author 조휘재
  * 작성일: 2026-12-08
@@ -10,6 +11,7 @@ import { Link } from 'react-router'
 import { visibleSections } from '../menuAccess'
 import { useSessionPermissions } from '../sessionPermissions'
 import { tenantSlug } from '../tenantHost'
+import DashboardPage from './dashboard/DashboardPage'
 
 const BACKEND_API_BASE_URL = import.meta.env.VITE_BACKEND_API_BASE_URL
 
@@ -115,6 +117,7 @@ function SubdomainPage() {
           <p role="status" className="text-[13px] text-tool">불러오는 중</p>
         )}
       </div>
+      <DashboardPage embedded />
       <section className="border-t border-line">
         <nav aria-label="사이트맵" className="flex flex-wrap items-stretch">
           {permissionsReady ? sections.map((section) => (

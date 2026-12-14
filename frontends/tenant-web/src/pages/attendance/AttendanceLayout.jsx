@@ -1,13 +1,18 @@
 /** 근태 관리 영역 공통 레이아웃. 스타일은 index.css 의 side-menu 를 쓴다(멤버십과 같음). */
-import { NavLink, Outlet } from 'react-router'
-import { sectionByKey, visibleGroups } from '../../menuAccess'
+import { NavLink, Navigate, Outlet, useLocation } from 'react-router'
+import { firstVisiblePath, sectionByKey, visibleGroups } from '../../menuAccess'
 import { useSessionPermissions } from '../../sessionPermissions'
 
 const menuClass = ({ isActive }) => (isActive ? 'menu-item active' : 'menu-item')
 
 export default function AttendanceLayout() {
-  const { permissions } = useSessionPermissions()
+  const { ready, permissions } = useSessionPermissions()
+  const { pathname } = useLocation()
   const menus = visibleGroups(permissions, sectionByKey('attendance').groups)
+  const allowed = menus.flatMap((group) => group.items.map((item) => item.to))
+  if (ready && pathname !== '/attendance' && !allowed.includes(pathname)) {
+    return <Navigate to={firstVisiblePath(permissions, 'attendance') || '/'} replace />
+  }
 
   return (
     <div className="flex min-h-full flex-1">

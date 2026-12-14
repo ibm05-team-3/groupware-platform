@@ -4,7 +4,9 @@
  */
 
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
-import { Outlet, Route, Routes } from 'react-router'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
+import { firstVisiblePath, sectionByKey, visibleGroups } from '../menuAccess'
+import { useSessionPermissions } from '../sessionPermissions'
 import SectionIndex from '../menuRedirect'
 import { SideMenu } from './components/AppLayout'
 import AppointmentPage from './pages/AppointmentPage'
@@ -22,6 +24,13 @@ ModuleRegistry.registerModules([AllCommunityModule])
 
 /** [인사관리 공통 틀] 팀 헤더 아래 인사관리 왼쪽 메뉴와 화면. 화면 소스는 hr-service/frontend/src 를 복사한 것 */
 function HrLayout() {
+  const { ready, permissions } = useSessionPermissions()
+  const { pathname } = useLocation()
+  const allowed = visibleGroups(permissions, sectionByKey('hr').groups).flatMap((group) => group.items.map((item) => item.to))
+  if (ready && pathname !== '/hr' && !allowed.includes(pathname)) {
+    return <Navigate to={firstVisiblePath(permissions, 'hr') || '/'} replace />
+  }
+
   return (
     <div className="flex min-h-0 flex-1">
       <SideMenu />

@@ -21,12 +21,12 @@ test('뷰포트 변경 후 본문 최소 폭과 패널 최소 제한', () => {
   assert.equal(clampWidth(420, 800), 420)
   assert.equal(clampWidth(600, 768), 600)
 })
-test('화면별 추천 3개와 단일 이름', () => {
+test('빈 화면 추천은 랜딩 질문과 같다', () => {
   assert.equal(ASSISTANT_NAME, '링키')
-  assert.equal(suggestionsFor('/payroll/detail')[0], '내 급여명세서 보여줘')
-  assert.equal(suggestionsFor('/approvals/inbox')[0], '결재 작성 화면 열어줘')
-  assert.equal(suggestionsFor('/attendance')[0], '남은 연차 알려줘')
-  assert.equal(suggestionsFor('/members').length, 3)
+  const landing = ['이번 주 금요일 연차 쓸래', '급여명세서는 어디서 봐?']
+  for (const path of ['/payroll/detail', '/approvals/inbox', '/attendance', '/members', '/']) {
+    assert.deepEqual(suggestionsFor(path), landing)
+  }
 })
 test('오늘/어제/월일 및 잘못된 시간', () => {
   const now = new Date(2026, 11, 3, 18, 0)

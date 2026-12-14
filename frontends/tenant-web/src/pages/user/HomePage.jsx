@@ -5,6 +5,8 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import { Icon } from '../../ai/icons.jsx'
+import { MENU_SECTIONS } from '../../menuAccess'
 import { useSession } from '../../session'
 import { socialErrorText } from './socialError'
 
@@ -91,23 +93,28 @@ const REASONS = [
 
 const SAMPLES = [
   {
-    q: '남은 연차 알려줘',
-    a: '근태 관리의 내 연차에서 잔여 일수를 확인할 수 있어요.',
+    q: '이번 주 금요일 연차 쓸래',
+    a: '요청하신 대로 휴가 신청서 초안을 작성했습니다. 결재함 > 새 결재 작성 화면에서 내용을 확인하고 상신을 진행해 주세요.',
+    rows: [
+      ['제목', '연차 휴가 신청(12/18)'],
+      ['휴가 유형', '연차'],
+      ['시작일', '2026-12-18'],
+      ['종료일', '2026-12-18'],
+      ['일수', '1'],
+      ['사유', '연차를 신청합니다.'],
+    ],
   },
   {
-    q: '내 급여명세서 보여줘',
-    a: '급여 관리의 내 급여명세서에서 이번 달 명세서를 열 수 있어요.',
-  },
-  {
-    q: '결재 작성 화면 열어줘',
-    a: '전자결재의 새 결재 작성 화면으로 바로 이동할 수 있어요.',
+    q: '급여명세서는 어디서 봐?',
+    a: '급여 관리 > 급여 명세서에서 할 수 있어요.',
+    shortcut: '급여 관리 > 급여 명세서',
   },
 ]
 
 const STEPS = [
-  { no: '01', title: '계정과 회사', body: '회원가입 뒤 테넌트를 만듭니다. 회사마다 주소가 따로 있습니다.' },
-  { no: '02', title: '구성원과 역할', body: '초대 메일을 보내고, 역할 배정에서 초안과 승인, 관리자를 나눕니다.' },
-  { no: '03', title: '매일의 업무', body: '근태, 결재, 급여를 그 회사에서 처리합니다. 링키에게 명세서, 연차, 결재 문서를 물어볼 수 있습니다.' },
+  { no: '01', title: '회원가입', body: '이메일로 확인 코드를 받은 뒤 비밀번호를 정합니다. 구글이나 네이버로 가입할 수도 있습니다.' },
+  { no: '02', title: '테넌트 만들기', body: '소속이 없으면 테넌트를 만듭니다. 이름과 주소 이름을 입력합니다.' },
+  { no: '03', title: '테넌트 선택', body: '회사를 고르면 그 회사 화면으로 들어갑니다.' },
 ]
 
 const QUESTIONS = [
@@ -119,12 +126,12 @@ const QUESTIONS = [
   {
     id: 'linky',
     q: '링키는 무엇을 도와주나요?',
-    a: '지금 하는 업무에 맞춰 답합니다. 급여는 명세서, 근태는 연차와 출퇴근, 결재는 작성 화면 이동과 양식, 신청 방법을 물어볼 수 있습니다.',
+    a: '인사 정보, 급여명세서, 출퇴근을 조회합니다. 결재는 작성 화면으로 안내합니다. 역할이 할 수 있는 일도 안내합니다. 휴가 신청서처럼 제목과 입력 초안은 채팅에서 만들고, 상신은 새 결재 작성 화면에서 합니다.',
   },
   {
     id: 'tenants',
     q: '한 사람이 여러 회사에 속할 수 있나요?',
-    a: '로그인 뒤 테넌트 선택에서 들어갈 회사를 고릅니다. 회사마다 주소가 따로 있습니다.',
+    a: '로그인 뒤 테넌트 선택에서 들어갈 회사를 고릅니다. 회사마다 서브도메인 주소가 따로 있습니다.',
   },
   {
     id: 'install',
@@ -134,7 +141,7 @@ const QUESTIONS = [
   {
     id: 'roles',
     q: '권한은 어떻게 나뉘나요?',
-    a: '멤버십의 역할 배정에서 관리자, 업무별 초안과 승인, 직원을 나눕니다.',
+    a: '멤버십의 역할 배정에서 관리자, 인사·급여의 초안과 승인, 근태-관리, 결재-운영, 결재-열람, 직원을 나눕니다.',
   },
 ]
 
@@ -194,13 +201,7 @@ function LineIcon({ id }) {
       </svg>
     )
   }
-  if (id === 'linky') {
-    return (
-      <svg {...common}>
-        <path d="M12 3.5l1.3 4.2h4.4l-3.5 2.6 1.3 4.2L12 12.2 8.5 14.5l1.3-4.2L6.3 7.7h4.4z" />
-      </svg>
-    )
-  }
+  if (id === 'linky') return <Icon name="sparkle" className="h-5 w-5" />
   return (
     <svg {...common}>
       <rect x="3.5" y="4.5" width="17" height="12" rx="2" />
@@ -245,164 +246,328 @@ function StartActions({ session, tone = 'light' }) {
   )
 }
 
-/** 제품 화면을 닮은 예시 보드. */
-function HeroBoard() {
-  const rows = [
-    ['김하늘', '연차 신청', '대기'],
-    ['이준서', '급여 명세서', '발행'],
-    ['최서연', '출근', '09:02'],
-  ]
+/** 테넌트 헤더와 왼쪽 메뉴를 줄인 예시 창. */
+function SiteFrame({ activeMenu, sectionKey, activeItem, children, className = '' }) {
+  return (
+    <div aria-hidden="true" className={`overflow-hidden rounded-lg border border-line bg-white text-ink ${className}`}>
+      <div className="flex items-center gap-1 border-b border-line bg-label px-2 py-1.5">
+        <span className="font-logo shrink-0 text-[11px] font-bold tracking-wide text-brand">GROUPWARE</span>
+        <nav className="flex min-w-0 flex-1 flex-wrap gap-0.5">
+          {MENU_SECTIONS.map((section) => (
+            <span
+              key={section.key}
+              className={`rounded px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap ${
+                section.label === activeMenu ? 'bg-brand text-white' : 'text-ink'
+              }`}
+            >
+              {section.label}
+            </span>
+          ))}
+        </nav>
+        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[9px] font-semibold text-white">김</span>
+      </div>
+      <div className="flex items-stretch">
+        {sectionKey ? <SiteMenu sectionKey={sectionKey} active={activeItem} /> : null}
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+/** 실제 왼쪽 메뉴와 같은 묶음·선택 색. */
+function SiteMenu({ sectionKey, active }) {
+  const section = MENU_SECTIONS.find((item) => item.key === sectionKey)
+  if (!section) return null
 
   return (
-    <figure>
-      <div aria-hidden="true" className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_50px_-28px_rgba(31,36,48,0.55)]">
-        <div className="flex items-center gap-2 border-b border-line bg-white px-4 py-3">
-          <span className="font-logo text-sm font-bold tracking-wide text-brand">GROUPWARE</span>
-          <span className="ml-auto rounded-full bg-label px-2 py-0.5 text-[11px] font-medium text-tool">화면 예시</span>
+    <aside className="w-[104px] shrink-0 border-r border-line bg-[#f7f9fc] py-1.5">
+      {section.groups.map((group) => (
+        <div key={group.label || group.items[0].label} className="mb-1">
+          {group.label ? <p className="px-2 py-0.5 text-[9px] font-bold tracking-wide text-ink/45">{group.label}</p> : null}
+          {group.items.map((item) => (
+            <p
+              key={item.label}
+              className={`truncate px-3 py-0.5 text-[10px] leading-4 ${
+                item.label === active ? 'bg-brand/10 font-bold text-brand' : 'text-ink/80'
+              }`}
+            >
+              {item.label}
+            </p>
+          ))}
         </div>
-        <div className="grid sm:grid-cols-[132px_minmax(0,1fr)]">
-          <div className="hidden border-r border-line bg-label p-2 sm:block">
-            {['인사관리', '급여관리', '근태관리', '전자결재'].map((label, index) => (
-              <p
-                key={label}
-                className={`rounded-lg px-2.5 py-2 text-[13px] ${index === 1 ? 'bg-white font-semibold text-brand' : 'text-ink'}`}
-              >
-                {label}
-              </p>
-            ))}
+      ))}
+    </aside>
+  )
+}
+
+/** 업무 화면의 제목과 경로. */
+function ScreenTitle({ title, path, action }) {
+  return (
+    <div className="flex items-center gap-2 px-2.5 pt-2">
+      <p className="shrink-0 text-[13px] font-extrabold tracking-tight">{title}</p>
+      {action}
+      {path ? <p className="ml-auto min-w-0 truncate text-[9px] text-ink/60">{path.join(' › ')}</p> : null}
+    </div>
+  )
+}
+
+/** 오늘의 업무. 대시보드의 할 일, 출퇴근, 연차, 명세서 배치를 따른다. */
+function DashboardPreview() {
+  return (
+    <div className="space-y-2 p-2.5">
+      <div>
+        <p className="text-[13px] font-bold">오늘의 업무</p>
+        <p className="text-[10px] text-tool">2026년 12월 14일 월요일</p>
+      </div>
+      <div className="grid grid-cols-2 divide-x divide-y divide-line overflow-hidden rounded border border-line sm:grid-cols-4 sm:divide-y-0">
+        {[
+          ['오늘 출근', '18 / 20명', '지각 1 · 미출근 1'],
+          ['오늘 휴가', '2명', ''],
+          ['재직 인원', '24명', ''],
+          ['12월 급여 정산', '진행', '미배정 1명'],
+        ].map(([label, value, sub]) => (
+          <div key={label} className="px-2 py-1.5">
+            <p className="truncate text-[9px] text-tool">{label}</p>
+            <p className="text-[12px] font-bold">{value}</p>
+            <p className="truncate text-[9px] text-tool">{sub || ' '}</p>
           </div>
-          <div className="space-y-3 p-4">
-            <p className="text-[13px] font-bold text-ink">오늘</p>
-            <div className="grid grid-cols-3 gap-2">
-              {[['결재 대기', '2건'], ['내 연차', '확인'], ['명세서', '12월']].map(([title, value]) => (
-                <div key={title} className="rounded-lg border border-line bg-label px-2 py-2">
-                  <p className="text-[11px] text-tool">{title}</p>
-                  <p className="mt-1 text-[13px] font-semibold text-ink">{value}</p>
-                </div>
-              ))}
+        ))}
+      </div>
+      <div className="grid items-start gap-2 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <section className="rounded-lg border border-line p-2">
+          <p className="text-[11px] font-semibold">내 할 일</p>
+          <p className="mt-1.5 text-[9px] text-tool">결재할 문서 1건</p>
+          <div className="flex items-center gap-1 border-t border-line py-1.5">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11px]">휴가 신청서</p>
+              <p className="truncate text-[9px] text-tool">김하늘 기안 · 12-14 상신</p>
             </div>
-            <div className="overflow-hidden rounded-lg border border-line">
-              <div className="grid grid-cols-3 bg-label px-3 py-2 text-[11px] font-medium text-tool">
-                <span>구성원</span>
-                <span>내용</span>
-                <span>상태</span>
+            <span className="rounded border border-line px-1 py-0.5 text-[9px] text-tool">오늘</span>
+            <span className="rounded bg-brand px-1.5 py-0.5 text-[9px] font-semibold text-white">결재하기</span>
+          </div>
+          <p className="text-[9px] text-tool">내가 올린 문서</p>
+          <div className="flex items-center gap-1 border-t border-line py-1.5">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11px]">경조 휴가</p>
+              <p className="truncate text-[9px] text-tool">진행중</p>
+            </div>
+            <span className="rounded border border-brand px-1.5 py-0.5 text-[9px] font-semibold text-brand">보기</span>
+          </div>
+          <p className="text-[9px] text-tool">급여</p>
+          <div className="flex items-center gap-1 border-t border-line py-1.5">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11px]">2026-12 정기 급여 정산 · 진행</p>
+              <p className="truncate text-[9px] text-tool">미배정 1명</p>
+            </div>
+            <span className="rounded border border-brand px-1.5 py-0.5 text-[9px] font-semibold text-brand">정산 열기</span>
+          </div>
+        </section>
+        <div className="grid gap-2">
+          <section className="rounded-lg border border-line p-2">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-semibold">출퇴근</p>
+              <span className="rounded border border-brand px-1 py-0.5 text-[9px] text-brand">정상</span>
+            </div>
+            <p className="mt-1 text-[11px]"><b>근무 중</b> <span className="text-[9px] text-tool">09:02 출근</span></p>
+            <p className="mt-1.5 rounded bg-brand py-1 text-center text-[10px] font-semibold text-white">퇴근하기</p>
+            <p className="mt-1.5 text-[9px] text-tool">이번 주 누적 18시간 / 40시간</p>
+            <div className="mt-1 h-1 rounded bg-label"><div className="h-full w-[45%] rounded bg-brand" /></div>
+          </section>
+          <section className="rounded-lg border border-line p-2">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-semibold">내 연차</p>
+              <span className="text-[9px] text-brand">내역</span>
+            </div>
+            <p className="mt-1 text-[9px] text-tool">잔여 연차</p>
+            <p className="text-[16px] font-bold leading-5">8<span className="ml-0.5 text-[10px] font-normal text-tool">일</span></p>
+            <p className="text-[9px] text-tool">사용 4일 · 총 12일</p>
+            <div className="my-1.5 h-1 rounded bg-label"><div className="h-full w-2/3 rounded bg-brand" /></div>
+            <p className="rounded bg-brand py-1 text-center text-[10px] font-semibold text-white">연차 신청서 작성</p>
+          </section>
+          <section className="rounded-lg border border-line p-2">
+            <p className="text-[11px] font-semibold">내 급여명세서</p>
+            <div className="mt-1 flex items-center gap-1 border-t border-line pt-1.5">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[11px]">2026년 12월 급여명세서</p>
+                <p className="text-[9px] text-tool">12-25 지급</p>
               </div>
-              {rows.map(([name, detail, state]) => (
-                <div key={name} className="grid grid-cols-3 border-t border-line px-3 py-2 text-[12px] text-ink">
-                  <span className="min-w-0 truncate">{name}</span>
-                  <span className="min-w-0 truncate text-tool">{detail}</span>
-                  <span className="min-w-0 truncate">{state}</span>
-                </div>
-              ))}
+              <span className="rounded border border-red-500 px-1 py-0.5 text-[9px] text-red-600">미열람</span>
+              <span className="rounded border border-brand px-1.5 py-0.5 text-[9px] font-semibold text-brand">열람</span>
             </div>
-            <div className="rounded-xl border border-line bg-white p-3">
-              <p className="text-[12px] font-bold text-brand">링키</p>
-              <p className="mt-2 ml-auto w-fit max-w-[90%] rounded-2xl rounded-tr-md bg-brand px-3 py-1.5 text-[12px] leading-5 text-white">남은 연차 알려줘</p>
-              <p className="mt-2 w-fit max-w-[90%] rounded-2xl rounded-tl-md bg-label px-3 py-1.5 text-[12px] leading-5 text-ink">내 연차에서 잔여 일수를 확인할 수 있어요.</p>
-            </div>
-          </div>
+          </section>
         </div>
       </div>
-      <figcaption className="sr-only">인사, 급여, 근태, 결재 예시</figcaption>
+    </div>
+  )
+}
+
+/** 오늘의 업무 예시. */
+function HeroBoard() {
+  return (
+    <figure>
+      <SiteFrame className="shadow-[0_24px_50px_-28px_rgba(31,36,48,0.55)]">
+        <DashboardPreview />
+      </SiteFrame>
+      <figcaption className="sr-only">오늘의 업무 화면 예시. 결재할 문서, 출퇴근, 잔여 연차, 급여명세서</figcaption>
     </figure>
   )
 }
 
-/** 고른 기능의 작은 화면. */
+/** 고른 기능의 작은 화면. 헤더·왼쪽 메뉴·본문 배치는 업무 화면과 같다. */
 function FeaturePreview({ id }) {
-  if (id === 'payroll') {
-    return (
-      <MiniFrame title="급여 > 급여 명세서">
-        <MiniTable
-          headers={['지급월', '구분', '상태']}
-          rows={[['2026-12', '정기', '발행'], ['2026-11', '정기', '발행']]}
-        />
-      </MiniFrame>
-    )
-  }
-  if (id === 'attendance') {
-    const days = ['월', '화', '수', '목', '금']
-    return (
-      <MiniFrame title="근태 > 내 근태 달력">
-        <div className="grid grid-cols-5 gap-1.5">
-          {days.map((day, index) => (
-            <div
-              key={day}
-              className={`rounded-lg border px-1 py-2 text-center ${index === 2 ? 'border-brand bg-brand/10 text-brand' : 'border-line bg-white text-ink'}`}
-            >
-              <p className="text-[11px]">{day}</p>
-              <p className="mt-1 text-[12px] font-semibold">{index === 2 ? '09:02' : '09:00'}</p>
-            </div>
-          ))}
-        </div>
-      </MiniFrame>
-    )
-  }
-  if (id === 'approval') {
-    return (
-      <MiniFrame title="전자결재 > 결재함">
-        <ul className="grid gap-2">
-          {[['연차 신청', '대기'], ['경조 휴가', '진행'], ['근무 변경', '완료']].map(([title, state]) => (
-            <li key={title} className="flex items-center justify-between rounded-lg border border-line px-3 py-2">
-              <span className="text-[13px] text-ink">{title}</span>
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${state === '대기' ? 'bg-orange-50 text-check' : 'bg-label text-tool'}`}>{state}</span>
-            </li>
-          ))}
-        </ul>
-      </MiniFrame>
-    )
-  }
-  if (id === 'membership') {
-    return (
-      <MiniFrame title="멤버십 > 역할 배정">
-        <ul className="grid gap-2">
-          {[['김하늘', ['관리자', '직원']], ['이준서', ['급여-초안', '직원']]].map(([name, roles]) => (
-            <li key={name} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
-              <span className="text-[13px] font-medium text-ink">{name}</span>
-              <span className="flex gap-1">
-                {roles.map((role) => (
-                  <span key={role} className="rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand">{role}</span>
-                ))}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </MiniFrame>
-    )
-  }
-  return (
-    <MiniFrame title="인사 > 직원 정보">
-      <MiniTable
-        headers={['이름', '부서', '직위']}
-        rows={[['김하늘', '인사팀', '매니저'], ['이준서', '개발팀', '사원'], ['최서연', '경영팀', '사원']]}
-      />
-    </MiniFrame>
-  )
+  if (id === 'payroll') return <PayrollPreview />
+  if (id === 'attendance') return <AttendancePreview />
+  if (id === 'approval') return <ApprovalPreview />
+  if (id === 'membership') return <MembershipPreview />
+  return <HrPreview />
 }
 
-/** 예시 화면의 창틀. */
-function MiniFrame({ title, children }) {
+function HrPreview() {
+  const rows = [
+    ['1', '000103', '박도윤', '인사팀'],
+    ['2', '000104', '최지우', '인사팀'],
+    ['3', '000105', '정하준', '재무팀'],
+  ]
   return (
-    <div aria-hidden="true" className="overflow-hidden rounded-2xl border border-line bg-white">
-      <div className="border-b border-line bg-label px-4 py-2.5 text-[12px] font-medium text-tool">{title}</div>
-      <div className="p-4">{children}</div>
-    </div>
-  )
-}
-
-/** 예시 표. */
-function MiniTable({ headers, rows }) {
-  return (
-    <div className="overflow-hidden rounded-lg border border-line text-[12px]">
-      <div className="grid grid-cols-3 bg-label px-3 py-2 font-medium text-tool">
-        {headers.map((header) => <span key={header} className="min-w-0 truncate">{header}</span>)}
+    <SiteFrame activeMenu="인사관리" sectionKey="hr" activeItem="인사정보">
+      <ScreenTitle title="인사정보" path={['인사관리', '인사정보관리', '인사정보']} />
+      <div className="m-2.5 overflow-hidden rounded border border-line text-[10px]">
+        <table className="w-full border-collapse">
+          <thead>
+            <tr className="bg-[#f3f5f9] font-semibold text-tool">
+              <th className="w-10 px-2 py-1 text-center">순번</th>
+              <th className="w-16 px-2 py-1 text-center">사번</th>
+              <th className="w-14 px-2 py-1 text-center">성명</th>
+              <th className="px-2 py-1 text-left">부서</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row[1]} className="border-t border-line">
+                <td className="px-2 py-1 text-center">{row[0]}</td>
+                <td className="px-2 py-1 text-center">{row[1]}</td>
+                <td className="px-2 py-1 text-center">{row[2]}</td>
+                <td className="px-2 py-1">{row[3]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-      {rows.map((row) => (
-        <div key={row.join('-')} className="grid grid-cols-3 border-t border-line px-3 py-2 text-ink">
-          {row.map((cell, index) => <span key={`${cell}-${index}`} className="min-w-0 truncate">{cell}</span>)}
+    </SiteFrame>
+  )
+}
+
+function PayrollPreview() {
+  const rows = [
+    ['이준서', '개발팀', '3,240,000', '미발송', 'bg-label text-tool'],
+    ['김하늘', '인사팀', '2,980,000', '열람', 'bg-emerald-50 text-emerald-700'],
+  ]
+  return (
+    <SiteFrame activeMenu="급여관리" sectionKey="payroll" activeItem="급여 명세서">
+      <ScreenTitle title="급여 명세서" path={['급여', '급여 명세서']} />
+      <div className="m-2.5 overflow-hidden rounded border border-line text-[10px]">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] bg-[#f3f5f9] px-2 py-1 font-semibold text-tool">
+          <span>이름</span><span>부서</span><span className="px-2 text-right">실지급</span><span>상태</span>
         </div>
-      ))}
-    </div>
+        {rows.map(([name, team, pay, status, tone]) => (
+          <div key={name} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] items-center border-t border-line px-2 py-1">
+            <span className="truncate">{name}</span>
+            <span className="truncate">{team}</span>
+            <span className="px-2 text-right tabular-nums">{pay}</span>
+            <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-medium ${tone}`}>{status}</span>
+          </div>
+        ))}
+      </div>
+    </SiteFrame>
+  )
+}
+
+function AttendancePreview() {
+  const days = [
+    ['14', '정상', 'bg-emerald-100 text-emerald-700', '09:00~18:00'],
+    ['15', '지각', 'bg-amber-100 text-amber-700', '09:18~18:00'],
+    ['16', '휴가', 'bg-sky-100 text-sky-700', '연차'],
+    ['17', '휴일', 'bg-slate-200 text-slate-700', '공휴일'],
+  ]
+  return (
+    <SiteFrame activeMenu="근태관리" sectionKey="attendance" activeItem="내 근태 달력">
+      <div className="px-2.5 pt-2">
+        <p className="text-[13px] font-bold">내 근태</p>
+        <p className="text-[9px] text-tool">오늘 출퇴근을 등록하고, 한 달 기록을 확인합니다.</p>
+      </div>
+      <div className="mx-2.5 mt-2 flex flex-wrap items-center gap-1.5 rounded border border-line px-2 py-1.5 text-[10px]">
+        <b>오늘</b>
+        <span>출근 <b>09:02</b></span>
+        <span>퇴근 <b>-</b></span>
+        <span className="rounded bg-emerald-100 px-1 py-0.5 text-[9px] text-emerald-700">정상</span>
+        <span className="ml-auto rounded bg-brand px-2 py-0.5 text-[9px] text-white">퇴근</span>
+      </div>
+      <div className="m-2.5 grid grid-cols-4 gap-1">
+        {days.map(([date, status, tone, time]) => (
+          <div key={date} className="rounded border border-line p-1">
+            <p className="text-[10px] font-semibold">{date}</p>
+            <p className={`mt-0.5 w-fit rounded px-1 text-[9px] ${tone}`}>{status}</p>
+            <p className="mt-0.5 truncate text-[8px] text-tool">{time}</p>
+          </div>
+        ))}
+      </div>
+    </SiteFrame>
+  )
+}
+
+function ApprovalPreview() {
+  return (
+    <SiteFrame activeMenu="전자결재" sectionKey="approvals" activeItem="새 결재 작성">
+      <div className="px-2.5 pt-2">
+        <p className="text-[13px] font-semibold">새 결재 작성</p>
+        <p className="text-[9px] text-tool">양식을 고르고 입력 항목과 결재선을 지정합니다.</p>
+      </div>
+      <div className="m-2.5 grid gap-1.5 rounded border border-brand/30 bg-brand/5 p-2">
+        <p className="text-[10px] font-semibold">AI 기안 도우미</p>
+        <p className="rounded border border-line bg-white px-2 py-1.5 text-[10px] leading-4 text-tool">예: 이번 주 금요일이랑 다음 주 월요일 연차 쓸래, 가족 행사야</p>
+        <p className="text-[9px] leading-4 text-tool">선택한 「휴가 신청서」 양식에 맞춰 입력란을 채워요. 상신 전에 직접 확인하세요.</p>
+        <p className="w-fit rounded bg-brand px-2 py-1 text-[9px] font-semibold text-white">AI로 작성</p>
+      </div>
+      <div className="mx-2.5 mb-2.5 grid gap-1 text-[10px]">
+        <p className="font-semibold">결재 양식 *</p>
+        <p className="rounded border border-line px-2 py-1">휴가 신청서 (VAC)</p>
+        <p className="font-semibold">제목 *</p>
+        <p className="rounded border border-line px-2 py-1 text-tool">결재 문서 제목을 입력하세요</p>
+      </div>
+    </SiteFrame>
+  )
+}
+
+function MembershipPreview() {
+  const rows = [
+    ['kim@company.com', '김하늘', '관리자 · 결재-운영'],
+    ['lee@company.com', '이준서', '급여-초안 · 직원'],
+    ['choi@company.com', '최서연', '근태-관리 · 결재-열람'],
+  ]
+  return (
+    <SiteFrame activeMenu="멤버십" sectionKey="membership" activeItem="역할 배정">
+      <ScreenTitle title="역할 배정" path={['멤버십', '역할 배정']} action={<span className="rounded-[3px] bg-brand px-1.5 py-0.5 text-[9px] font-semibold text-white">조회</span>} />
+      <div className="mx-2.5 mt-2 flex border-y border-t-ink/70 border-b-line text-[10px]">
+        <span className="flex w-10 items-center justify-center border-r border-line bg-label font-bold">검색</span>
+        <span className="px-2 py-1 text-tool">가입자id 또는 직원 이름</span>
+      </div>
+      <div className="mx-2.5 mt-2 flex items-end">
+        <p className="text-[12px] font-extrabold">가입자 목록</p>
+        <span className="ml-1 rounded-full bg-orange-50 px-1.5 text-[9px] font-bold text-orange-500">3건</span>
+      </div>
+      <div className="mx-2.5 mt-1 mb-2.5 overflow-hidden rounded border border-line text-[10px]">
+        <div className="grid grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1fr)] bg-[#f3f5f9] px-1.5 py-1 text-center font-semibold text-tool">
+          <span>가입자id</span><span>직원</span><span>역할</span>
+        </div>
+        {rows.map(([email, name, roles]) => (
+          <div key={email} className="grid grid-cols-[minmax(0,1.2fr)_auto_minmax(0,1fr)] items-center border-t border-line px-1.5 py-1">
+            <span className="truncate">{email}</span>
+            <span className="px-1">{name}</span>
+            <span className="truncate text-brand">{roles}</span>
+          </div>
+        ))}
+      </div>
+    </SiteFrame>
   )
 }
 
@@ -475,24 +640,73 @@ function LinkySection() {
           <p className="text-sm font-semibold text-check">AI 링키</p>
           <h2 className="mt-3 text-2xl font-extrabold sm:text-3xl">지금 하는 일에 답합니다</h2>
           <p className="mt-4 text-base leading-7 text-white/75">
-            링키는 급여, 근태, 결재에 대한 질문을 받습니다. 명세서, 남은 연차, 결재할 문서를 물어보세요.
+            링키는 인사, 급여, 근태, 결재와 역할에 답합니다. 명세서 위치와 휴가 신청서 초안을 물어보세요.
           </p>
           <ul className="mt-6 grid gap-3 text-sm leading-6 text-white/85">
+            <li>인사는 직원 정보</li>
             <li>급여는 명세서와 실수령</li>
-            <li>근태는 연차와 출퇴근 기록</li>
-            <li>결재는 작성 화면과 신청 방법</li>
+            <li>근태는 출퇴근 기록</li>
+            <li>결재는 작성 화면으로 이동</li>
+            <li>역할은 누가 무엇을 할 수 있는지</li>
           </ul>
         </div>
         <div className="rounded-2xl bg-white p-4 text-ink shadow-lg sm:p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-bold text-brand">링키</p>
+          <div className="flex items-center gap-2">
+            <span className="text-brand">
+              <Icon name="sparkle" className="h-5 w-5" />
+            </span>
+            <p className="mr-auto text-base font-semibold">링키</p>
             <p className="text-xs text-tool">대화 예시</p>
           </div>
           <div className="mt-4 grid gap-3">
-            <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-md bg-brand px-3 py-2 text-sm leading-6 text-white">{sample.q}</p>
-            <p className="w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-label px-3 py-2 text-sm leading-6 text-ink">{sample.a}</p>
+            <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-md bg-label px-3 py-2 text-sm leading-6">{sample.q}</p>
+            <div className="flex gap-2">
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand/5 text-brand">
+                <Icon name="sparkle" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm leading-6">{sample.a}</p>
+                {sample.rows && (
+                  <div className="mt-3 overflow-hidden rounded-xl border border-line">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead className="bg-label">
+                        <tr>
+                          <th className="border-b border-line px-2 py-1.5 font-medium whitespace-nowrap">항목</th>
+                          <th className="border-b border-line px-2 py-1.5 font-medium">내용</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sample.rows.map(([label, value]) => (
+                          <tr key={label} className="border-b border-line last:border-0">
+                            <td className="whitespace-nowrap px-2 py-1.5">{label}</td>
+                            <td className="px-2 py-1.5">{value}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {sample.shortcut && (
+                  <p className="mt-3 flex w-fit max-w-full items-center gap-2 rounded-full border border-line px-3 py-1.5 text-sm text-brand">
+                    {sample.shortcut} 화면으로
+                    <Icon name="arrow" className="h-4 w-4 shrink-0" />
+                  </p>
+                )}
+                <div className="mt-1 flex items-center text-tool" aria-hidden="true">
+                  <span title="좋아요" className="flex h-8 w-8 items-center justify-center"><Icon name="like" /></span>
+                  <span title="싫어요" className="flex h-8 w-8 items-center justify-center"><Icon name="dislike" /></span>
+                  <span title="답변 복사" className="flex h-8 w-8 items-center justify-center"><Icon name="copy" /></span>
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="예시 질문">
+          <div className="mt-4 rounded-3xl border border-line px-3 py-2 shadow-sm">
+            <p className="text-sm text-tool">링키에게 물어보세요</p>
+            <div className="mt-2 flex justify-end">
+              <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-sm text-white">↑</span>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="예시 질문">
             {SAMPLES.map((item, itemIndex) => {
               const active = itemIndex === index
               return (
@@ -502,7 +716,7 @@ function LinkySection() {
                   aria-pressed={active}
                   onClick={() => setIndex(itemIndex)}
                   className={`rounded-full border px-3 py-1.5 text-left text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                    active ? 'border-brand bg-brand/10 font-semibold text-brand' : 'border-line text-ink hover:bg-label'
+                    active ? 'border-brand bg-brand/10 font-semibold text-brand' : 'border-line text-brand hover:bg-brand/5'
                   }`}
                 >
                   {item.q}
@@ -579,8 +793,7 @@ function Landing() {
               SaaS 플랫폼
             </h1>
             <p className="mt-5 max-w-xl text-base leading-7 text-tool sm:text-lg">
-              인사, 급여, 근태, 전자결재 서비스가 있는 그룹웨어 플랫폼입니다.
-              링키는 오케스트레이터 에이전트로 자연어 질문을 알맞은 에이전트에 연결하고, "연차 신청 어디야?", "급여 명세서 보여줘"처럼 말하면 해당 메뉴나 화면으로 바로 이동하거나 데이터를 조회할 수 있습니다. 메뉴가 많고 구조가 깊어서 찾기 어려운 문제를 자연어 기반으로 해결하고, 필요하면 데이터 조회나 결재 문서 초안 작성까지 이어서 처리할 수 있습니다.
+              회사 단위로 인사, 급여, 근태, 전자결재를 씁니다. 링키에게 급여명세서, 결재 작성을 말하면 해당 화면으로 안내하거나 조회 결과를 보여 줍니다. 휴가 신청서는 채팅에서 초안을 만들고, 상신은 작성 화면에서 합니다.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <StartActions session={session} />

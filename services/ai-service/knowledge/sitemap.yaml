@@ -90,7 +90,7 @@ entries:
     breadcrumb: 근태 관리 > 관리 > 휴일 관리
     synonyms: [회사 휴일, 공휴일 목록, 공휴일, 휴일 추가, 휴일 등록]
     tasks: [연도별 휴일 조회와 회사 휴일 등록]
-    permissions: []
+    permissions: ["attendance:saveHolidays"]
 
   # pages/approval/ApprovalLayout.jsx. 휴가 신청 위치는 attendance/LeavePage.jsx 안내를 따른다.
   - title: 결재함
@@ -173,7 +173,7 @@ entries:
     breadcrumb: 인사관리 > 조직관리 > 조직도
     synonyms: [조직 구조, 부서 구조, 조직개편, 부서장 지정]
     tasks: [부서 상하 구조와 부서장 조회, 조직개편 개정판 작성·확정]
-    permissions: ["hr:listOrgCharts"]
+    permissions: ["hr:saveOrgCharts", "hr:saveOrgChartItems", "hr:copyOrgChart", "hr:confirmOrgChart", "hr:cancelOrgChartConfirmation"]
   - title: 인사정보
     path: /hr/employees
     breadcrumb: 인사관리 > 인사정보관리 > 인사정보
