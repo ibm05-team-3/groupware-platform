@@ -7,7 +7,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-/** 본사 토큰 전용 화면의 공통 기준표 변경을 RuleAdminService에 전달한다. */
+/** 본사 토큰 전용 화면의 공통 기준 변경을 각 서비스에 전달한다. 조회는 고객사와 같은 주소를 쓴다. */
 @RestController
 @RequestMapping("/platform/payroll")
 @PreAuthorize("@perm.has('payroll:manageTaxTables')")
