@@ -96,7 +96,6 @@ export const MENU_SECTIONS = [
     to: '/attendance',
     label: '근태관리',
     groups: [
-      { label: '홈', items: [{ to: '/attendance/dashboard', label: '대시보드', permissions: ['attendance:getDashboard'] }] },
       {
         label: '내 근태',
         items: [

@@ -1,5 +1,7 @@
 /** 대시보드 데이터. 모두 각 서비스에 이미 있는 API만 쓴다 (명세서 원칙 1). */
 import { useEffect, useState } from 'react'
+import { allows } from '../../menuAccess'
+import { useSessionPermissions } from '../../sessionPermissions'
 import { HOLIDAY_TYPES, STATUS, fetchHolidays, fetchLeaveBalance, fetchMyMonth } from '../attendance/attendanceApi'
 import { labels as RUN_STEP } from '../../payroll/format'
 
@@ -14,7 +16,7 @@ export const md = (s) => `${+s.slice(5, 7)}/${+s.slice(8, 10)} ${'일월화수�
 export const hm = (m) => `${Math.floor(m / 60)}시간 ${m % 60}분`
 const DONE = { APPROVED: '승인', REJECTED: '반려', WITHDRAWN: '회수' }
 
-async function load() {
+async function load(perms) {
   const now = new Date()
   const today = ymd(now)
   const mon = new Date(now)
@@ -22,16 +24,20 @@ async function load() {
   const months = [...new Set([ymd(mon).slice(0, 7), today.slice(0, 7)])]
   const y = now.getFullYear()
 
-  const perms = (await safe(get('/user-service/user/permissions')))?.permissions ?? []
-  const has = (p) => perms.includes(p)
+  const has = (p) => allows(perms, p)
+  const calendar = has('attendance:getMyCalendar')
+  const myLeave = has('attendance:getMyLeave')
+  const company = has('attendance:getDashboard')
+  const holidays = has('attendance:listHolidays')
+  const approval = has('hr:getMyEmployee')
   const [days, leave, leavesToday, hol, dash, inbox, drafts, pay, slips] = await Promise.all([
-    safe(Promise.all(months.map(fetchMyMonth)).then((a) => a.flat())),
-    safe(fetchLeaveBalance()),
-    safe(get(`${A}/leaves/today`)),
-    safe(Promise.all([y, y + 1].map(fetchHolidays)).then((a) => a.flat())),
-    has('attendance:getDashboard') ? safe(get(`${A}/dashboard/today`)) : null,
-    has('hr:getMyEmployee') ? safe(get('/approval-service/approval/documents?box=PENDING&size=5')) : null,
-    has('hr:getMyEmployee') ? safe(get('/approval-service/approval/documents?box=DRAFT&size=20')) : null,
+    calendar ? safe(Promise.all(months.map(fetchMyMonth)).then((a) => a.flat())) : null,
+    myLeave ? safe(fetchLeaveBalance()) : null,
+    myLeave || company ? safe(get(`${A}/leaves/today`)) : null,
+    holidays ? safe(Promise.all([y, y + 1].map(fetchHolidays)).then((a) => a.flat())) : null,
+    company ? safe(get(`${A}/dashboard/today`)) : null,
+    approval ? safe(get('/approval-service/approval/documents?box=PENDING&size=5')) : null,
+    approval ? safe(get('/approval-service/approval/documents?box=DRAFT&size=20')) : null,
     has('payroll:getDashboard') ? safe(get(`/payroll-service/payroll/dashboard?month=${today.slice(0, 7)}`)) : null,
     has('payroll:getMyPayslips') ? safe(get(`/payroll-service/payroll/my-payslips?year=${y}`)) : null,
   ])
@@ -77,10 +83,16 @@ async function load() {
   }
 }
 
-/** [data, reload]. data 는 처음 한 번만 null, reload 중에는 이전 값을 유지 */
+/** [data, reload]. 권한이 오기 전에는 null. reload 중에는 이전 값을 유지한다. */
 export function useDashboard() {
+  const { ready, permissions } = useSessionPermissions()
   const [data, setData] = useState(null)
   const [tick, setTick] = useState(0)
-  useEffect(() => { load().then(setData) }, [tick])
-  return [data, () => setTick((t) => t + 1)]
+  useEffect(() => {
+    if (!ready) return undefined
+    let cancel = false
+    load(permissions).then((next) => { if (!cancel) setData(next) })
+    return () => { cancel = true }
+  }, [tick, ready, permissions])
+  return [ready ? data : null, () => setTick((t) => t + 1)]
 }

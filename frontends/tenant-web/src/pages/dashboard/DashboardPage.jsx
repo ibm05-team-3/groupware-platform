@@ -1,6 +1,7 @@
-/** 메인 대시보드 (시안 4). 위젯마다 권한이 있을 때만 보인다. 근태는 실제 API, 결재·급여는 아직 목업 (dashboardApi.js). */
+/** 메인 대시보드. 카드는 그 데이터를 읽는 권한이 있을 때만 그린다. */
 import { useState } from 'react'
 import { STATUS as ATT, clockIn, clockOut } from '../attendance/attendanceApi'
+import { dashboardCards, hasDashboardCards } from './dashboardCards'
 import { hm, md, useDashboard } from './dashboardApi'
 
 const card = 'rounded-lg border border-line bg-white p-4'
@@ -66,31 +67,33 @@ function DeptBars({ departments }) {
   )
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({ embedded = false }) {
   const [data, reload] = useDashboard()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   if (!data) return <p className="p-6 text-sm text-tool">불러오는 중…</p>
   const { now, perms, clock, leave, leavesToday, holidays, today, pendingCount, pending, mine, payroll, payslip, activity } = data
-  const has = (p) => perms.includes(p)
-  const admin = has('attendance:getDashboard') && today
+  const cards = dashboardCards(perms, data)
+  if (!hasDashboardCards(cards)) return null
   const punch = async () => {
     setBusy(true); setErr('')
     try { await (clock.clockInAt ? clockOut() : clockIn()); reload() } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
-  const approval = has('hr:getMyEmployee')
-  const pay = has('payroll:getDashboard') && payroll
+  const canPunch = !clock.clockInAt ? cards.punchIn : !clock.clockOutAt && cards.punchOut
   const kpis = [
-    admin && ['오늘 출근', `${today.presentCount} / ${today.targetCount}명`, `지각 ${today.lateCount} · 미출근 ${today.notInCount}`],
-    admin && ['오늘 휴가', `${today.onLeaveCount}명`],
-    admin && ['재직 인원', `${today.headcount}명`],
-    pay && [`${payroll.month}월 급여 정산`, payroll.currentRun?.status ?? '정산 없음', `미배정 ${payroll.todo.unassigned ?? 0}명 · 정보 누락 ${payroll.todo.missingInfo ?? 0}명`],
+    cards.attendanceKpi && ['오늘 출근', `${today.presentCount} / ${today.targetCount}명`, `지각 ${today.lateCount} · 미출근 ${today.notInCount}`],
+    cards.attendanceKpi && ['오늘 휴가', `${today.onLeaveCount}명`],
+    cards.attendanceKpi && ['재직 인원', `${today.headcount}명`],
+    cards.payrollKpi && [`${payroll.month}월 급여 정산`, payroll.currentRun?.status ?? '정산 없음', `미배정 ${payroll.todo.unassigned ?? 0}명 · 정보 누락 ${payroll.todo.missingInfo ?? 0}명`],
   ].filter(Boolean)
+  const main = cards.todo || cards.attendanceToday || cards.activity
+  const side = cards.clock || cards.leave || cards.away || cards.holidays || cards.payslip
+  const Heading = embedded ? 'h2' : 'h1'
 
   return (
-    <div className="mx-auto w-full max-w-[1340px] space-y-4 p-6">
+    <div className={`mx-auto w-full max-w-[1340px] space-y-4 ${embedded ? 'px-5 pb-6' : 'p-6'}`}>
       <div className="flex items-start justify-between">
-        <div><h1 className="text-xl font-bold">오늘의 업무</h1><p className="text-sm text-tool">{now.toLocaleDateString('ko-KR', { dateStyle: 'full' })}</p></div>
+        <div><Heading className="text-xl font-bold">오늘의 업무</Heading><p className="text-sm text-tool">{now.toLocaleDateString('ko-KR', { dateStyle: 'full' })}</p></div>
       </div>
 
       {kpis.length > 0 && (
@@ -99,11 +102,12 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-[1fr_320px] items-start gap-4">
-        <div className="space-y-4">
-          {(approval || pay) && (
+      {(main || side) && (
+      <div className={main && side ? 'grid grid-cols-[1fr_320px] items-start gap-4' : ''}>
+        {main && <div className="space-y-4">
+          {cards.todo && (
             <Card title="내 할 일">
-              {approval && <>
+              {cards.approval && <>
                 <h3 className="text-xs text-tool">결재할 문서 {pendingCount}건</h3>{pending.length === 0 && <p className="mb-3 text-sm text-tool">결재할 문서가 없어요</p>}
                 <ul className="mb-3">{pending.map((d) => <Row key={d.id} title={d.title} sub={`${d.drafterName} 기안 · ${d.submitted} 상신`}>
                   <span className={`${tag} ${d.days ? 'border-red-500 text-red-600' : 'border-line text-tool'}`}>{d.days ? `${d.days}일` : '오늘'}</span>
@@ -113,7 +117,7 @@ export default function DashboardPage() {
                   <span className={`${tag} ${STATUS[d.status]?.[1] ?? 'border-line'}`}>{STATUS[d.status]?.[0] ?? d.status}</span>
                   <a href={`/approvals/documents/${d.id}`} className={`${btn} border border-brand text-brand`}>보기</a></Row>)}</ul>
               </>}
-              {pay && <>
+              {cards.payrollKpi && <>
                 <h3 className="text-xs text-tool">급여</h3>
                 <ul>{payroll.currentRun
                   ? <Row title={`${now.getFullYear()}-${payroll.month} 정기 급여 정산 · ${payroll.currentRun.status}`} sub={`미배정 ${payroll.todo.unassigned ?? 0}명 · 정보 누락 ${payroll.todo.missingInfo ?? 0}명`}>
@@ -125,7 +129,7 @@ export default function DashboardPage() {
             </Card>
           )}
 
-          {admin && (
+          {cards.attendanceToday && (
             <Card title="오늘 근태 현황">
               <div className="grid grid-cols-2 gap-4">
                 <div className={card}><h3 className="text-sm font-semibold">최근 7일 출근</h3><p className="mb-1 text-xs text-tool"><span className="text-brand">■ 출근</span> · <span className="text-check">┅ 출근 대상</span> · 회색 = 휴일</p><DailyChart daily={today.daily} /></div>
@@ -134,51 +138,58 @@ export default function DashboardPage() {
             </Card>
           )}
 
+          {cards.activity && (
           <Card title="내 최근 활동">
-            {activity.length === 0 && <p className="text-sm text-tool">최근 활동이 없어요</p>}
-            <ul>{activity.filter(([, kind]) => approval || kind === '근태').map(([at, kind, text]) => (
-              <li key={at} className="flex gap-4 border-t border-line py-2 text-sm"><span className="w-24 text-tool">{at}</span><span className={tag}>{kind}</span><span>{text}</span></li>
+            {activity.filter(([, kind]) => (kind === '근태' && cards.attendanceActivity) || (kind === '결재' && cards.approval)).length === 0 && <p className="text-sm text-tool">최근 활동이 없어요</p>}
+            <ul>{activity.filter(([, kind]) => (kind === '근태' && cards.attendanceActivity) || (kind === '결재' && cards.approval)).map(([at, kind, text]) => (
+              <li key={`${at}-${kind}-${text}`} className="flex gap-4 border-t border-line py-2 text-sm"><span className="w-24 text-tool">{at}</span><span className={tag}>{kind}</span><span>{text}</span></li>
             ))}</ul>
           </Card>
-        </div>
+          )}
+        </div>}
 
-        <aside className="space-y-4">
+        {side && <aside className={`space-y-4 ${main ? '' : 'max-w-[320px]'}`}>
+          {cards.clock && (
           <Card title="출퇴근" right={clock.status && <span className={`${tag} border-brand text-brand`}>{ATT[clock.status]?.[0] ?? clock.status}</span>}>
             <p className="mb-3"><b>{!clock.clockInAt ? '출근 전' : clock.clockOutAt ? '퇴근 처리됨' : '근무 중'}</b> <span className="text-sm text-tool">
               {clock.clockInAt && `${clock.clockInAt} 출근`}{clock.clockOutAt && ` · ${clock.clockOutAt} 퇴근`}{clock.workedMinutes != null && ` · ${hm(clock.workedMinutes)} 근무`}</span></p>
-            <button type="button" disabled={!!clock.clockOutAt || busy} onClick={punch} className={`${btn} w-full py-2.5 ${clock.clockOutAt ? 'border border-line text-tool' : 'bg-brand text-white'}`}>{!clock.clockInAt ? '출근하기' : clock.clockOutAt ? '퇴근 완료' : '퇴근하기'}</button>
+            {(canPunch || clock.clockOutAt) && <button type="button" disabled={!canPunch || busy} onClick={punch} className={`${btn} w-full py-2.5 ${clock.clockOutAt ? 'border border-line text-tool' : 'bg-brand text-white'}`}>{!clock.clockInAt ? '출근하기' : clock.clockOutAt ? '퇴근 완료' : '퇴근하기'}</button>}
             {err && <p className="mt-2 text-xs text-red-600">{err}</p>}
             <p className="mt-3 text-xs text-tool">이번 주 누적 {hm(clock.weekMinutes)} / 40시간</p>
             <div className="mt-1 h-1.5 rounded bg-label"><div className="h-full rounded bg-brand" style={{ width: `${Math.min(100, (clock.weekMinutes / 2400) * 100)}%` }} /></div>
           </Card>
+          )}
 
-          {leave && <Card title="내 연차" right={<a href="/attendance/leaves" className="text-sm text-brand">내역</a>}>
+          {cards.leave && <Card title="내 연차" right={<a href="/attendance/leaves" className="text-sm text-brand">내역</a>}>
             <p className="text-xs text-tool">잔여 연차</p><p><b className="text-2xl">{leave.remain}</b>일</p><p className="text-xs text-tool">사용 {leave.granted - leave.remain}일 · 총 {leave.granted}일</p>
             <div className="my-3 h-1.5 rounded bg-label"><div className="h-full rounded bg-brand" style={{ width: `${leave.granted ? (leave.remain / leave.granted) * 100 : 0}%` }} /></div>
             <a href="/approvals/new" className={`${btn} block bg-brand text-center text-white`}>연차 신청서 작성</a>
           </Card>}
 
-          {leavesToday && <Card title="오늘 자리에 없는 사람" right={<span className={`${tag} border-line`}>휴가 {leavesToday.count}명</span>}>
+          {cards.away && <Card title="오늘 자리에 없는 사람" right={<span className={`${tag} border-line`}>휴가 {leavesToday.count}명</span>}>
             {leavesToday.count === 0 ? <p className="text-sm text-tool">오늘 휴가 중인 사람이 없어요</p>
               : leavesToday.people ? <ul>{leavesToday.people.slice(0, 5).map((p) => <li key={p.empId} className="flex justify-between border-t border-line py-2 text-sm"><span>{p.name}</span><span>{p.leaveType}</span></li>)}
                 {leavesToday.count > 5 && <li className="pt-2 text-sm text-tool">외 {leavesToday.count - 5}명</li>}</ul>
               : <p className="text-sm text-tool">오늘 휴가 중인 동료가 {leavesToday.count}명 있어요</p>}
           </Card>}
 
+          {cards.holidays && (
           <Card title="다가오는 일정" right={<span className="text-xs text-tool">휴일</span>}>
             {holidays.length === 0 && <p className="text-sm text-tool">등록된 휴일이 없어요</p>}
             <ul>{holidays.map((h) => <li key={h.date} className="flex items-center gap-4 border-t border-line py-2 text-sm"><span className="w-16 text-tool">{h.date}</span><span className="flex-1">{h.name}</span><span className={`${tag} border-line`}>{h.type}</span></li>)}</ul>
           </Card>
+          )}
 
-          {has('payroll:getMyPayslips') && payslip && (
+          {cards.payslip && (
             <Card title="내 급여명세서">
               <ul><Row title={payslip.title} sub={`${payslip.payDate} 지급`}>
                 {payslip.isNew && <span className={`${tag} border-red-500 text-red-600`}>미열람</span>}
                 <a href={`/payroll/my-payslips/${payslip.id}`} className={`${btn} border border-brand text-brand`}>열람</a></Row></ul>
             </Card>
           )}
-        </aside>
+        </aside>}
       </div>
+      )}
     </div>
   )
 }

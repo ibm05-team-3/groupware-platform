@@ -49,7 +49,8 @@ describe('visible menus', () => {
     ])
     assert.deepEqual(groups.map((group) => group.label), ['급여'])
     assert.equal(firstVisiblePath(['payroll:getMyPayslips'], 'payroll'), '/payroll/my-payslips')
-    assert.equal(firstVisiblePath(['attendance:getDashboard'], 'attendance'), '/attendance/dashboard')
+    assert.equal(firstVisiblePath(['attendance:getDashboard'], 'attendance'), '')
+    assert.equal(firstVisiblePath(['attendance:getDashboard', 'attendance:getMyCalendar'], 'attendance'), '/attendance/me')
     assert.equal(firstVisiblePath([], 'hr'), '')
   })
 
