@@ -17,7 +17,7 @@
 
 화면은 두 개입니다. `user.example.com`과 `<slug>.user.example.com`은 tenant-web입니다. `admin.example.com`은 platform-web입니다. API는 `api.example.com`입니다.
 
-6장에서 이 서버에 Argo CD와 프로젝트를 올립니다. Sync는 그 Argo CD가 이 클러스터에 수행합니다. Secret 값과 이미지 빌드 순서는 [배포 가이드](배포-가이드.md)에 있습니다.
+6장에서 이 서버에 Argo CD와 프로젝트를 올립니다. Sync는 그 Argo CD가 이 클러스터에 수행합니다. Secret 값과 이미지 빌드 순서는 [배포 가이드](배포-가이드.md)에 있습니다. 배포 가이드를 마친 뒤 이 문서에서 계속합니다. 11장부터는 S3, RDS, ECR, EKS, Ingress 로드밸런서, Route 53입니다. 개발 PC의 Postgres는 `compose.yaml`의 `groupware-postgres` 컨테이너를 그대로 씁니다.
 
 ## 비용
 
@@ -33,7 +33,7 @@
 
 DNS 관리툴의 A 레코드와 안전잠금은 도메인 등록에 포함된 기능이라 따로 나오지 않습니다.
 
-보안 그룹, k3s, Ingress 컨트롤러는 AWS 요금이 없습니다.
+보안 그룹, k3s, Ingress 컨트롤러는 AWS 요금이 없습니다. 11장 이후의 S3, RDS, ECR, EKS, 네트워크 로드밸런서, Route 53 호스팅 영역은 따로 청구될 수 있습니다.
 
 ## 요금을 멈출 때
 
@@ -176,7 +176,7 @@ curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 |
 
 NGINX Ingress Controller는 4장의 서버에 둡니다. `ingress.yaml`은 nginx 설정을 사용합니다. 이 절의 명령은 3장에서 연 SSH 창에서 칩니다.
 
-컨트롤러는 인스턴스의 80번과 443번 포트에서 요청을 받아야 합니다. 클라우드 로드밸런서용 설치는 인스턴스 IP와 다른 호스트 이름을 만들므로, 이 가이드에서는 그 방식을 쓰지 않습니다.
+이 장의 명령은 인스턴스의 80번과 443번에 컨트롤러를 직접 붙입니다. 네트워크 로드밸런서와 Route 53 별칭으로 연결하는 절차는 15장과 16장입니다.
 
 아래 명령은 Helm으로 NGINX Ingress Controller를 설치하는 작업입니다. 컨트롤러가 인스턴스 네트워크에서 80번과 443번을 직접 엽니다.
 
@@ -442,3 +442,198 @@ nslookup api.example.com
 고객사 주소는 `https://<slug>.user.example.com`입니다. `<slug>`는 테넌트의 slug입니다. 8장을 끝내면 `user`, `admin`, `api`의 HTTPS가 열리고, 9장을 끝내면 고객사 주소의 HTTPS가 열립니다.
 
 구매한 도메인으로 맞출 파일은 문서 앞의 목록과 같습니다. 이름을 바꾼 뒤 이미지를 다시 빌드하고 Sync합니다.
+
+## 11. S3
+
+직원 사진과 결재 첨부는 버킷 하나를 같이 씁니다. 객체 키는 서버가 만듭니다.
+
+| 용도 | 키 |
+|---|---|
+| 직원 사진 | `{테넌트 UUID}/profile/{UUID}.{확장자}` |
+| 결재 첨부 | `{테넌트 UUID}/approvals/{문서 ID}/{UUID}{확장자}` |
+
+S3 콘솔에서 버킷을 만듭니다. 리전은 서울이고, 퍼블릭 액세스는 모두 차단합니다. 버킷 이름은 `groupware-app.yaml`의 `S3_BUCKET`에 넣습니다.
+
+IAM 사용자를 만들고 액세스 키를 발급합니다. 권한은 그 버킷만 다룹니다. `버킷이름`은 방금 만든 이름으로 바꿉니다.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::버킷이름"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::버킷이름/*"
+    }
+  ]
+}
+```
+
+`groupware-app.yaml`에 넣습니다. AWS S3이면 `S3_ENDPOINT`는 비웁니다.
+
+| 키 | 값 |
+|---|---|
+| `S3_BUCKET` | 버킷 이름 |
+| `S3_REGION` | `ap-northeast-2` |
+| `S3_ENDPOINT` | 빈 문자열 |
+| `S3_ACCESS_KEY` | 액세스 키 |
+| `S3_SECRET_KEY` | 시크릿 키 |
+
+배포 가이드 2장대로 Secret을 다시 적용하고, `hr-service`와 `approval-service` 파드를 지웁니다. `S3_BUCKET`이 비어 있으면 hr-service는 사진을 파드 디스크에 저장합니다. 파드를 다시 만들면 그 파일은 사라집니다.
+
+## 12. RDS
+
+배포 데이터베이스는 RDS PostgreSQL 17 인스턴스 하나입니다. 그 안에 데이터베이스 6개를 둡니다. 스키마 Job이 데이터베이스와 테이블, `ai_service`의 `vector` 확장을 만듭니다. 콘솔에서 데이터베이스 6개를 미리 만들 필요는 없습니다.
+
+| 데이터베이스 |
+|---|
+| `user_service` |
+| `hr_service` |
+| `attendance_service` |
+| `payroll_service` |
+| `approval_service` |
+| `ai_service` |
+
+RDS 콘솔에서 데이터베이스를 만듭니다.
+
+- 엔진은 PostgreSQL 17입니다.
+- 템플릿은 개발/테스트로 시작해도 됩니다. 서비스 6개가 커넥션 풀을 열므로 인스턴스 클래스는 `db.t3.small` 이상으로 잡습니다.
+- 마스터 사용자 이름은 `groupware-infra.yaml`의 `postgres-user`와 같게 둡니다. 배포 가이드의 기본값은 `postgres`입니다.
+- 마스터 암호는 `postgres-password`와 같게 둡니다.
+- 스토리지는 gp3입니다. 자동 백업은 켜 둡니다.
+- VPC는 EC2 또는 EKS 노드와 같은 VPC입니다. 퍼블릭 액세스는 끄고, 초기 데이터베이스 이름은 기본값 `postgres`로 둡니다.
+- 보안 그룹 인바운드는 5432입니다. 소스는 EC2라면 `groupware-sg`, EKS라면 노드 보안 그룹입니다.
+
+인스턴스가 Available이 되면 엔드포인트 호스트 이름을 복사합니다. 포트는 5432입니다.
+
+`groupware-infra.yaml`을 바꿉니다.
+
+```yaml
+postgres-host: "엔드포인트호스트"
+postgres-user: "postgres"
+postgres-password: "마스터암호"
+postgres-sslmode: "require"
+```
+
+Secret을 다시 적용합니다.
+
+```powershell
+kubectl apply -f k8s\base\platform\groupware-infra.yaml
+```
+
+Argo CD Application의 `spec.source.path`를 `k8s/overlays/aws`로 바꿉니다. 이 overlay는 클러스터 안 Postgres StatefulSet을 만들지 않습니다. 접속은 위의 `postgres-host`만 봅니다.
+
+```powershell
+kubectl apply -f k8s\argocd\application.yaml
+```
+
+`k8s/argocd/application.yaml`을 고친 뒤에 위 명령을 실행합니다. 그다음 배포 가이드 5장대로 Sync합니다. Sync의 Job `groupware-schema`가 RDS에 데이터베이스와 테이블을 만듭니다.
+
+`vector` 생성이 권한 오류로 실패하면, 파라미터 그룹의 `shared_preload_libraries`에 `vector`를 넣고 RDS를 재시작한 뒤 Sync합니다.
+
+로컬 `compose.yaml` 데이터는 RDS로 복사되지 않습니다. 배포 데이터베이스는 스키마 Job이 빈 상태로 만듭니다.
+
+첫 본사 관리자 SQL은 배포 가이드 6장과 같습니다. 접속만 RDS로 합니다. 암호는 프롬프트에 입력합니다.
+
+```powershell
+kubectl run psql --rm -it --restart=Never -n groupware --image=postgres:17.11-alpine -- psql "host=엔드포인트호스트 port=5432 dbname=user_service user=postgres sslmode=require"
+```
+
+## 13. ECR
+
+저장소의 기본 이미지 주소는 `ghcr.io/ibm05-team-3/<서비스>:latest`입니다. GHCR를 계속 써도 배포는 됩니다. ECR로 바꿀 때 이 절을 따릅니다.
+
+ECR에 리포지토리 11개를 만듭니다. 리전은 서울이고, 이름은 서비스 이름과 같습니다.
+
+`eureka-server`, `config-server`, `api-gateway`, `user-service`, `hr-service`, `attendance-service`, `payroll-service`, `approval-service`, `ai-service`, `tenant-web`, `platform-web`
+
+`k8s/base/kustomization.yaml`의 `images.name`과 `.github/workflows/images.yaml`의 레지스트리를 `ghcr.io/ibm05-team-3`에서 `<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com`으로 바꿉니다. 화면 이미지의 `VITE_` build-args는 그대로 둡니다.
+
+EKS 노드 역할에는 `AmazonEC2ContainerRegistryReadOnly`를 붙입니다. 노드가 ECR에서 이미지를 받습니다.
+
+EC2의 k3s에서 ECR을 쓸 때는 노드에 pull Secret이 필요합니다. `aws ecr get-login-password` 토큰은 12시간 뒤에 만료됩니다. 만료되면 파드가 `ImagePullBackOff`가 되므로 Secret을 다시 만듭니다.
+
+```powershell
+aws ecr get-login-password --region ap-northeast-2 | kubectl create secret docker-registry ecr-pull -n groupware --docker-server=<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com --docker-username=AWS --docker-password-stdin
+```
+
+## 14. EKS
+
+EKS 클러스터와 노드 그룹을 서울에 만듭니다. 노드 VPC는 12장 RDS와 같습니다. RDS 보안 그룹은 이 노드 보안 그룹의 5432를 허용합니다.
+
+Postgres를 RDS로 빼도 Elasticsearch와 Kafka는 노드 메모리를 씁니다. 노드 메모리는 1장 EC2 `t3.xlarge`의 16GiB를 기준으로 잡습니다.
+
+kubeconfig를 현재 창에 연결합니다. `<클러스터이름>`은 EKS 이름입니다.
+
+```powershell
+aws eks update-kubeconfig --region ap-northeast-2 --name <클러스터이름>
+```
+
+이후 `kubectl`과 Helm, Argo CD 설치, Secret 적용, Sync는 배포 가이드와 같습니다. Application `path`는 `k8s/overlays/aws`입니다.
+
+인증서 발급은 8장과 9장을 따릅니다. 8장의 HTTP 확인은 15장 로드밸런서의 80번으로 들어옵니다. 9장의 TXT는 16장 Route 53에 만듭니다.
+
+## 15. Ingress 로드밸런서
+
+Ingress 리소스는 `ingress.yaml`과 `ingress-tenant-web.yaml` 그대로입니다. 앞에 인터넷 네트워크 로드밸런서를 둡니다. Route 53 레코드 값은 이 로드밸런서입니다.
+
+### EKS
+
+EKS kubeconfig를 보는 창에서 NGINX Ingress Controller를 설치합니다. 값 파일은 컨트롤러 Service를 `LoadBalancer`로 만들고, AWS에 네트워크 로드밸런서를 요청합니다.
+
+```powershell
+helm upgrade --install ingress-nginx ingress-nginx --repo https://kubernetes.github.io/ingress-nginx --namespace ingress-nginx --create-namespace --values k8s\overlays\aws\ingress-nginx-values.yaml
+```
+
+주소를 확인합니다. `EXTERNAL-IP`에 `elb.ap-northeast-2.amazonaws.com` 호스트가 보이면 로드밸런서가 만들어진 것입니다.
+
+```powershell
+kubectl get svc -n ingress-nginx ingress-nginx-controller
+```
+
+`EXTERNAL-IP`가 `<pending>`이면 클러스터가 AWS 로드밸런서를 만들지 못한 상태입니다. 노드 역할과 서브넷 태그를 확인한 뒤 서비스를 다시 봅니다.
+
+노드 보안 그룹은 이 로드밸런서에서 80번과 443번을 받아야 합니다. Let’s Encrypt의 HTTP 확인도 80번을 씁니다.
+
+### EC2 한 대에 먼저 두는 경우
+
+k3s만 있는 EC2에서는 Service 타입 `LoadBalancer`가 주소를 만들지 않습니다. EC2 콘솔에서 네트워크 로드밸런서를 직접 만듭니다.
+
+- 스킴은 인터넷 경계, VPC와 퍼블릭 서브넷은 `groupware` 인스턴스와 같습니다.
+- 리스너는 TCP 80과 TCP 443입니다.
+- 타깃 유형은 인스턴스입니다. 80번 타깃 그룹과 443번 타깃 그룹에 `groupware` 인스턴스를 넣습니다. 헬스 체크는 TCP입니다.
+- 인스턴스 보안 그룹 `groupware-sg`는 80번과 443번이 이미 열려 있습니다.
+
+NGINX는 5장대로 인스턴스 80번과 443번에 붙어 있습니다. 로드밸런서 타깃이 그 포트입니다.
+
+## 16. Route 53
+
+퍼블릭 호스팅 영역을 만듭니다. 도메인 이름은 `darkhanmarie.site`입니다. 구매한 도메인이 다르면 그 이름으로 바꿉니다. 영역이 만들어지면 `NS` 레코드에 네임서버 4개가 있습니다. 가비아 도메인의 네임서버를 이 4개로 바꿉니다. 바꾼 뒤부터 조회가 Route 53으로 옵니다.
+
+레코드는 A, 별칭은 켜고, 라우팅은 단순입니다. 별칭 대상은 15장에서 만든 네트워크 로드밸런서이고, 리전은 서울입니다. 로드밸런서 주소가 바뀌어도 별칭은 따라갑니다.
+
+| 레코드 이름 | 접속 주소 |
+|---|---|
+| `user` | `user.darkhanmarie.site` |
+| `*.user` | `<슬러그>.user.darkhanmarie.site` |
+| `admin` | `admin.darkhanmarie.site` |
+| `api` | `api.darkhanmarie.site` |
+| `eureka` | `eureka.darkhanmarie.site` |
+| `grafana` | `grafana.darkhanmarie.site` |
+| `prometheus` | `prometheus.darkhanmarie.site` |
+| `rabbitmq` | `rabbitmq.darkhanmarie.site` |
+
+루트 `darkhanmarie.site` 레코드는 만들지 않습니다. 고객사 주소는 `*.user` 하나면 됩니다.
+
+확인은 집 PC에서 합니다. 응답 주소가 로드밸런서이면 됩니다.
+
+```powershell
+nslookup user.darkhanmarie.site 8.8.8.8
+```
+
+고객사 인증서를 발급할 때는 TXT 레코드를 하나 추가합니다. 이름은 `_acme-challenge.user`이고, 값은 certbot이 출력한 문자열입니다. 발급이 끝나면 그 TXT는 지웁니다. 절차의 나머지는 9장입니다.

@@ -85,8 +85,18 @@ spec:
                 secretKeyRef:
                   name: groupware-infra
                   key: postgres-password
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-host
+            - name: POSTGRES_SSLMODE
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-sslmode
             - name: SPRING_DATASOURCE_URL
-              value: jdbc:postgresql://postgres:5432/attendance_service
+              value: jdbc:postgresql://$(POSTGRES_HOST):5432/attendance_service?sslmode=$(POSTGRES_SSLMODE)
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:

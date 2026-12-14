@@ -86,7 +86,15 @@ spec:
                   name: groupware-infra
                   key: rabbitmq-password
             - name: DB_HOST
-              value: postgres
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-host
+            - name: POSTGRES_SSLMODE
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-sslmode
             - name: DB_PORT
               value: "5432"
             - name: DB_NAME
@@ -102,7 +110,7 @@ spec:
                   name: groupware-infra
                   key: postgres-password
             - name: SPRING_DATASOURCE_URL
-              value: jdbc:postgresql://postgres:5432/user_service
+              value: jdbc:postgresql://$(DB_HOST):5432/user_service?sslmode=$(POSTGRES_SSLMODE)
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:
