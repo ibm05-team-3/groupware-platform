@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSessionPermissions } from '../../sessionPermissions'
 import { grantTenantRole, loadRoleAssignments, revokeTenantRole } from './membershipApi.js'
 import Icon from '../../hr/components/Icon'
 import PageHeader, { headerButton } from './PageHeader.jsx'
@@ -186,6 +187,7 @@ function PermissionAssignPage() {
   const [saving, setSaving] = useState(false)
   const [sort, setSort] = useState('added')
   const [direction, setDirection] = useState('asc')
+  const { reload: reloadPermissions } = useSessionPermissions()
 
   useEffect(() => {
     document.title = '역할 배정'
@@ -272,6 +274,7 @@ function PermissionAssignPage() {
     try {
       if (removing) await revokeTenantRole(row.userId, code)
       else await grantTenantRole(row.userId, code)
+      await reloadPermissions()
       setRolesByMember((current) => {
         const currentRoles = current[row.userId] ?? []
         const next = removing

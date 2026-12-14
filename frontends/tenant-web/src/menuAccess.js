@@ -20,6 +20,13 @@ export function canSeeMenu(permissions, required) {
 }
 
 const EMPLOYEE = ['hr:getMyEmployee']
+const ORG_CHART_EDIT = [
+  'hr:saveOrgCharts',
+  'hr:saveOrgChartItems',
+  'hr:copyOrgChart',
+  'hr:confirmOrgChart',
+  'hr:cancelOrgChartConfirmation',
+]
 const FORM_ADMIN = [
   'approval:listTemplates',
   'approval:importTemplates',
@@ -46,7 +53,7 @@ export const MENU_SECTIONS = [
           { to: '/hr/common-codes', label: '공통코드', permissions: ['hr:saveCommonCodes'] },
         ],
       },
-      { label: '조직관리', items: [{ to: '/hr/org-charts', label: '조직도', permissions: ['hr:listOrgCharts'] }] },
+      { label: '조직관리', items: [{ to: '/hr/org-charts', label: '조직도', permissions: ORG_CHART_EDIT }] },
       {
         label: '인사정보관리',
         items: [
@@ -101,7 +108,7 @@ export const MENU_SECTIONS = [
         label: '관리',
         items: [
           { to: '/attendance/calendar', label: '근태 달력', permissions: ['attendance:getCalendar'] },
-          { to: '/attendance/holidays', label: '휴일 관리', permissions: ['attendance:listHolidays'] },
+          { to: '/attendance/holidays', label: '휴일 관리', permissions: ['attendance:saveHolidays'] },
         ],
       },
     ],
