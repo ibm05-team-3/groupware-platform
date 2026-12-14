@@ -55,6 +55,11 @@ spec:
                 secretKeyRef:
                   name: groupware-app
                   key: GOOGLE_API_KEY
+            - name: PII_VAULT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-app
+                  key: PII_VAULT_KEY
             - name: JWT_PUBLIC_KEY
               valueFrom:
                 secretKeyRef:

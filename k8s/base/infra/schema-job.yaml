@@ -1,6 +1,6 @@
 # 각 서비스 스키마를 해당 데이터베이스에 적용한다.
 # initdb 의 .sql 은 POSTGRES_DB 에만 실행되므로 여기서 psql -d 로 연결한다.
-# 테이블이 없는 데이터베이스에만 생성 SQL 을 실행한다. 역할 SQL 과 급여 기준표는 다시 실행해도 기존 행을 지우지 않는다.
+# 테이블이 없는 데이터베이스에만 생성 SQL 을 실행한다. 역할 SQL, 급여 기준표, 대화 대응표 컬럼 추가는 다시 실행해도 기존 행을 지우지 않는다.
 # Argo CD Sync 마다 Job 을 지우고 다시 실행한다.
 apiVersion: batch/v1
 kind: Job
@@ -88,6 +88,7 @@ spec:
               psql -h postgres -d approval_service -v ON_ERROR_STOP=1 -f /schema/approval-messenger-link.sql
               psql -h postgres -d ai_service -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector;"
               apply_once ai_service ai_chat_sessions /schema/ai.sql
+              psql -h postgres -d ai_service -v ON_ERROR_STOP=1 -f /schema/ai-pii-vault.sql
               psql -h postgres -d ai_service -v ON_ERROR_STOP=1 -f /schema/ai-faq.sql
           volumeMounts:
             - name: schema

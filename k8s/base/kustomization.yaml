@@ -73,6 +73,7 @@ configMapGenerator:
       - approval-roles.sql=../../services/approval-service/src/main/resources/db/06-roles-approval.sql
       - ai.sql=../../services/ai-service/db/02-schema.sql
       - ai-faq.sql=../../services/ai-service/db/03-permission-faq.sql
+      - ai-pii-vault.sql=../../services/ai-service/db/06-pii-vault.sql
     options:
       disableNameSuffixHash: true
       annotations:

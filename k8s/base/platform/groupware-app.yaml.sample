@@ -19,6 +19,7 @@ stringData:
   MAIL_USERNAME: ""
   MAIL_APP_PASSWORD: ""
   GOOGLE_API_KEY: ""
+  PII_VAULT_KEY: ""
   JWT_SECRET: ""
   JWT_PUBLIC_KEY: ""
   JWT_PRIVATE: ""
