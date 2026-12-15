@@ -41,15 +41,29 @@ Route 53 요금을 멈추려면 호스팅 영역 `darkhanmarie.site`를 삭제�
 
 ## 1. EKS 클러스터
 
-EKS가 Kubernetes 제어 평면을 만듭니다. AWS 콘솔에 로그인한 뒤 오른쪽 위의 리전을 서울로 바꿉니다. 서울이 아닌 화면에서는 방금 만든 클러스터가 보이지 않습니다.
+EKS가 Kubernetes 제어 평면을 만듭니다. EKS Auto Mode는 끄고, 이 절에서 만든 IAM 역할로 클러스터와 노드 그룹을 구성합니다. AWS 콘솔에 로그인한 뒤 오른쪽 위의 리전을 서울로 바꿉니다. 서울이 아닌 화면에서는 방금 만든 클러스터가 보이지 않습니다.
 
-EKS 메뉴에서 클러스터 생성을 누릅니다. 이름은 `groupware`입니다. Kubernetes 버전은 콘솔이 보여주는 기본 버전을 고릅니다. 클러스터 역할은 콘솔이 제안하는 역할을 만듭니다. VPC는 기본 VPC입니다. 클러스터 엔드포인트 액세스는 퍼블릭으로 둡니다. 집 PC의 `kubectl`이 이 주소로 접속합니다.
+IAM에서 역할 세 개를 만든 뒤에 EKS 클러스터를 만듭니다. 클러스터 역할과 노드 역할은 서로 다른 역할입니다.
 
-클러스터 상태가 Active가 되면 노드 그룹을 만듭니다. 이름은 `groupware`입니다. 노드 역할에는 `AmazonEKSWorkerNodePolicy`, `AmazonEKS_CNI_Policy`, `AmazonEC2ContainerRegistryReadOnly`가 붙습니다. 콘솔이 이 세 정책을 가진 역할을 만들어 주면 그 역할을 고릅니다.
+클러스터 역할 이름은 `groupware-eks-cluster`입니다. 신뢰할 수 있는 엔터티는 AWS 서비스이고, 사용 사례는 EKS의 `EKS - Cluster`입니다. 권한 정책은 `AmazonEKSClusterPolicy`입니다. 사용 사례를 고르면 이 정책이 붙어 있습니다.
 
-인스턴스 유형은 `t3.xlarge`입니다. 디스크는 100GiB gp3입니다. 원하는 노드 수, 최소, 최대는 1입니다. 서브넷은 기본 VPC의 퍼블릭 서브넷이고, 노드에 퍼블릭 IP를 할당합니다. 노드가 이미지를 받고 4장 로드밸런서가 이 서브넷에 붙습니다.
+노드 역할 이름은 `groupware-eks-node`입니다. 신뢰할 수 있는 엔터티는 AWS 서비스이고, 사용 사례는 `EC2`입니다. 권한 정책 세 개를 붙입니다. `AmazonEKSWorkerNodePolicy`, `AmazonEKS_CNI_Policy`, `AmazonEC2ContainerRegistryReadOnly`입니다.
 
-노드 그룹이 Active이면 EBS CSI 드라이버를 설치합니다. Redis, RabbitMQ, Kafka, Elasticsearch, Grafana 디스크는 이 드라이버가 gp3로 만듭니다. 1장의 100GiB는 노드 루트 디스크이고, 이 데이터 디스크와는 별도입니다. EKS 클러스터 `groupware`의 추가 기능에서 `Amazon EBS CSI Driver`를 추가합니다. IAM 역할은 콘솔이 `AmazonEBSCSIDriverPolicy`를 붙여 만들어 주면 그 역할을 고릅니다. 추가 기능 상태가 Active인 뒤에 5장 Sync를 합니다. Sync가 StorageClass `gp3`를 만듭니다.
+EBS CSI 역할 이름은 `groupware-eks-ebs`입니다. 신뢰할 수 있는 엔터티는 AWS 서비스이고, 사용 사례는 EKS의 `EKS - Pod Identity`입니다. 권한 정책은 `AmazonEBSCSIDriverPolicy`입니다. Redis, RabbitMQ, Kafka, Elasticsearch, Grafana 디스크가 이 역할을 씁니다.
+
+EKS 메뉴에서 클러스터 추가, 생성을 누릅니다. 구성 옵션은 사용자 지정 구성입니다. `Use EKS Auto Mode`는 끕니다. 이름은 `groupware`입니다. 클러스터 IAM 역할은 `groupware-eks-cluster`입니다. 화면에 권장 역할 만들기가 있으면 그 단추를 누르지 않고 방금 만든 역할을 고릅니다. 역할 관리자가 켜져 있어서 사용자 지정만 보이면 사용자 지정을 누르고 이 역할을 고릅니다. Kubernetes 버전은 콘솔이 보여주는 기본 버전입니다. 지원 유형이 보이면 표준 지원을 고릅니다. 클러스터 액세스에서는 클러스터 생성자에게 관리자 액세스를 허용합니다. 인증 모드는 콘솔 기본값으로 둡니다.
+
+네트워킹에서 VPC는 기본 VPC입니다. 서브넷은 기본 VPC의 서브넷 가운데 두 개 이상을 고릅니다. 클러스터 엔드포인트 액세스는 퍼블릭 및 프라이빗으로 둡니다. 집 PC의 `kubectl`이 이 주소로 접속합니다.
+관찰성 화면의 지표와 제어 평면 로깅은 끈 채로 둡니다.
+추가 기능은 이미 선택된 Amazon VPC CNI, CoreDNS, kube-proxy를 유지합니다. 생성을 누르면 상태가 Active가 될 때까지 기다립니다.
+선택한 추가 기능 설정 구성는 그대로 갑니다.
+검토 및 생성에서 생성 버튼을 누릅니다.
+
+클러스터 상태가 Active가 되면 노드 그룹을 만듭니다. 컴퓨팅에서 노드 그룹 추가를 누릅니다. 이름은 `groupware`입니다. 노드 IAM 역할은 `groupware-eks-node`입니다.
+컴퓨팅 및 조정 구성 단계에서 인스턴스 유형은 `t3.xlarge`입니다. 디스크는 100GiB gp3입니다. 원하는 노드 수, 최소, 최대는 1입니다.
+네트워킹 지정 단계에서 서브넷은 기본 VPC의 퍼블릭 서브넷 유지합니다.
+
+노드 그룹이 Active이면 EBS CSI 드라이버를 설치합니다. 1장의 100GiB는 노드 루트 디스크이고, 이 데이터 디스크와는 별도입니다. EKS 클러스터 `groupware`의 추가 기능에서 `Amazon EBS CSI Driver`를 추가합니다. IAM 역할은 `groupware-eks-ebs`를 고릅니다. Pod Identity Agent 추가 기능이 없으면 그 추가 기능도 추가합니다. 추가 기능 상태가 Active인 뒤에 5장 Sync를 합니다. Sync가 StorageClass `gp3`를 만듭니다.
 
 노드 그룹이 Active이고 `kubectl get nodes`의 `STATUS`가 `Ready`이면 클러스터를 쓸 수 있습니다. 그 명령은 3장에 있습니다.
 
@@ -380,4 +394,4 @@ ECR에 리포지토리 11개를 만듭니다. 리전은 서울이고, 이름은 
 
 `k8s/base/kustomization.yaml`의 `images.name`과 `.github/workflows/images.yaml`의 레지스트리를 `ghcr.io/ibm05-team-3`에서 `<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com`으로 바꿉니다. 화면 이미지의 `VITE_` build-args는 그대로 둡니다.
 
-1장 노드 역할의 `AmazonEC2ContainerRegistryReadOnly`로 노드가 ECR에서 이미지를 받습니다.
+1장 노드 역할 `groupware-eks-node`의 `AmazonEC2ContainerRegistryReadOnly`로 노드가 ECR에서 이미지를 받습니다.
