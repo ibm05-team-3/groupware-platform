@@ -61,21 +61,39 @@ EKS 메뉴에서 클러스터 추가, 생성을 누릅니다. 구성 옵션은 �
 
 클러스터 상태가 Active가 되면 노드 그룹을 만듭니다. 컴퓨팅에서 노드 그룹 추가를 누릅니다. 이름은 `groupware`입니다. 노드 IAM 역할은 `groupware-eks-node`입니다.
 컴퓨팅 및 조정 구성 단계에서 인스턴스 유형은 `t3.xlarge`입니다. 디스크는 100GiB gp3입니다. 원하는 노드 수, 최소, 최대는 1입니다.
-네트워킹 지정 단계에서 서브넷은 기본 VPC의 퍼블릭 서브넷 유지합니다.
+네트워킹 지정 단계에는 보안 그룹 항목이 없습니다. 서브넷은 기본 VPC의 퍼블릭 서브넷을 유지합니다. EKS가 클러스터 보안 그룹을 노드에 붙입니다.
 
+- EBS 스킵함
 노드 그룹이 Active이면 EBS CSI 드라이버를 설치합니다. 1장의 100GiB는 노드 루트 디스크이고, 이 데이터 디스크와는 별도입니다. EKS 클러스터 `groupware`의 추가 기능에서 `Amazon EBS CSI Driver`를 추가합니다. IAM 역할은 `groupware-eks-ebs`를 고릅니다. Pod Identity Agent 추가 기능이 없으면 그 추가 기능도 추가합니다. 추가 기능 상태가 Active인 뒤에 5장 Sync를 합니다. Sync가 StorageClass `gp3`를 만듭니다.
 
 노드 그룹이 Active이고 `kubectl get nodes`의 `STATUS`가 `Ready`이면 클러스터를 쓸 수 있습니다. 그 명령은 3장에 있습니다.
 
-## 2. 노드 보안 그룹
+## 2. 집 PC에서 클러스터 보기
 
-1장 노드 그룹이 만든 보안 그룹이 노드로 들어오는 연결을 허용합니다. 4장 로드밸런서의 헬스 체크가 실패하면 이 보안 그룹에 로드밸런서 보안 그룹으로부터 80번과 443번을 허용합니다.
+이 절의 명령은 집 PC PowerShell에서, 저장소 폴더를 연 상태로 칩니다. `kubectl version --client`와 `helm version`이 버전을 출력하면 됩니다. Helm이 없으면 `winget install Helm.Helm`으로 설치한 뒤 새 PowerShell을 엽니다. AWS CLI가 없으면 `winget install Amazon.AWSCLI`로 설치한 뒤 새 PowerShell을 엽니다.
 
-12장 RDS를 만들 때, RDS 보안 그룹의 5432 소스는 이 노드 보안 그룹입니다.
+집 PC의 AWS CLI는 콘솔에 로그인하는 IAM 사용자의 액세스 키를 씁니다. 루트 계정 키와 11장 S3 사용자의 키는 넣지 않습니다. IAM 사용자 페이지의 보안 자격 증명에서 액세스 키를 만듭니다. 사용 사례는 Command Line Interface (CLI)입니다. 비밀 액세스 키는 이 화면에서만 보입니다.
 
-## 3. 집 PC에서 클러스터 보기
+```powershell
+aws configure
+```
 
-이 절의 명령은 집 PC PowerShell에서, 저장소 폴더를 연 상태로 칩니다. `aws sts get-caller-identity`가 이 AWS 계정을 보여 주고, `kubectl version --client`와 `helm version`이 버전을 출력하면 됩니다. Helm이 없으면 `winget install Helm.Helm`으로 설치한 뒤 새 PowerShell을 엽니다.
+묻는 값에 이렇게 입력합니다.
+
+| 질문 | 값 |
+|---|---|
+| AWS Access Key ID | 방금 만든 액세스 키 ID |
+| AWS Secret Access Key | 그 키의 비밀 액세스 키 |
+| Default region name | `ap-northeast-2` |
+| Default output format | `json` |
+
+키는 `%USERPROFILE%\.aws\credentials`에 저장됩니다. Git 저장소에 올리지 않습니다.
+
+```powershell
+aws sts get-caller-identity
+```
+
+`Arn`이 그 IAM 사용자이면 다음 명령을 실행합니다. 다른 계정이면 `aws configure`를 다시 실행합니다.
 
 아래 명령은 집 PC의 kubeconfig를 EKS 클러스터 `groupware`로 맞춥니다.
 
@@ -86,7 +104,7 @@ kubectl get nodes
 
 `STATUS`가 `Ready`이면 이후 `kubectl`과 Helm은 이 클러스터를 봅니다. 다른 클러스터의 kubeconfig가 남아 있으면 위 명령을 다시 실행합니다.
 
-## 4. Ingress 컨트롤러
+## 3. Ingress 컨트롤러
 
 NGINX Ingress Controller를 3장의 클러스터에 둡니다. `ingress.yaml`은 nginx 설정을 사용합니다. 이 절의 명령은 집 PC PowerShell에서 칩니다.
 
@@ -100,9 +118,9 @@ kubectl get svc -n ingress-nginx ingress-nginx-controller
 
 파드가 Running이고 `EXTERNAL-IP`에 `elb.ap-northeast-2.amazonaws.com` 호스트가 보이면 로드밸런서가 만들어진 것입니다. 7장 Route 53 별칭의 대상은 이 로드밸런서입니다.
 
-`EXTERNAL-IP`가 `<pending>`이면 노드 역할, 퍼블릭 서브넷, 2장 보안 그룹을 확인한 뒤 서비스를 다시 봅니다.
+`EXTERNAL-IP`가 `<pending>`이면 노드 역할과 퍼블릭 서브넷을 확인한 뒤 서비스를 다시 봅니다.
 
-## 5. 클러스터에 프로젝트 올리기
+## 4. 클러스터에 프로젝트 올리기
 
 이 절은 EKS에 프로젝트를 올리고, Argo CD로 Sync할 수 있게 합니다. 공개 주소로 사이트가 열리려면 Ingress와 파드가 이 클러스터에 있어야 합니다.
 
@@ -170,7 +188,7 @@ kubectl get pods -n groupware
 kubectl logs -n groupware job/groupware-schema
 ```
 
-## 7. Route 53
+## 5. Route 53
 
 퍼블릭 호스팅 영역을 만듭니다. 도메인 이름은 `darkhanmarie.site`입니다. 구매한 도메인이 다르면 그 이름으로 바꿉니다. 영역이 만들어지면 `NS` 레코드에 네임서버 4개가 있습니다. 가비아 도메인의 네임서버를 이 4개로 바꿉니다. 바꾼 뒤부터 조회가 Route 53으로 옵니다.
 
@@ -195,7 +213,7 @@ Kibana는 이 표에 없습니다. Ingress에 넣지 않아서 인터넷 주소�
 nslookup user.darkhanmarie.site 8.8.8.8
 ```
 
-## 8. 고정 주소 인증서
+## 6. 고정 주소 인증서
 
 이 장은 `user`, `admin`, `api`, `eureka`, `grafana`, `prometheus`, `rabbitmq` 인증서를 발급합니다. Kibana는 Ingress에 넣지 않습니다. 클러스터 안에서만 열려 있고, 인터넷 주소는 만들지 않습니다. 결과는 Secret `groupware-tls`입니다. 고객사 주소 `*.user.example.com`은 9장에서 인증서 한 장으로 발급합니다.
 
@@ -241,7 +259,7 @@ kubectl describe certificate groupware-tls -n groupware
 
 ClusterIssuer가 생기면 cert-manager가 5장에서 올라간 Ingress `groupware`를 보고 `Certificate` `groupware-tls`를 만듭니다. `READY`가 `True`이면 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`이 열립니다. `wrong status code '404'`이면 챌린지 Ingress가 이 EKS 클러스터가 아닌 다른 클러스터에 있습니다. 3장의 kubeconfig가 `groupware`를 보는지 확인합니다.
 
-## 9. 고객사 주소 인증서
+## 7. 고객사 주소 인증서
 
 이 장은 `*.user.example.com` 인증서 한 장을 발급해 Secret `groupware-tenant-web-tls`에 넣습니다. `https://<slug>.user.example.com`은 이 인증서를 같이 씁니다. 고객사를 만들 때마다 다시 받지 않습니다.
 
@@ -271,7 +289,7 @@ kubectl create secret tls groupware-tenant-web-tls -n groupware --cert=keystore/
 
 인증서 유효 기간은 90일입니다. cert-manager는 이 Secret을 갱신하지 않습니다. 만료 전에 같은 certbot 명령을 다시 실행하고, TXT 레코드는 새로 출력된 값으로 다시 만듭니다. 발급이 끝나면 위의 Secret 명령을 다시 실행합니다.
 
-## 10. 확인
+## 8. 확인
 
 아래 주소는 샘플 도메인 `example.com`입니다. 실제 이름은 `k8s/base/platform/ingress.yaml`과 `ingress-tenant-web.yaml`의 `host`와 같습니다.
 
@@ -289,7 +307,7 @@ nslookup api.example.com
 
 구매한 도메인으로 맞출 파일은 문서 앞의 목록과 같습니다. 이름을 바꾼 뒤 이미지를 다시 빌드하고 Sync합니다.
 
-## 11. S3
+## 9. S3
 
 직원 사진과 결재 첨부는 버킷 하나를 같이 씁니다. 객체 키는 서버가 만듭니다.
 
@@ -332,7 +350,7 @@ IAM 사용자를 만들고 액세스 키를 발급합니다. 권한은 그 버�
 
 배포 가이드 2장대로 Secret을 다시 적용하고, `hr-service`와 `approval-service` 파드를 지웁니다. `S3_BUCKET`이 비어 있으면 hr-service는 사진을 파드 디스크에 저장합니다. 파드를 다시 만들면 그 파일은 사라집니다.
 
-## 12. RDS
+## 10. RDS
 
 배포 데이터베이스는 RDS PostgreSQL 17 인스턴스 하나입니다. 그 안에 데이터베이스 6개를 둡니다. 스키마 Job이 데이터베이스와 테이블, `ai_service`의 `vector` 확장을 만듭니다. 콘솔에서 데이터베이스 6개를 미리 만들 필요는 없습니다.
 
@@ -353,7 +371,7 @@ RDS 콘솔에서 데이터베이스를 만듭니다.
 - 마스터 암호는 `postgres-password`와 같게 둡니다.
 - 스토리지는 gp3입니다. 자동 백업은 켜 둡니다.
 - VPC는 1장 노드와 같은 VPC입니다. 퍼블릭 액세스는 끄고, 초기 데이터베이스 이름은 기본값 `postgres`로 둡니다.
-- 보안 그룹 인바운드는 5432입니다. 소스는 2장 노드 보안 그룹입니다.
+- 보안 그룹 인바운드는 5432입니다. 소스는 클러스터 `groupware` 네트워킹 탭의 클러스터 보안 그룹입니다.
 
 인스턴스가 Available이 되면 엔드포인트 호스트 이름을 복사합니다. 포트는 5432입니다.
 
@@ -384,7 +402,7 @@ Application `path`는 `k8s/overlays/aws`입니다. 이 overlay는 클러스터 �
 kubectl run psql --rm -it --restart=Never -n groupware --image=postgres:17.11-alpine -- psql "host=엔드포인트호스트 port=5432 dbname=user_service user=postgres sslmode=require"
 ```
 
-## 13. ECR
+## 11. ECR
 
 저장소의 기본 이미지 주소는 `ghcr.io/ibm05-team-3/<서비스>:latest`입니다. GHCR를 계속 써도 배포는 됩니다. ECR로 바꿀 때 이 절을 따릅니다.
 
