@@ -49,6 +49,8 @@ EKS 메뉴에서 클러스터 생성을 누릅니다. 이름은 `groupware`입�
 
 인스턴스 유형은 `t3.xlarge`입니다. 디스크는 100GiB gp3입니다. 원하는 노드 수, 최소, 최대는 1입니다. 서브넷은 기본 VPC의 퍼블릭 서브넷이고, 노드에 퍼블릭 IP를 할당합니다. 노드가 이미지를 받고 4장 로드밸런서가 이 서브넷에 붙습니다.
 
+노드 그룹이 Active이면 EBS CSI 드라이버를 설치합니다. Redis, RabbitMQ, Kafka, Elasticsearch, Grafana 디스크는 이 드라이버가 gp3로 만듭니다. 1장의 100GiB는 노드 루트 디스크이고, 이 데이터 디스크와는 별도입니다. EKS 클러스터 `groupware`의 추가 기능에서 `Amazon EBS CSI Driver`를 추가합니다. IAM 역할은 콘솔이 `AmazonEBSCSIDriverPolicy`를 붙여 만들어 주면 그 역할을 고릅니다. 추가 기능 상태가 Active인 뒤에 5장 Sync를 합니다. Sync가 StorageClass `gp3`를 만듭니다.
+
 노드 그룹이 Active이고 `kubectl get nodes`의 `STATUS`가 `Ready`이면 클러스터를 쓸 수 있습니다. 그 명령은 3장에 있습니다.
 
 ## 2. 노드 보안 그룹

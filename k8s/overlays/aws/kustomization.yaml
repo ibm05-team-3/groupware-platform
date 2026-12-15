@@ -4,6 +4,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
+  - storageclass.yaml
 patches:
   - target:
       group: apps
@@ -36,3 +37,47 @@ patches:
       kind: ConfigMap
       metadata:
         name: postgres-init
+  - target:
+      group: apps
+      version: v1
+      kind: StatefulSet
+      name: redis
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: gp3
+  - target:
+      group: apps
+      version: v1
+      kind: StatefulSet
+      name: rabbitmq
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: gp3
+  - target:
+      group: apps
+      version: v1
+      kind: StatefulSet
+      name: kafka
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: gp3
+  - target:
+      group: apps
+      version: v1
+      kind: StatefulSet
+      name: elasticsearch
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: gp3
+  - target:
+      version: v1
+      kind: PersistentVolumeClaim
+      name: grafana-data
+    patch: |-
+      - op: add
+        path: /spec/storageClassName
+        value: gp3
