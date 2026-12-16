@@ -17,13 +17,13 @@
 
 화면은 두 개입니다. `user.example.com`과 `<slug>.user.example.com`은 tenant-web입니다. `admin.example.com`은 platform-web입니다. API는 `api.example.com`입니다.
 
-1장에서 EKS 클러스터를 만듭니다. 3장에서 집 PC kubeconfig를 맞춘 뒤, Secret 값과 이미지 빌드는 [배포 가이드](배포-가이드.md)를 따릅니다. 5장에서 이 클러스터에 Argo CD와 프로젝트를 올립니다. Sync 전에 12장 RDS를 만들고 `postgres-host`를 채웁니다. 11장은 S3, 13장은 ECR입니다. 개발 PC의 Postgres는 `compose.yaml`의 `groupware-postgres` 컨테이너를 그대로 씁니다.
+1장에서 EKS 클러스터를 만듭니다. 3장에서 집 PC kubeconfig를 맞춘 뒤, Secret 값과 이미지 빌드는 [배포 가이드](배포-가이드.md)를 따릅니다. 5장에서 이 클러스터에 Argo CD와 프로젝트를 올립니다. Sync 전에 10장 RDS를 만들고 `postgres-host`를 채웁니다. 9장은 S3, 11장은 ECR입니다. 개발 PC의 Postgres는 `compose.yaml`의 `groupware-postgres` 컨테이너를 그대로 씁니다.
 
 ## 비용
 
-이 절차에서는 EKS 제어 평면, 노드, 노드 디스크, 네트워크 로드밸런서, Route 53 호스팅 영역, 가비아 도메인 등록이 청구될 수 있습니다. 11장의 S3와 12장의 RDS는 따로 청구됩니다.
+이 절차에서는 EKS 제어 평면, 노드, 노드 디스크, 네트워크 로드밸런서, Route 53 호스팅 영역, 가비아 도메인 등록이 청구될 수 있습니다. 9장의 S3와 10장의 RDS는 따로 청구됩니다.
 
-제어 평면은 클러스터를 켜 둔 동안 나옵니다. 노드는 `t3.xlarge` 한 대입니다. vCPU 4개, 메모리 16GiB입니다. Elasticsearch, Kafka와 서비스 파드가 이 메모리 안에서 같이 뜹니다. Postgres는 이 노드에 두지 않고 12장 RDS를 씁니다.
+제어 평면은 클러스터를 켜 둔 동안 나옵니다. 노드는 `t3.xlarge` 한 대입니다. vCPU 4개, 메모리 16GiB입니다. Elasticsearch, Kafka와 서비스 파드가 이 메모리 안에서 같이 뜹니다. Postgres는 이 노드에 두지 않고 10장 RDS를 씁니다.
 
 디스크는 노드의 100GiB gp3입니다. 노드를 지워도 볼륨이 남으면 용량만큼 나옵니다.
 
@@ -38,6 +38,10 @@
 노드 디스크가 남아 있으면 EC2 볼륨에서 그 gp3 볼륨을 삭제합니다. 볼륨을 지우면 그 안의 데이터도 사라집니다.
 
 Route 53 요금을 멈추려면 호스팅 영역 `darkhanmarie.site`를 삭제합니다. 도메인 유지 요금을 멈추려면 가비아에서 등록한 도메인의 기간 연장을 하지 않습니다. 만기 뒤에는 이 도메인을 쓸 수 없습니다.
+
+9장 S3 요금을 멈추려면 버킷을 비운 뒤 삭제합니다. S3 콘솔에서 버킷의 비우기를 실행하고, 비우기가 끝나면 버킷을 삭제합니다. 버킷을 지우면 직원 사진과 결재 첨부도 사라집니다.
+
+10장 RDS 요금을 멈추려면 DB 인스턴스를 삭제합니다. 삭제 화면에서 최종 스냅샷 만들기를 끕니다. 자동 백업이 남아 있으면 RDS 자동 백업 목록에서 그 백업도 삭제합니다. 인스턴스를 지우면 데이터베이스 6개의 데이터도 사라집니다.
 
 ## 1. EKS 클러스터
 
@@ -72,7 +76,7 @@ EKS 메뉴에서 클러스터 추가, 생성을 누릅니다. 구성 옵션은 �
 
 이 절의 명령은 집 PC PowerShell에서, 저장소 폴더를 연 상태로 칩니다. `kubectl version --client`와 `helm version`이 버전을 출력하면 됩니다. Helm이 없으면 `winget install Helm.Helm`으로 설치한 뒤 새 PowerShell을 엽니다. AWS CLI가 없으면 `winget install Amazon.AWSCLI`로 설치한 뒤 새 PowerShell을 엽니다.
 
-집 PC의 AWS CLI는 콘솔에 로그인하는 IAM 사용자의 액세스 키를 씁니다. 루트 계정 키와 11장 S3 사용자의 키는 넣지 않습니다. IAM 사용자 페이지의 보안 자격 증명에서 액세스 키를 만듭니다. 사용 사례는 Command Line Interface (CLI)입니다. 비밀 액세스 키는 이 화면에서만 보입니다.
+집 PC의 AWS CLI는 콘솔에 로그인하는 IAM 사용자의 액세스 키를 씁니다. 루트 계정 키와 9장 S3 사용자의 키는 넣지 않습니다. IAM 사용자 페이지의 보안 자격 증명에서 액세스 키를 만듭니다. 사용 사례는 Command Line Interface (CLI)입니다. 비밀 액세스 키는 이 화면에서만 보입니다.
 
 ```powershell
 aws configure
@@ -162,7 +166,7 @@ kubectl apply -f k8s\argocd\project.yaml
 kubectl apply -f k8s\argocd\application.yaml
 ```
 
-Secret `groupware-infra`와 `groupware-app`은 Git에 없습니다. Sync는 이 Secret을 만들지 않습니다. 아래 명령은 네임스페이스 `groupware`를 만들고 두 Secret을 적용하는 작업입니다. `postgres-host`는 12장에서 RDS 엔드포인트로 바꿉니다. 12장 전이면 샘플의 `postgres`는 클러스터 안에 데이터베이스가 없어서 스키마 Job이 실패합니다. RDS를 먼저 만들고 Secret을 채운 뒤 Sync합니다.
+Secret `groupware-infra`와 `groupware-app`은 Git에 없습니다. Sync는 이 Secret을 만들지 않습니다. 아래 명령은 네임스페이스 `groupware`를 만들고 두 Secret을 적용하는 작업입니다. `postgres-host`는 10장에서 RDS 엔드포인트로 바꿉니다. 10장 전이면 샘플의 `postgres`는 클러스터 안에 데이터베이스가 없어서 스키마 Job이 실패합니다. RDS를 먼저 만들고 Secret을 채운 뒤 Sync합니다.
 
 ```powershell
 kubectl create namespace groupware --dry-run=client -o yaml | kubectl apply -f -
@@ -367,11 +371,11 @@ IAM 사용자를 만들고 액세스 키를 발급합니다. 권한은 그 버�
 
 RDS 콘솔에서 데이터베이스를 만듭니다.
 
-- 엔진은 PostgreSQL 17입니다.
-- 템플릿은 개발/테스트로 시작해도 됩니다. 서비스 6개가 커넥션 풀을 열므로 인스턴스 클래스는 `db.t3.small` 이상으로 잡습니다.
+- 엔진은 PostgreSQL 17.12-R1입니다.
+- 템플릿은 개발/테스트로 시작해도 됩니다. 서비스 6개가 커넥션 풀을 열므로 인스턴스 유형은 `db.t3.small` 이상으로 잡습니다.
 - 마스터 사용자 이름은 `groupware-infra.yaml`의 `postgres-user`와 같게 둡니다. 배포 가이드의 기본값은 `postgres`입니다.
 - 마스터 암호는 `postgres-password`와 같게 둡니다.
-- 스토리지는 gp3입니다. 자동 백업은 켜 둡니다.
+- 스토리지는 gp3입니다. 할당된 스토리지는 20GiB 입니다. 추가 스토리지 자동 조정은 끕니다. 자동 백업은 켜 둡니다.
 - VPC는 1장 노드와 같은 VPC입니다. 퍼블릭 액세스는 끄고, 초기 데이터베이스 이름은 기본값 `postgres`로 둡니다.
 - 보안 그룹 인바운드는 5432입니다. 소스는 클러스터 `groupware` 네트워킹 탭의 클러스터 보안 그룹입니다.
 
@@ -398,11 +402,7 @@ Application `path`는 `k8s/overlays/aws`입니다. 이 overlay는 클러스터 �
 
 로컬 `compose.yaml` 데이터는 RDS로 복사되지 않습니다. 배포 데이터베이스는 스키마 Job이 빈 상태로 만듭니다.
 
-첫 본사 관리자 SQL은 배포 가이드 6장과 같습니다. 접속만 RDS로 합니다. 암호는 프롬프트에 입력합니다.
-
-```powershell
-kubectl run psql --rm -it --restart=Never -n groupware --image=postgres:17.11-alpine -- psql "host=엔드포인트호스트 port=5432 dbname=user_service user=postgres sslmode=require"
-```
+Sync로 `user_service`와 `users`, `roles`, `user_platform_roles`가 생긴 뒤 [배포 가이드](배포-가이드.md) 6장 첫 본사 관리자를 진행합니다. 운영 프로파일은 관리자 계정을 만들지 않습니다. 6장이 이 RDS의 `user_service`에 첫 관리자를 넣습니다.
 
 ## 11. ECR
 
