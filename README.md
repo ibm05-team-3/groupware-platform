@@ -14,19 +14,29 @@ IBM 5기 3팀 AI 에이전트 그룹웨어 SaaS 플랫폼
 
 | 구분 | 기술 스택 |
 |------|-----------|
-| 언어 / 런타임 | Java 21, Node.js 22 |
-| 서비스 API | Spring Boot 4, Spring MVC |
+| 언어 / 런타임 | Java 21, Node.js 22, Python 3.14 |
+| 서비스 API | Spring Boot 4.1, Spring MVC, Python FastAPI |
+| API 게이트웨이 | Spring Cloud Gateway |
 | 보안 | Spring Security 7, JWT |
-| 설정 전파 | Spring Cloud Bus + RabbitMQ |
+| 설정 전파 | Spring Cloud Config, Spring Cloud Bus, RabbitMQ 4 |
+| 서비스 등록 | Eureka |
+| 서비스 간 통신 | RestClient + @HttpExchange (동기), Kafka 4 KRaft (비동기) |
 | RDBMS | PostgreSQL 17 + pgvector |
-| 캐시 | Redis |
-| 서비스 간 통신 | RestClient + @HttpExchange (동기), Kafka (비동기, KRaft) |
-| Frontend | React + Vite + React Router + Tailwind CSS 4 |
-| CI/CD 파이프라인 | ArgoCD |
-| 컨테이너화 및 배포 | Docker + Kubernetes |
-| 컨테이너 오케스트레이션 | OpenShift |
-| 모니터링 및 대시보드 | Prometheus + Grafana, Elasticsearch + Kibana |
-| 오브젝트 스토리지 | 로컬 Garage, 배포 AWS S3 |
-| Git 저장소 | Github |
-| AI | Python FastAPI, Gemini RAG, Tool Calling, LangChain, LangGraph |
-| AI 연동 | MCP 프로토콜 |
+| 캐시 | Redis 8 |
+| Frontend | React 19, Vite, React Router, Tailwind CSS 4 |
+| 컨테이너 실행 | Docker Compose |
+| 모니터링 및 대시보드 | Prometheus, Grafana, Elasticsearch 9, Kibana 9 |
+| 오브젝트 스토리지 | Garage |
+| AI 오케스트레이터 | MCP, Gemini RAG, Tool Calling, LangChain, LangGraph |
+| 외부 API | Google 로그인, 네이버 로그인, Gmail |
+
+## 배포
+
+| 구분 | 기술 스택 |
+|------|-----------|
+| 컨테이너 실행 | Amazon EKS |
+| CI/CD | GitHub Actions, GHCR, Argo CD |
+| RDBMS | Amazon RDS (PostgreSQL 17) |
+| 오브젝트 스토리지 | Amazon S3 |
+
+소스 저장소는 GitHub입니다.

@@ -27,6 +27,16 @@ spec:
           image: postgres:17.11-alpine
           imagePullPolicy: IfNotPresent
           env:
+            - name: PGHOST
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-host
+            - name: PGSSLMODE
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-sslmode
             - name: PGUSER
               valueFrom:
                 secretKeyRef:
@@ -57,13 +67,13 @@ spec:
                 db="$1"
                 marker="$2"
                 file="$3"
-                exists=$(psql -h postgres -d "$db" -tAc "SELECT to_regclass('public.${marker}')" | tr -d '[:space:]')
+                exists=$(psql -h "$PGHOST" -d "$db" -tAc "SELECT to_regclass('public.${marker}')" | tr -d '[:space:]')
                 if [ -z "$exists" ]; then
-                  sed '/^CREATE DATABASE /d' "$file" | psql -h postgres -d "$db" -v ON_ERROR_STOP=1
+                  sed '/^CREATE DATABASE /d' "$file" | psql -h "$PGHOST" -d "$db" -v ON_ERROR_STOP=1
                 fi
               }
-              wait_ready postgres
-              psql -h postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+              wait_ready "$PGHOST"
+              psql -h "$PGHOST" -d postgres -v ON_ERROR_STOP=1 <<'SQL'
               SELECT 'CREATE DATABASE user_service' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'user_service')\gexec
               SELECT 'CREATE DATABASE hr_service' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'hr_service')\gexec
               SELECT 'CREATE DATABASE attendance_service' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'attendance_service')\gexec
@@ -71,24 +81,24 @@ spec:
               SELECT 'CREATE DATABASE approval_service' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'approval_service')\gexec
               SELECT 'CREATE DATABASE ai_service' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'ai_service')\gexec
               SQL
-              psql -h postgres -d user_service -v ON_ERROR_STOP=1 -f /schema/user.sql
-              psql -h postgres -d user_service -v ON_ERROR_STOP=1 -f /schema/user-roles.sql
-              psql -h postgres -d user_service -v ON_ERROR_STOP=1 -f /schema/user-roles-ai.sql
-              psql -h postgres -d user_service -v ON_ERROR_STOP=1 -f /schema/hr-roles.sql
-              psql -h postgres -d user_service -v ON_ERROR_STOP=1 -f /schema/attendance-roles.sql
-              psql -h postgres -d user_service -v ON_ERROR_STOP=1 -f /schema/payroll-roles.sql
-              psql -h postgres -d user_service -v ON_ERROR_STOP=1 -f /schema/approval-roles.sql
+              psql -h "$PGHOST" -d user_service -v ON_ERROR_STOP=1 -f /schema/user.sql
+              psql -h "$PGHOST" -d user_service -v ON_ERROR_STOP=1 -f /schema/user-roles.sql
+              psql -h "$PGHOST" -d user_service -v ON_ERROR_STOP=1 -f /schema/user-roles-ai.sql
+              psql -h "$PGHOST" -d user_service -v ON_ERROR_STOP=1 -f /schema/hr-roles.sql
+              psql -h "$PGHOST" -d user_service -v ON_ERROR_STOP=1 -f /schema/attendance-roles.sql
+              psql -h "$PGHOST" -d user_service -v ON_ERROR_STOP=1 -f /schema/payroll-roles.sql
+              psql -h "$PGHOST" -d user_service -v ON_ERROR_STOP=1 -f /schema/approval-roles.sql
               apply_once hr_service common_code_groups /schema/hr.sql
               apply_once attendance_service attendance_policy /schema/attendance.sql
               apply_once payroll_service payroll_elements /schema/payroll.sql
-              psql -h postgres -d payroll_service -v ON_ERROR_STOP=1 -f /schema/payroll-tax.sql
-              psql -h postgres -d payroll_service -v ON_ERROR_STOP=1 -f /schema/payroll-insurance.sql
+              psql -h "$PGHOST" -d payroll_service -v ON_ERROR_STOP=1 -f /schema/payroll-tax.sql
+              psql -h "$PGHOST" -d payroll_service -v ON_ERROR_STOP=1 -f /schema/payroll-insurance.sql
               apply_once approval_service approval_lines /schema/approval.sql
               apply_once approval_service messenger_rooms /schema/approval-messenger.sql
-              psql -h postgres -d approval_service -v ON_ERROR_STOP=1 -f /schema/approval-messenger-link.sql
-              psql -h postgres -d ai_service -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector;"
+              psql -h "$PGHOST" -d approval_service -v ON_ERROR_STOP=1 -f /schema/approval-messenger-link.sql
+              psql -h "$PGHOST" -d ai_service -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector;"
               apply_once ai_service ai_chat_sessions /schema/ai.sql
-              psql -h postgres -d ai_service -v ON_ERROR_STOP=1 -f /schema/ai-faq.sql
+              psql -h "$PGHOST" -d ai_service -v ON_ERROR_STOP=1 -f /schema/ai-faq.sql
           volumeMounts:
             - name: schema
               mountPath: /schema

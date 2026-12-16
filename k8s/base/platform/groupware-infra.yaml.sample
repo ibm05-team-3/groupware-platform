@@ -1,6 +1,8 @@
 # 샘플만 커밋한다. 값을 채운 뒤 groupware-infra.yaml 로 저장하고 클러스터에 적용한다.
 # 이 파일은 kustomization 에 없다. Argo CD Sync 로 덮어쓰지 않는다.
 # postgres 는 PostgreSQL 17 과 pgvector 를 한 인스턴스에서 쓴다.
+# 아래 postgres / disable 은 자리표시자다. EKS에 클러스터 안 Postgres는 없다.
+# 배포 전에 RDS 엔드포인트와 sslmode require 로 바꾼다. docs/AWS-가비아-도메인-연결-가이드.md 12장.
 # Kafka, Elasticsearch 는 이 Secret 을 읽지 않는다.
 # redis-password 가 비어 있으면 Redis 는 AUTH 를 하지 않는다. 값이 있으면 그 비밀번호로만 접속한다.
 apiVersion: v1
@@ -12,8 +14,10 @@ metadata:
     app.kubernetes.io/part-of: groupware-platform
 type: Opaque
 stringData:
+  postgres-host: "postgres"
   postgres-user: ""
   postgres-password: ""
+  postgres-sslmode: "disable"
   rabbitmq-user: ""
   rabbitmq-password: ""
   redis-password: ""
