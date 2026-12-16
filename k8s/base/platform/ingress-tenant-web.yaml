@@ -1,5 +1,5 @@
 # 테넌트 화면 호스트. Secret groupware-tenant-web-tls 는 *.user 인증서 한 장이다.
-# 발급 절차는 docs/배포-가이드.md 9장. 이 Ingress 에는 ClusterIssuer 를 붙이지 않는다.
+# 발급 절차는 docs/AWS-가비아-도메인-연결-가이드.md 9장. 이 Ingress 에는 ClusterIssuer 를 붙이지 않는다.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

@@ -1,0 +1,13 @@
+# EKS Amazon EBS CSI 드라이버가 gp3 볼륨을 만든다. 드라이버 설치는 도메인 연결 가이드 1장.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+provisioner: ebs.csi.aws.com
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+parameters:
+  type: gp3

@@ -38,10 +38,16 @@ spec:
       initContainers:
         - name: wait-deps
           image: busybox:1.36
+          env:
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-host
           command:
             - sh
             - -c
-            - until nc -z config-server 8888 && nc -z eureka-server 8761 && nc -z postgres 5432; do sleep 2; done
+            - until nc -z config-server 8888 && nc -z eureka-server 8761 && nc -z "$POSTGRES_HOST" 5432; do sleep 2; done
       containers:
         - name: payroll-service
           image: ghcr.io/ibm05-team-3/payroll-service:latest
@@ -85,8 +91,18 @@ spec:
                 secretKeyRef:
                   name: groupware-infra
                   key: postgres-password
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-host
+            - name: POSTGRES_SSLMODE
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-sslmode
             - name: SPRING_DATASOURCE_URL
-              value: jdbc:postgresql://postgres:5432/payroll_service
+              value: jdbc:postgresql://$(POSTGRES_HOST):5432/payroll_service?sslmode=$(POSTGRES_SSLMODE)
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:

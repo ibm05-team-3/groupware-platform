@@ -38,10 +38,16 @@ spec:
       initContainers:
         - name: wait-deps
           image: busybox:1.36
+          env:
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-host
           command:
             - sh
             - -c
-            - until nc -z eureka-server 8761 && nc -z postgres 5432 && nc -z redis 6379; do sleep 2; done
+            - until nc -z eureka-server 8761 && nc -z "$POSTGRES_HOST" 5432 && nc -z redis 6379; do sleep 2; done
       containers:
         - name: ai-service
           image: ghcr.io/ibm05-team-3/ai-service:latest
@@ -60,13 +66,28 @@ spec:
                 secretKeyRef:
                   name: groupware-app
                   key: JWT_PUBLIC_KEY
+            - name: POSTGRES_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-host
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-user
+            - name: POSTGRES_SSLMODE
+              valueFrom:
+                secretKeyRef:
+                  name: groupware-infra
+                  key: postgres-sslmode
             - name: AI_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: groupware-infra
                   key: postgres-password
             - name: DATABASE_URL
-              value: postgresql+psycopg://postgres@postgres:5432/ai_service
+              value: postgresql+psycopg://$(POSTGRES_USER)@$(POSTGRES_HOST):5432/ai_service?sslmode=$(POSTGRES_SSLMODE)
             - name: EUREKA_SERVER_URL
               value: http://eureka-server:8761/eureka
             - name: EUREKA_INSTANCE_HOST
