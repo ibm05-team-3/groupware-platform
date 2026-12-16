@@ -27,13 +27,13 @@
 
 디스크는 노드의 100GiB gp3입니다. 노드를 지워도 볼륨이 남으면 용량만큼 나옵니다.
 
-로드밸런서는 4장 Ingress 컨트롤러가 만드는 네트워크 로드밸런서입니다. Route 53은 호스팅 영역 요금이 나옵니다. 도메인은 가비아 등록 비용이고, 등록을 유지하면 갱신 기간마다 갱신 비용이 나옵니다.
+로드밸런서는 3장 Ingress 컨트롤러가 만드는 네트워크 로드밸런서입니다. Route 53은 호스팅 영역 요금이 나옵니다. 도메인은 가비아 등록 비용이고, 등록을 유지하면 갱신 기간마다 갱신 비용이 나옵니다.
 
 ## 요금을 멈출 때
 
 이 절의 화면은 리전이 서울일 때 보입니다.
 
-노드 요금을 멈추려면 EKS 노드 그룹 `groupware`를 삭제합니다. 제어 평면 요금을 멈추려면 클러스터 `groupware`를 삭제합니다. 클러스터를 지우기 전에 4장 컨트롤러를 지우면 네트워크 로드밸런서도 같이 지워집니다. 클러스터만 지운 뒤 로드밸런서가 남아 있으면 EC2 로드밸런서 목록에서 그 네트워크 로드밸런서를 삭제합니다.
+노드 요금을 멈추려면 EKS 노드 그룹 `groupware`를 삭제합니다. 제어 평면 요금을 멈추려면 클러스터 `groupware`를 삭제합니다. 클러스터를 지우기 전에 3장 컨트롤러를 지우면 네트워크 로드밸런서도 같이 지워집니다. 클러스터만 지운 뒤 로드밸런서가 남아 있으면 EC2 로드밸런서 목록에서 그 네트워크 로드밸런서를 삭제합니다.
 
 노드 디스크가 남아 있으면 EC2 볼륨에서 그 gp3 볼륨을 삭제합니다. 볼륨을 지우면 그 안의 데이터도 사라집니다.
 
@@ -116,7 +116,7 @@ kubectl get pods -n ingress-nginx
 kubectl get svc -n ingress-nginx ingress-nginx-controller
 ```
 
-파드가 Running이고 `EXTERNAL-IP`에 `elb.ap-northeast-2.amazonaws.com` 호스트가 보이면 로드밸런서가 만들어진 것입니다. 7장 Route 53 별칭의 대상은 이 로드밸런서입니다.
+파드가 Running이고 `EXTERNAL-IP`에 `elb.ap-northeast-2.amazonaws.com` 호스트가 보이면 로드밸런서가 만들어진 것입니다. 5장 Route 53 별칭의 대상은 이 로드밸런서입니다.
 
 `EXTERNAL-IP`가 `<pending>`이면 노드 역할과 퍼블릭 서브넷을 확인한 뒤 서비스를 다시 봅니다.
 
@@ -192,7 +192,9 @@ kubectl logs -n groupware job/groupware-schema
 
 퍼블릭 호스팅 영역을 만듭니다. 도메인 이름은 `darkhanmarie.site`입니다. 구매한 도메인이 다르면 그 이름으로 바꿉니다. 영역이 만들어지면 `NS` 레코드에 네임서버 4개가 있습니다. 가비아 도메인의 네임서버를 이 4개로 바꿉니다. 바꾼 뒤부터 조회가 Route 53으로 옵니다.
 
-레코드는 A, 별칭은 켜고, 라우팅은 단순입니다. 별칭 대상은 4장에서 만든 네트워크 로드밸런서이고, 리전은 서울입니다. 로드밸런서 주소가 바뀌어도 별칭은 따라갑니다.
+아래 표는 이 호스팅 영역에 만들 A 레코드입니다. Route 53에서 호스팅 영역 `darkhanmarie.site`를 연 다음 레코드를 생성합니다. 레코드 이름에는 표의 왼쪽 칸만 넣습니다. 오른쪽 칸은 그 레코드로 열리는 주소라서, 입력란에 넣지 않습니다. 가비아 DNS에는 이 레코드를 만들지 않습니다.
+
+레코드 유형은 A, 별칭은 켜고, 라우팅은 단순입니다. 별칭을 켜면 엔드포인트 칸이 나옵니다. 엔드포인트는 `Network Load Balancer에 대한 별칭`을 고릅니다. 리전은 서울입니다. 로드밸런서는 3장 Ingress 컨트롤러가 만든 네트워크 로드밸런서입니다. 목록에서 `kubectl get svc -n ingress-nginx ingress-nginx-controller`의 `EXTERNAL-IP`와 같은 `elb.ap-northeast-2.amazonaws.com` 호스트를 고릅니다. 로드밸런서 주소가 바뀌어도 별칭은 따라갑니다. 표의 이름마다 레코드를 하나씩 만듭니다.
 
 | 레코드 이름 | 접속 주소 |
 |---|---|
@@ -219,7 +221,7 @@ nslookup user.darkhanmarie.site 8.8.8.8
 
 cert-manager가 이 클러스터에서 인증서를 발급합니다. `k8s/base/platform/ingress.yaml`에는 `cert-manager.io/cluster-issuer: letsencrypt-prod`와 Secret `groupware-tls`가 이미 있습니다. 그 파일에 같은 값을 다시 넣지 않습니다.
 
-발급 전에 5장 Sync와 7장 DNS가 끝나 있어야 합니다. Let’s Encrypt는 `http://호스트/.well-known/acme-challenge/`로 4장 로드밸런서의 80번에 접속합니다.
+발급 전에 4장 Sync와 5장 DNS가 끝나 있어야 합니다. Let’s Encrypt는 `http://호스트/.well-known/acme-challenge/`로 3장 로드밸런서의 80번에 접속합니다.
 
 cert-manager는 저장소 매니페스트에 없습니다. 아래 명령은 이 클러스터에 한 번 설치하는 작업입니다. 집 PC PowerShell에서 칩니다.
 
@@ -263,13 +265,13 @@ ClusterIssuer가 생기면 cert-manager가 5장에서 올라간 Ingress `groupwa
 
 이 장은 `*.user.example.com` 인증서 한 장을 발급해 Secret `groupware-tenant-web-tls`에 넣습니다. `https://<slug>.user.example.com`은 이 인증서를 같이 씁니다. 고객사를 만들 때마다 다시 받지 않습니다.
 
-7장의 `*.user` 별칭이 로드밸런서를 가리키고 있어야 합니다. 아래 명령은 집 PC에서 Docker로 certbot을 실행합니다. `you@example.com`은 8장 ClusterIssuer의 `email`과 같은 주소로 바꿉니다. 인증서 파일은 `keystore/secret/letsencrypt`에 쌓입니다. 이 폴더는 Git에 올리지 않습니다.
+5장의 `*.user` 별칭이 로드밸런서를 가리키고 있어야 합니다. 아래 명령은 집 PC에서 Docker로 certbot을 실행합니다. `you@example.com`은 8장 ClusterIssuer의 `email`과 같은 주소로 바꿉니다. 인증서 파일은 `keystore/secret/letsencrypt`에 쌓입니다. 이 폴더는 Git에 올리지 않습니다.
 
 ```powershell
 docker run --rm -it -v "${PWD}/keystore/secret/letsencrypt:/etc/letsencrypt" certbot/certbot certonly --manual --preferred-challenges dns --agree-tos --email you@example.com -d "*.user.example.com"
 ```
 
-certbot이 TXT 값을 출력하고 기다립니다. 7장 호스팅 영역에 TXT 레코드를 추가합니다. 레코드 이름은 `_acme-challenge.user`이고, 값은 certbot이 출력한 문자열입니다. 따옴표는 붙이지 않습니다.
+certbot이 TXT 값을 출력하고 기다립니다. 5장 호스팅 영역에 TXT 레코드를 추가합니다. 레코드 이름은 `_acme-challenge.user`이고, 값은 certbot이 출력한 문자열입니다. 따옴표는 붙이지 않습니다.
 
 저장한 뒤 집 PC에서 확인합니다.
 
@@ -301,7 +303,7 @@ nslookup admin.example.com
 nslookup api.example.com
 ```
 
-응답이 4장의 로드밸런서이면 브라우저에서 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`을 엽니다. 5장 Sync로 이 클러스터에 Ingress와 파드가 올라가 있어야 페이지가 나옵니다.
+응답이 3장의 로드밸런서이면 브라우저에서 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`을 엽니다. 4장 Sync로 이 클러스터에 Ingress와 파드가 올라가 있어야 페이지가 나옵니다.
 
 고객사 주소는 `https://<slug>.user.example.com`입니다. `<slug>`는 테넌트의 slug입니다. 8장을 끝내면 `user`, `admin`, `api`의 HTTPS가 열리고, 9장을 끝내면 고객사 주소의 HTTPS가 열립니다.
 
