@@ -75,7 +75,7 @@ IAM 역할은 `groupware-eks-ebs`를 고릅니다. 추가 기능 엑세스에 EK
 
 노드 그룹이 Active이면 집 PC에서 이 클러스터를 봅니다. 아래 명령은 집 PC PowerShell에서, 저장소 폴더를 연 상태로 칩니다. `kubectl version --client`와 `helm version`이 버전을 출력하면 됩니다. Helm이 없으면 `winget install Helm.Helm`으로 설치한 뒤 새 PowerShell을 엽니다. AWS CLI가 없으면 `winget install Amazon.AWSCLI`로 설치한 뒤 새 PowerShell을 엽니다.
 
-집 PC의 AWS CLI는 콘솔에 로그인하는 IAM 사용자의 액세스 키를 씁니다. 루트 계정 키와 4장 S3 사용자의 키는 넣지 않습니다. IAM 사용자 페이지의 보안 자격 증명에서 액세스 키를 만듭니다. 사용 사례는 Command Line Interface (CLI)입니다. 비밀 액세스 키는 이 화면에서만 보입니다.
+집 PC의 AWS CLI는 콘솔에 로그인하는 IAM 사용자의 액세스 키를 씁니다. 루트 계정 키와 4장 사용자 `groupware-s3`의 키는 넣지 않습니다. IAM 사용자 페이지의 보안 자격 증명에서 액세스 키를 만듭니다. 사용 사례는 Command Line Interface (CLI)입니다. 비밀 액세스 키는 이 화면에서만 보입니다.
 
 ```powershell
 aws configure
@@ -161,9 +161,10 @@ nslookup user.darkhanmarie.site 8.8.8.8
 | 직원 사진 | `{테넌트 UUID}/profile/{UUID}.{확장자}` |
 | 결재 첨부 | `{테넌트 UUID}/approvals/{문서 ID}/{UUID}{확장자}` |
 
-S3 콘솔에서 버킷을 만듭니다. 리전은 서울이고, 퍼블릭 액세스는 모두 차단합니다. 버킷 이름은 `groupware-app.yaml`의 `S3_BUCKET`에 넣습니다.
+S3 콘솔에서 버킷을 만듭니다. 이름은 `groupware-darkhanmarie`입니다. 리전은 서울이고, 퍼블릭 액세스는 모두 차단합니다. 나머지는 기본으로 생성합니다.
+이 이름을 `groupware-app.yaml`의 `S3_BUCKET`에 넣습니다.
 
-IAM 사용자를 만들고 액세스 키를 발급합니다. 권한은 그 버킷만 다룹니다. `버킷이름`은 방금 만든 이름으로 바꿉니다.
+IAM 사용자 이름은 `groupware-s3`입니다. 액세스 키는 이 사용자로 발급합니다. 권한 정책 이름도 `groupware-s3`입니다. 권한은 `groupware-darkhanmarie`만 다룹니다.
 
 ```json
 {
@@ -172,12 +173,12 @@ IAM 사용자를 만들고 액세스 키를 발급합니다. 권한은 그 버�
     {
       "Effect": "Allow",
       "Action": ["s3:ListBucket"],
-      "Resource": "arn:aws:s3:::버킷이름"
+      "Resource": "arn:aws:s3:::groupware-darkhanmarie"
     },
     {
       "Effect": "Allow",
       "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-      "Resource": "arn:aws:s3:::버킷이름/*"
+      "Resource": "arn:aws:s3:::groupware-darkhanmarie/*"
     }
   ]
 }
@@ -187,11 +188,11 @@ IAM 사용자를 만들고 액세스 키를 발급합니다. 권한은 그 버�
 
 | 키 | 값 |
 |---|---|
-| `S3_BUCKET` | 버킷 이름 |
+| `S3_BUCKET` | `groupware-darkhanmarie` |
 | `S3_REGION` | `ap-northeast-2` |
 | `S3_ENDPOINT` | 빈 문자열 |
-| `S3_ACCESS_KEY` | 액세스 키 |
-| `S3_SECRET_KEY` | 시크릿 키 |
+| `S3_ACCESS_KEY` | 사용자 `groupware-s3`의 액세스 키 |
+| `S3_SECRET_KEY` | 사용자 `groupware-s3`의 시크릿 키 |
 
 이 값은 6장에서 Secret을 적용할 때 올라갑니다. 이미 파드가 떠 있으면 Secret을 다시 적용하고 `hr-service`와 `approval-service` 파드를 지웁니다. `S3_BUCKET`이 비어 있으면 hr-service는 사진을 파드 디스크에 저장합니다. 파드를 다시 만들면 그 파일은 사라집니다.
 
