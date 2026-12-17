@@ -17,13 +17,13 @@
 
 화면은 두 개입니다. `user.example.com`과 `<slug>.user.example.com`은 tenant-web입니다. `admin.example.com`은 platform-web입니다. API는 `api.example.com`입니다.
 
-1장에서 EKS 클러스터를 만들고 집 PC kubeconfig를 맞춥니다. 2장에서 Ingress 컨트롤러를 설치합니다. 3장 Route 53을 먼저 만들어 이름 조회가 퍼지는 동안 4장에서 Argo CD와 프로젝트를 올립니다. Secret 값은 [배포 가이드](배포-가이드.md)를 따릅니다. 앱 이미지는 8장 ECR에 올립니다. Sync 전에 7장 RDS를 만들고 `postgres-host`를 채웁니다. 6장은 S3입니다. 개발 PC의 Postgres는 `compose.yaml`의 `groupware-postgres` 컨테이너를 그대로 씁니다.
+1장에서 EKS 클러스터를 만들고 집 PC kubeconfig를 맞춥니다. 2장에서 Ingress 컨트롤러를 설치합니다. 3장 Route 53을 먼저 만들어 이름 조회가 퍼집니다. 4장에서 S3를 만들고, 5장에서 RDS를 만든 뒤 `postgres-host`를 채웁니다. 6장에서 Argo CD를 설치하고 Secret을 적용합니다. Secret 값은 [배포 가이드](배포-가이드.md)를 따릅니다. 앱 이미지는 7장 ECR에 올립니다. Sync 명령은 7장 뒤에 있습니다. 그 다음 첫 관리자를 넣고, 8장에서 인증서를 발급합니다. 개발 PC의 Postgres는 `compose.yaml`의 `groupware-postgres` 컨테이너를 그대로 씁니다.
 
 ## 비용
 
-이 절차에서는 EKS 제어 평면, 노드, 노드 디스크, 네트워크 로드밸런서, Route 53 호스팅 영역, 가비아 도메인 등록이 청구될 수 있습니다. 6장의 S3, 7장의 RDS, 8장의 ECR은 따로 청구됩니다.
+이 절차에서는 EKS 제어 평면, 노드, 노드 디스크, 네트워크 로드밸런서, Route 53 호스팅 영역, 가비아 도메인 등록이 청구될 수 있습니다. 4장의 S3, 5장의 RDS, 7장의 ECR은 따로 청구됩니다.
 
-제어 평면은 클러스터를 켜 둔 동안 나옵니다. 노드는 `t3.xlarge` 한 대입니다. vCPU 4개, 메모리 16GiB입니다. Kafka와 서비스 파드가 이 메모리 안에서 같이 뜹니다. Postgres는 이 노드에 두지 않고 7장 RDS를 씁니다.
+제어 평면은 클러스터를 켜 둔 동안 나옵니다. 노드는 `t3.xlarge` 한 대입니다. vCPU 4개, 메모리 16GiB입니다. Kafka와 서비스 파드가 이 메모리 안에서 같이 뜹니다. Postgres는 이 노드에 두지 않고 5장 RDS를 씁니다.
 
 디스크는 노드의 100GiB gp3입니다. 노드를 지워도 볼륨이 남으면 용량만큼 나옵니다.
 
@@ -39,9 +39,9 @@
 
 Route 53 요금을 멈추려면 호스팅 영역 `darkhanmarie.site`를 삭제합니다. 도메인 유지 요금을 멈추려면 가비아에서 등록한 도메인의 기간 연장을 하지 않습니다. 만기 뒤에는 이 도메인을 쓸 수 없습니다.
 
-6장 S3 요금을 멈추려면 버킷을 비운 뒤 삭제합니다. S3 콘솔에서 버킷의 비우기를 실행하고, 비우기가 끝나면 버킷을 삭제합니다. 버킷을 지우면 직원 사진과 결재 첨부도 사라집니다.
+4장 S3 요금을 멈추려면 버킷을 비운 뒤 삭제합니다. S3 콘솔에서 버킷의 비우기를 실행하고, 비우기가 끝나면 버킷을 삭제합니다. 버킷을 지우면 직원 사진과 결재 첨부도 사라집니다.
 
-7장 RDS 요금을 멈추려면 DB 인스턴스를 삭제합니다. 삭제 화면에서 최종 스냅샷 만들기를 끕니다. 자동 백업이 남아 있으면 RDS 자동 백업 목록에서 그 백업도 삭제합니다. 인스턴스를 지우면 데이터베이스 6개의 데이터도 사라집니다.
+5장 RDS 요금을 멈추려면 DB 인스턴스를 삭제합니다. 삭제 화면에서 최종 스냅샷 만들기를 끕니다. 자동 백업이 남아 있으면 RDS 자동 백업 목록에서 그 백업도 삭제합니다. 인스턴스를 지우면 데이터베이스 6개의 데이터도 사라집니다.
 
 ## 1. EKS 클러스터
 
@@ -71,11 +71,11 @@ EKS 메뉴에서 클러스터 추가, 생성을 누릅니다. 구성 옵션은 �
 노드 그룹이 Active이면 EBS CSI 드라이버를 설치합니다. 1장의 100GiB는 노드 루트 디스크이고, 이 데이터 디스크와는 별도입니다.
 
 EKS 클러스터 `groupware`의 추가 기능에 `Amazon EBS CSI 드라이버`가 없다면 추가 기능 가져오기 버튼을 누르고 `AWS 추가 기능`섹션에 `Amazon EBS CSI 드라이버`를 체크하고 다음 버튼을 누릅니다.
-IAM 역할은 `groupware-eks-ebs`를 고릅니다. 추가 기능 엑세스에 EKS Pod Identity 버튼이 없으면 `Amazon EKS Pod Identity 에이전트` 추가 기능도 추가합니다. 추가 기능 상태가 Active인 뒤에 4장 Sync를 합니다. Sync가 StorageClass `gp3`를 만듭니다.
+IAM 역할은 `groupware-eks-ebs`를 고릅니다. 추가 기능 엑세스에 EKS Pod Identity 버튼이 없으면 `Amazon EKS Pod Identity 에이전트` 추가 기능도 추가합니다. 추가 기능 상태가 Active인 뒤에 7장 뒤의 Sync를 합니다. Sync가 StorageClass `gp3`를 만듭니다.
 
 노드 그룹이 Active이면 집 PC에서 이 클러스터를 봅니다. 아래 명령은 집 PC PowerShell에서, 저장소 폴더를 연 상태로 칩니다. `kubectl version --client`와 `helm version`이 버전을 출력하면 됩니다. Helm이 없으면 `winget install Helm.Helm`으로 설치한 뒤 새 PowerShell을 엽니다. AWS CLI가 없으면 `winget install Amazon.AWSCLI`로 설치한 뒤 새 PowerShell을 엽니다.
 
-집 PC의 AWS CLI는 콘솔에 로그인하는 IAM 사용자의 액세스 키를 씁니다. 루트 계정 키와 6장 S3 사용자의 키는 넣지 않습니다. IAM 사용자 페이지의 보안 자격 증명에서 액세스 키를 만듭니다. 사용 사례는 Command Line Interface (CLI)입니다. 비밀 액세스 키는 이 화면에서만 보입니다.
+집 PC의 AWS CLI는 콘솔에 로그인하는 IAM 사용자의 액세스 키를 씁니다. 루트 계정 키와 4장 S3 사용자의 키는 넣지 않습니다. IAM 사용자 페이지의 보안 자격 증명에서 액세스 키를 만듭니다. 사용 사례는 Command Line Interface (CLI)입니다. 비밀 액세스 키는 이 화면에서만 보입니다.
 
 ```powershell
 aws configure
@@ -125,7 +125,7 @@ kubectl get svc -n ingress-nginx ingress-nginx-controller
 
 ## 3. Route 53
 
-이름 조회가 퍼지려면 시간이 걸립니다. 2장 로드밸런서의 `EXTERNAL-IP`가 보이면 4장보다 먼저 이 장을 합니다.
+이름 조회가 퍼지려면 시간이 걸립니다. 2장 로드밸런서의 `EXTERNAL-IP`가 보이면 6장보다 먼저 이 장을 합니다.
 
 퍼블릭 호스팅 영역을 만듭니다. 도메인 이름은 `darkhanmarie.site`입니다. 구매한 도메인이 다르면 그 이름으로 바꿉니다. 영역이 만들어지면 `NS` 레코드에 네임서버 4개가 있습니다. 가비아 도메인의 네임서버를 이 4개로 바꿉니다. 바꾼 뒤부터 조회가 Route 53으로 옵니다.
 
@@ -152,168 +152,7 @@ kubectl get svc -n ingress-nginx ingress-nginx-controller
 nslookup user.darkhanmarie.site 8.8.8.8
 ```
 
-## 4. 클러스터에 프로젝트 올리기
-
-이 절은 EKS에 프로젝트를 올리고, Argo CD로 Sync할 수 있게 합니다. 공개 주소로 사이트가 열리려면 Ingress와 파드가 이 클러스터에 있어야 합니다.
-
-이 절의 명령은 집 PC PowerShell에서 칩니다. `kubectl`은 1장에서 맞춘 EKS kubeconfig를 봅니다.
-
-Secret 파일은 집 PC에서 만듭니다. `groupware-infra.yaml`과 `groupware-app.yaml`의 값은 `docs/배포-가이드.md` 1장대로 채웁니다. 앱 이미지는 8장대로 ECR에 올라가 있어야 합니다.
-
-`groupware-infra.yaml`과 `groupware-app.yaml`은 `.gitignore`에 있습니다. `git status`에 나오면 안 됩니다.
-
-Argo CD가 없으면 Application을 등록할 수 없습니다. 아래 명령은 이 클러스터에 Argo CD를 설치하는 작업입니다.
-
-```powershell
-kubectl create namespace argocd
-kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
-kubectl wait --namespace argocd --for=condition=Ready pod --all --timeout=300s
-```
-
-스키마 SQL은 `k8s/base` 밖에 있습니다. Argo CD 3는 Application 매니페스트의 `kustomize.buildOptions`를 받지 않습니다. 아래 명령은 ConfigMap `argocd-cm`에 그 옵션을 넣는 작업입니다.
-
-```powershell
-'{"data":{"kustomize.buildOptions":"--load-restrictor LoadRestrictionsNone"}}' | Set-Content -Encoding ascii $env:TEMP\argocd-cm.json
-kubectl -n argocd patch cm argocd-cm --type merge --patch-file $env:TEMP\argocd-cm.json
-kubectl -n argocd rollout restart deploy/argocd-repo-server
-kubectl -n argocd rollout status deploy/argocd-repo-server
-```
-
-Application `groupware-platform`은 `https://github.com/ibm05-team-3/groupware-platform.git`의 `main` 브랜치에서 `k8s/overlays/aws`를 읽습니다. 저장소는 공개입니다. Argo CD는 로그인 없이 `main`을 읽습니다. 이 overlay는 클러스터 안 Postgres를 만들지 않습니다. 자동 Sync는 없습니다.
-
-프로젝트와 Application을 등록합니다. Application 매니페스트에는 `kustomize.buildOptions`를 넣지 않습니다.
-
-```powershell
-kubectl apply -f k8s\argocd\project.yaml
-kubectl apply -f k8s\argocd\application.yaml
-```
-
-Secret `groupware-infra`와 `groupware-app`은 Git에 없습니다. Sync는 이 Secret을 만들지 않습니다. 아래 명령은 네임스페이스 `groupware`를 만들고 두 Secret을 적용하는 작업입니다. Secret 매니페스트의 네임스페이스는 `groupware`입니다. `postgres-host`는 7장에서 RDS 엔드포인트로 바꿉니다. 7장 전이면 샘플의 `postgres`는 클러스터 안에 데이터베이스가 없어서 스키마 Job이 실패합니다. RDS를 먼저 만들고 Secret을 채운 뒤 Sync합니다.
-
-```powershell
-kubectl create namespace groupware --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -f k8s\base\platform\groupware-infra.yaml
-kubectl apply -f k8s\base\platform\groupware-app.yaml
-```
-
-값을 바꾼 뒤에는 같은 명령을 다시 실행합니다. 그 다음 해당 값을 읽는 파드를 재시작합니다. 이미 떠 있는 프로세스는 Secret 변경을 다시 읽지 않습니다.
-
-이미지가 ECR에 없거나 노드 역할에 `AmazonEC2ContainerRegistryReadOnly`가 없으면 파드는 `ImagePullBackOff`가 됩니다. 이미지 올리기는 8장입니다.
-
-config-server는 기동할 때 [groupware-platform-config](https://github.com/ibm05-team-3/groupware-platform-config)의 `main`을 clone합니다. 그 브랜치를 클러스터에서 읽을 수 있어야 합니다. 비공개이면 config-server가 설정을 받지 못하고, `fail-fast`인 서비스는 뜨지 않습니다.
-
-아래 명령은 Application `groupware-platform`에 Sync를 요청하는 작업입니다. 자동 Sync는 없으므로 이 명령을 실행합니다. 패치는 `operation.sync`만 넣고, Argo CD는 그 필드를 Sync 한 번으로 처리합니다. 8장에서 이미지를 ECR에 올린 뒤, 7장 RDS 엔드포인트를 `postgres-host`에 넣은 뒤에 합니다.
-
-```powershell
-'{"operation":{"sync":{}}}' | Set-Content -Encoding ascii $env:TEMP\groupware-sync.json
-kubectl patch application groupware-platform -n argocd --type merge --patch-file $env:TEMP\groupware-sync.json
-```
-
-Sync 중 Job `groupware-schema`가 서비스 데이터베이스와 테이블을 만듭니다. 테이블이 이미 있으면 생성 SQL은 다시 실행하지 않습니다.
-
-Sync가 끝나면 Ingress `groupware`, Ingress `groupware-tenant-web`, 앱 파드가 생깁니다. 스키마 Job이 실패하면 서비스 파드는 테이블이 없어 준비 상태가 되지 않습니다.
-
-다음과 같은 문제가 있으면 파드는 `ImagePullBackOff`가 됩니다.
-- ECR에 해당 이미지가 업로드되지 않은 경우
-- 이미지 이름이나 태그가 계정 ID, 리전, 서비스 이름과 다른 경우
-- 노드 역할에 `AmazonEC2ContainerRegistryReadOnly`가 없는 경우
-
-```powershell
-kubectl get pods -n groupware
-kubectl logs -n groupware job/groupware-schema
-```
-
-## 5. 인증서와 확인
-
-이 장은 `user`, `admin`, `api`, `eureka`, `grafana`, `prometheus`, `rabbitmq` 인증서를 발급합니다. 결과는 Secret `groupware-tls`입니다. 고객사 주소 `*.user.example.com`은 아래에서 인증서 한 장으로 발급합니다.
-
-cert-manager가 이 클러스터에서 인증서를 발급합니다. `k8s/base/platform/ingress.yaml`에는 `cert-manager.io/cluster-issuer: letsencrypt-prod`와 Secret `groupware-tls`가 이미 있습니다. 그 파일에 같은 값을 다시 넣지 않습니다.
-
-발급 전에 4장 Sync와 3장 DNS가 끝나 있어야 합니다. Let’s Encrypt는 `http://호스트/.well-known/acme-challenge/`로 2장 로드밸런서의 80번에 접속합니다.
-
-cert-manager는 저장소 매니페스트에 없습니다. 아래 명령은 이 클러스터에 한 번 설치하는 작업입니다. 집 PC PowerShell에서 칩니다.
-
-```powershell
-kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.21.3/cert-manager.yaml
-kubectl wait --namespace cert-manager --for=condition=Ready pod --all --timeout=180s
-```
-
-발급자는 ClusterIssuer입니다. `letsencrypt-prod.yaml`은 `k8s/base`에 넣지 않습니다. Kustomize가 네임스페이스 `groupware`를 붙입니다. 집 PC에서 아래 내용을 `keystore/secret/letsencrypt-prod.yaml`로 저장합니다. `email`은 만료 알림을 받을 주소로 바꿉니다.
-
-`keystore/secret/`은 `.gitignore`에 있습니다. `letsencrypt-prod.yaml`은 Git 저장소에 올리지 마세요.
-
-```yaml
-apiVersion: cert-manager.io/v1
-kind: ClusterIssuer
-metadata:
-  name: letsencrypt-prod
-spec:
-  acme:
-    server: https://acme-v02.api.letsencrypt.org/directory
-    email: you@example.com
-    privateKeySecretRef:
-      name: letsencrypt-prod-account
-    solvers:
-      - http01:
-          ingress:
-            class: nginx
-```
-
-아래 명령은 ClusterIssuer를 이 클러스터에 적용하는 작업입니다. 집 PC PowerShell에서 칩니다.
-
-```powershell
-kubectl apply -f keystore\secret\letsencrypt-prod.yaml
-kubectl get certificate -n groupware
-kubectl describe certificate groupware-tls -n groupware
-```
-
-ClusterIssuer가 생기면 cert-manager가 4장에서 올라간 Ingress `groupware`를 보고 `Certificate` `groupware-tls`를 만듭니다. `READY`가 `True`이면 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`이 열립니다. `wrong status code '404'`이면 챌린지 Ingress가 이 EKS 클러스터가 아닌 다른 클러스터에 있습니다. 1장의 kubeconfig가 `groupware`를 보는지 확인합니다.
-
-`*.user.example.com` 인증서 한 장을 발급해 Secret `groupware-tenant-web-tls`에 넣습니다. `https://<slug>.user.example.com`은 이 인증서를 같이 씁니다. 고객사를 만들 때마다 다시 받지 않습니다.
-
-3장의 `*.user` 별칭이 로드밸런서를 가리키고 있어야 합니다. 아래 명령은 집 PC에서 Docker로 certbot을 실행합니다. `you@example.com`은 5장 ClusterIssuer의 `email`과 같은 주소로 바꿉니다. 인증서 파일은 `keystore/secret/letsencrypt`에 쌓입니다. 이 폴더는 Git에 올리지 않습니다.
-
-```powershell
-docker run --rm -it -v "${PWD}/keystore/secret/letsencrypt:/etc/letsencrypt" certbot/certbot certonly --manual --preferred-challenges dns --agree-tos --email you@example.com -d "*.user.example.com"
-```
-
-certbot이 TXT 값을 출력하고 기다립니다. 3장 호스팅 영역에 TXT 레코드를 추가합니다. 레코드 이름은 `_acme-challenge.user`이고, 값은 certbot이 출력한 문자열입니다. 따옴표는 붙이지 않습니다.
-
-저장한 뒤 집 PC에서 확인합니다.
-
-```powershell
-nslookup -type=TXT _acme-challenge.user.example.com 8.8.8.8
-```
-
-응답에 certbot이 출력한 문자열이 보이면 certbot 창에서 Enter를 누릅니다. 그 전에 누르면 발급이 실패합니다. 구매한 도메인이 다르면 `-d`와 아래 경로의 `user.example.com`도 그 이름으로 바꿉니다. certbot이 끝에 출력하는 저장 경로를 씁니다.
-
-```powershell
-kubectl create secret tls groupware-tenant-web-tls -n groupware --cert=keystore/secret/letsencrypt/live/user.example.com/fullchain.pem --key=keystore/secret/letsencrypt/live/user.example.com/privkey.pem --dry-run=client -o yaml | kubectl apply -f -
-```
-
-이 Secret은 Git에 올리지 않습니다. Ingress `groupware-tenant-web`이 이 Secret을 읽습니다. 발급이 끝나면 Route 53의 TXT 레코드는 지웁니다.
-
-브라우저에서 `https://acme.user.example.com`을 엽니다. 자물쇠가 보이면 인증서가 적용된 것입니다. 이 주소는 tenant-web으로 들어갑니다. 실제 고객사 주소는 `https://<slug>.user.example.com`입니다.
-
-인증서 유효 기간은 90일입니다. cert-manager는 이 Secret을 갱신하지 않습니다. 만료 전에 같은 certbot 명령을 다시 실행하고, TXT 레코드는 새로 출력된 값으로 다시 만듭니다. 발급이 끝나면 위의 Secret 명령을 다시 실행합니다.
-
-아래 주소는 샘플 도메인 `example.com`입니다. 실제 이름은 `k8s/base/platform/ingress.yaml`과 `ingress-tenant-web.yaml`의 `host`와 같습니다.
-
-아래 명령어는 `nslookup`으로 도메인 이름이 어떤 주소로 응답하는지 조회하는 작업입니다.
-
-```powershell
-nslookup user.example.com
-nslookup admin.example.com
-nslookup api.example.com
-```
-
-응답이 2장의 로드밸런서이면 브라우저에서 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`을 엽니다. 4장 Sync로 이 클러스터에 Ingress와 파드가 올라가 있어야 페이지가 나옵니다.
-
-고객사 주소는 `https://<slug>.user.example.com`입니다. `<slug>`는 테넌트의 slug입니다. 고정 주소 인증서를 끝내면 `user`, `admin`, `api`의 HTTPS가 열리고, 고객사 인증서를 끝내면 고객사 주소의 HTTPS가 열립니다.
-
-구매한 도메인으로 맞출 파일은 문서 앞의 목록과 같습니다. 이름을 바꾼 뒤 이미지를 다시 빌드하고 Sync합니다.
-
-## 6. S3
+## 4. S3
 
 직원 사진과 결재 첨부는 버킷 하나를 같이 씁니다. 객체 키는 서버가 만듭니다.
 
@@ -354,9 +193,9 @@ IAM 사용자를 만들고 액세스 키를 발급합니다. 권한은 그 버�
 | `S3_ACCESS_KEY` | 액세스 키 |
 | `S3_SECRET_KEY` | 시크릿 키 |
 
-4장대로 Secret을 다시 적용하고, `hr-service`와 `approval-service` 파드를 지웁니다. `S3_BUCKET`이 비어 있으면 hr-service는 사진을 파드 디스크에 저장합니다. 파드를 다시 만들면 그 파일은 사라집니다.
+이 값은 6장에서 Secret을 적용할 때 올라갑니다. 이미 파드가 떠 있으면 Secret을 다시 적용하고 `hr-service`와 `approval-service` 파드를 지웁니다. `S3_BUCKET`이 비어 있으면 hr-service는 사진을 파드 디스크에 저장합니다. 파드를 다시 만들면 그 파일은 사라집니다.
 
-## 7. RDS
+## 5. RDS
 
 배포 데이터베이스는 RDS PostgreSQL 17 인스턴스 하나입니다. 그 안에 데이터베이스 6개를 둡니다. 스키마 Job이 데이터베이스와 테이블, `ai_service`의 `vector` 확장을 만듭니다. 콘솔에서 데이터베이스 6개를 미리 만들 필요는 없습니다.
 
@@ -390,52 +229,65 @@ postgres-password: "마스터암호"
 postgres-sslmode: "require"
 ```
 
-Secret을 다시 적용합니다.
-
-```powershell
-kubectl apply -f k8s\base\platform\groupware-infra.yaml
-```
-
-Application `path`는 `k8s/overlays/aws`입니다. 이 overlay는 클러스터 안 Postgres를 만들지 않습니다. 접속은 위의 `postgres-host`만 봅니다. Secret을 적용한 뒤 4장 Sync를 다시 요청합니다. Sync의 Job `groupware-schema`가 RDS에 데이터베이스와 테이블을 만듭니다.
+이 파일은 6장에서 Secret으로 적용합니다. 7장 뒤의 Sync의 Job `groupware-schema`가 RDS에 데이터베이스와 테이블을 만듭니다. 클러스터 안에는 Postgres를 만들지 않습니다.
 
 `vector` 생성이 권한 오류로 실패하면, 파라미터 그룹의 `shared_preload_libraries`에 `vector`를 넣고 RDS를 재시작한 뒤 Sync합니다.
 
 로컬 `compose.yaml` 데이터는 RDS로 복사되지 않습니다. 배포 데이터베이스는 스키마 Job이 빈 상태로 만듭니다.
 
-Sync로 `user_service`와 `users`, `roles`, `user_platform_roles`가 생긴 뒤 첫 본사 관리자를 이 RDS에 넣습니다.
+## 6. 클러스터에 프로젝트 올리기
 
-운영 프로파일은 관리자 계정을 만들지 않습니다. 개발 프로파일의 `InitialDataLoader`만 `admin@naver.com`과 본사 역할 `platform_admin`을 넣습니다. 배포의 `SPRING_PROFILES_ACTIVE`는 `prod`입니다.
+이 절은 EKS에 프로젝트를 올리고, Argo CD로 Sync할 수 있게 합니다. 공개 주소로 사이트가 열리려면 Ingress와 파드가 이 클러스터에 있어야 합니다.
 
-첫 관리자 한 명은 `user_service` 데이터베이스에 직접 넣습니다. 4장 Sync로 `users`, `roles`, `user_platform_roles`가 생긴 뒤에 합니다. 같은 이메일이 이미 있으면 다시 넣지 않습니다. `platform_admin` 행은 스키마 Job의 `roles-invitation.sql`이 만듭니다. 그 행이 없으면 역할 INSERT가 실패합니다.
+이 절의 명령은 집 PC PowerShell에서 칩니다. `kubectl`은 1장에서 맞춘 EKS kubeconfig를 봅니다.
 
-비밀번호는 평문으로 넣지 않습니다. `users.password`는 `{bcrypt}`로 시작하는 해시입니다. 이 SQL과 평문 비밀번호는 Git에 올리지 않습니다.
+Secret 파일은 집 PC에서 만듭니다. `groupware-infra.yaml`과 `groupware-app.yaml`의 값은 `docs/배포-가이드.md` 1장대로 채웁니다.
 
-해시를 만듭니다. `admin:` 뒤를 복사하고 앞에 `{bcrypt}`를 붙입니다. `$2y$`는 그대로 둡니다.
+`groupware-infra.yaml`과 `groupware-app.yaml`은 `.gitignore`에 있습니다. `git status`에 나오면 안 됩니다.
 
-```powershell
-docker run --rm httpd:2.4-alpine htpasswd -nbB admin "여기에-비밀번호"
-```
-
-이메일은 소문자로 넣습니다. 이 RDS의 `user_service`에 접속합니다. `엔드포인트호스트`는 위 RDS 엔드포인트이고, 암호는 프롬프트에 입력합니다.
+Argo CD가 없으면 Application을 등록할 수 없습니다. 아래 명령은 이 클러스터에 Argo CD를 설치하는 작업입니다.
 
 ```powershell
-kubectl run psql --rm -it --restart=Never -n groupware --image=postgres:17.11-alpine -- psql "host=엔드포인트호스트 port=5432 dbname=user_service user=postgres sslmode=require"
+kubectl create namespace argocd
+kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+kubectl wait --namespace argocd --for=condition=Ready pod --all --timeout=300s
 ```
 
-`<이메일>`과 `<해시>`만 바꾼 뒤 실행합니다. `<해시>`에는 `{bcrypt}$2y$...` 전체를 넣습니다.
+스키마 SQL은 `k8s/base` 밖에 있습니다. Argo CD 3는 Application 매니페스트의 `kustomize.buildOptions`를 받지 않습니다. 아래 명령은 ConfigMap `argocd-cm`에 그 옵션을 넣는 작업입니다.
 
-```sql
-INSERT INTO users (email, password, enabled, account_non_locked, created_at, updated_at)
-VALUES ('<이메일>', '<해시>', TRUE, TRUE, NOW(), NOW())
-RETURNING id;
-
-INSERT INTO user_platform_roles (user_id, role, scope, created_at, updated_at)
-VALUES ('<방금 나온 id>', 'platform_admin', 'PLATFORM', NOW(), NOW());
+```powershell
+'{"data":{"kustomize.buildOptions":"--load-restrictor LoadRestrictionsNone"}}' | Set-Content -Encoding ascii $env:TEMP\argocd-cm.json
+kubectl -n argocd patch cm argocd-cm --type merge --patch-file $env:TEMP\argocd-cm.json
+kubectl -n argocd rollout restart deploy/argocd-repo-server
+kubectl -n argocd rollout status deploy/argocd-repo-server
 ```
 
-이 계정으로 `https://admin.<도메인>` 본사 화면에 로그인합니다. 고객사 화면은 `https://user.<도메인>`이고, 고객사 주소는 `https://<slug>.user.<도메인>`입니다.
+Application `groupware-platform`은 `https://github.com/ibm05-team-3/groupware-platform.git`의 `main` 브랜치에서 `k8s/overlays/aws`를 읽습니다. 저장소는 공개입니다. Argo CD는 로그인 없이 `main`을 읽습니다. 이 overlay는 클러스터 안 Postgres를 만들지 않습니다. 자동 Sync는 없습니다.
 
-## 8. ECR
+프로젝트와 Application을 등록합니다. Application 매니페스트에는 `kustomize.buildOptions`를 넣지 않습니다.
+
+```powershell
+kubectl apply -f k8s\argocd\project.yaml
+kubectl apply -f k8s\argocd\application.yaml
+```
+
+Secret `groupware-infra`와 `groupware-app`은 Git에 없습니다. Sync는 이 Secret을 만들지 않습니다. 아래 명령은 네임스페이스 `groupware`를 만들고 두 Secret을 적용하는 작업입니다. Secret 매니페스트의 네임스페이스는 `groupware`입니다. `postgres-host`는 5장에서 넣은 RDS 엔드포인트입니다.
+
+```powershell
+kubectl create namespace groupware --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -f k8s\base\platform\groupware-infra.yaml
+kubectl apply -f k8s\base\platform\groupware-app.yaml
+```
+
+값을 바꾼 뒤에는 같은 명령을 다시 실행합니다. 그 다음 해당 값을 읽는 파드를 재시작합니다. 이미 떠 있는 프로세스는 Secret 변경을 다시 읽지 않습니다.
+
+이미지가 ECR에 없거나 노드 역할에 `AmazonEC2ContainerRegistryReadOnly`가 없으면 파드는 `ImagePullBackOff`가 됩니다. 이미지 올리기는 7장입니다.
+
+config-server는 기동할 때 [groupware-platform-config](https://github.com/ibm05-team-3/groupware-platform-config)의 `main`을 clone합니다. 그 브랜치를 클러스터에서 읽을 수 있어야 합니다. 비공개이면 config-server가 설정을 받지 못하고, `fail-fast`인 서비스는 뜨지 않습니다.
+
+Sync 명령은 7장 뒤에 있습니다.
+
+## 7. ECR
 
 앱 Deployment는 `<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/<서비스>:latest`를 받습니다. 리전은 서울입니다. 계정 ID는 집 PC에서 확인합니다.
 
@@ -552,3 +404,148 @@ aws ecr describe-images --region ap-northeast-2 --repository-name user-service
 ```powershell
 kubectl delete pod -n groupware -l app.kubernetes.io/name=user-service
 ```
+
+아래 명령은 Application `groupware-platform`에 Sync를 요청하는 작업입니다. 자동 Sync는 없으므로 이 명령을 실행합니다. 패치는 `operation.sync`만 넣고, Argo CD는 그 필드를 Sync 한 번으로 처리합니다. 5장에서 `postgres-host`를 채우고, 6장에서 Secret을 적용하고, 7장에서 이미지를 ECR에 올린 뒤에 합니다. 7장에서 바꾼 레지스트리 주소는 `main`에 있어야 합니다.
+
+```powershell
+'{"operation":{"sync":{}}}' | Set-Content -Encoding ascii $env:TEMP\groupware-sync.json
+kubectl patch application groupware-platform -n argocd --type merge --patch-file $env:TEMP\groupware-sync.json
+```
+
+Sync 중 Job `groupware-schema`가 서비스 데이터베이스와 테이블을 만듭니다. 테이블이 이미 있으면 생성 SQL은 다시 실행하지 않습니다.
+
+Sync가 끝나면 Ingress `groupware`, Ingress `groupware-tenant-web`, 앱 파드가 생깁니다. 스키마 Job이 실패하면 서비스 파드는 테이블이 없어 준비 상태가 되지 않습니다.
+
+다음과 같은 문제가 있으면 파드는 `ImagePullBackOff`가 됩니다.
+- ECR에 해당 이미지가 업로드되지 않은 경우
+- 이미지 이름이나 태그가 계정 ID, 리전, 서비스 이름과 다른 경우
+- 노드 역할에 `AmazonEC2ContainerRegistryReadOnly`가 없는 경우
+
+```powershell
+kubectl get pods -n groupware
+kubectl logs -n groupware job/groupware-schema
+```
+
+7장 뒤의 Sync로 `user_service`와 `users`, `roles`, `user_platform_roles`가 생긴 뒤 첫 본사 관리자를 이 RDS에 넣습니다.
+
+운영 프로파일은 관리자 계정을 만들지 않습니다. 개발 프로파일의 `InitialDataLoader`만 `admin@naver.com`과 본사 역할 `platform_admin`을 넣습니다. 배포의 `SPRING_PROFILES_ACTIVE`는 `prod`입니다.
+
+첫 관리자 한 명은 `user_service` 데이터베이스에 직접 넣습니다. 7장 뒤의 Sync로 `users`, `roles`, `user_platform_roles`가 생긴 뒤에 합니다. 같은 이메일이 이미 있으면 다시 넣지 않습니다. `platform_admin` 행은 스키마 Job의 `roles-invitation.sql`이 만듭니다. 그 행이 없으면 역할 INSERT가 실패합니다.
+
+비밀번호는 평문으로 넣지 않습니다. `users.password`는 `{bcrypt}`로 시작하는 해시입니다. 이 SQL과 평문 비밀번호는 Git에 올리지 않습니다.
+
+해시를 만듭니다. `admin:` 뒤를 복사하고 앞에 `{bcrypt}`를 붙입니다. `$2y$`는 그대로 둡니다.
+
+```powershell
+docker run --rm httpd:2.4-alpine htpasswd -nbB admin "여기에-비밀번호"
+```
+
+이메일은 소문자로 넣습니다. 이 RDS의 `user_service`에 접속합니다. `엔드포인트호스트`는 5장에서 복사한 RDS 엔드포인트이고, 암호는 프롬프트에 입력합니다.
+
+```powershell
+kubectl run psql --rm -it --restart=Never -n groupware --image=postgres:17.11-alpine -- psql "host=엔드포인트호스트 port=5432 dbname=user_service user=postgres sslmode=require"
+```
+
+`<이메일>`과 `<해시>`만 바꾼 뒤 실행합니다. `<해시>`에는 `{bcrypt}$2y$...` 전체를 넣습니다.
+
+```sql
+INSERT INTO users (email, password, enabled, account_non_locked, created_at, updated_at)
+VALUES ('<이메일>', '<해시>', TRUE, TRUE, NOW(), NOW())
+RETURNING id;
+
+INSERT INTO user_platform_roles (user_id, role, scope, created_at, updated_at)
+VALUES ('<방금 나온 id>', 'platform_admin', 'PLATFORM', NOW(), NOW());
+```
+
+이 계정으로 `https://admin.<도메인>` 본사 화면에 로그인합니다. 고객사 화면은 `https://user.<도메인>`이고, 고객사 주소는 `https://<slug>.user.<도메인>`입니다.
+
+## 8. 인증서와 확인
+
+이 장은 `user`, `admin`, `api`, `eureka`, `grafana`, `prometheus`, `rabbitmq` 인증서를 발급합니다. 결과는 Secret `groupware-tls`입니다. 고객사 주소 `*.user.example.com`은 아래에서 인증서 한 장으로 발급합니다.
+
+cert-manager가 이 클러스터에서 인증서를 발급합니다. `k8s/base/platform/ingress.yaml`에는 `cert-manager.io/cluster-issuer: letsencrypt-prod`와 Secret `groupware-tls`가 이미 있습니다. 그 파일에 같은 값을 다시 넣지 않습니다.
+
+발급 전에 7장 뒤의 Sync와 3장 DNS가 끝나 있어야 합니다. Let’s Encrypt는 `http://호스트/.well-known/acme-challenge/`로 2장 로드밸런서의 80번에 접속합니다.
+
+cert-manager는 저장소 매니페스트에 없습니다. 아래 명령은 이 클러스터에 한 번 설치하는 작업입니다. 집 PC PowerShell에서 칩니다.
+
+```powershell
+kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.21.3/cert-manager.yaml
+kubectl wait --namespace cert-manager --for=condition=Ready pod --all --timeout=180s
+```
+
+발급자는 ClusterIssuer입니다. `letsencrypt-prod.yaml`은 `k8s/base`에 넣지 않습니다. Kustomize가 네임스페이스 `groupware`를 붙입니다. 집 PC에서 아래 내용을 `keystore/secret/letsencrypt-prod.yaml`로 저장합니다. `email`은 만료 알림을 받을 주소로 바꿉니다.
+
+`keystore/secret/`은 `.gitignore`에 있습니다. `letsencrypt-prod.yaml`은 Git 저장소에 올리지 마세요.
+
+```yaml
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: you@example.com
+    privateKeySecretRef:
+      name: letsencrypt-prod-account
+    solvers:
+      - http01:
+          ingress:
+            class: nginx
+```
+
+아래 명령은 ClusterIssuer를 이 클러스터에 적용하는 작업입니다. 집 PC PowerShell에서 칩니다.
+
+```powershell
+kubectl apply -f keystore\secret\letsencrypt-prod.yaml
+kubectl get certificate -n groupware
+kubectl describe certificate groupware-tls -n groupware
+```
+
+ClusterIssuer가 생기면 cert-manager가 7장 뒤의 Sync로 올라간 Ingress `groupware`를 보고 `Certificate` `groupware-tls`를 만듭니다. `READY`가 `True`이면 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`이 열립니다. `wrong status code '404'`이면 챌린지 Ingress가 이 EKS 클러스터가 아닌 다른 클러스터에 있습니다. 1장의 kubeconfig가 `groupware`를 보는지 확인합니다.
+
+`*.user.example.com` 인증서 한 장을 발급해 Secret `groupware-tenant-web-tls`에 넣습니다. `https://<slug>.user.example.com`은 이 인증서를 같이 씁니다. 고객사를 만들 때마다 다시 받지 않습니다.
+
+3장의 `*.user` 별칭이 로드밸런서를 가리키고 있어야 합니다. 아래 명령은 집 PC에서 Docker로 certbot을 실행합니다. `you@example.com`은 이 장 ClusterIssuer의 `email`과 같은 주소로 바꿉니다. 인증서 파일은 `keystore/secret/letsencrypt`에 쌓입니다. 이 폴더는 Git에 올리지 않습니다.
+
+```powershell
+docker run --rm -it -v "${PWD}/keystore/secret/letsencrypt:/etc/letsencrypt" certbot/certbot certonly --manual --preferred-challenges dns --agree-tos --email you@example.com -d "*.user.example.com"
+```
+
+certbot이 TXT 값을 출력하고 기다립니다. 3장 호스팅 영역에 TXT 레코드를 추가합니다. 레코드 이름은 `_acme-challenge.user`이고, 값은 certbot이 출력한 문자열입니다. 따옴표는 붙이지 않습니다.
+
+저장한 뒤 집 PC에서 확인합니다.
+
+```powershell
+nslookup -type=TXT _acme-challenge.user.example.com 8.8.8.8
+```
+
+응답에 certbot이 출력한 문자열이 보이면 certbot 창에서 Enter를 누릅니다. 그 전에 누르면 발급이 실패합니다. 구매한 도메인이 다르면 `-d`와 아래 경로의 `user.example.com`도 그 이름으로 바꿉니다. certbot이 끝에 출력하는 저장 경로를 씁니다.
+
+```powershell
+kubectl create secret tls groupware-tenant-web-tls -n groupware --cert=keystore/secret/letsencrypt/live/user.example.com/fullchain.pem --key=keystore/secret/letsencrypt/live/user.example.com/privkey.pem --dry-run=client -o yaml | kubectl apply -f -
+```
+
+이 Secret은 Git에 올리지 않습니다. Ingress `groupware-tenant-web`이 이 Secret을 읽습니다. 발급이 끝나면 Route 53의 TXT 레코드는 지웁니다.
+
+브라우저에서 `https://acme.user.example.com`을 엽니다. 자물쇠가 보이면 인증서가 적용된 것입니다. 이 주소는 tenant-web으로 들어갑니다. 실제 고객사 주소는 `https://<slug>.user.example.com`입니다.
+
+인증서 유효 기간은 90일입니다. cert-manager는 이 Secret을 갱신하지 않습니다. 만료 전에 같은 certbot 명령을 다시 실행하고, TXT 레코드는 새로 출력된 값으로 다시 만듭니다. 발급이 끝나면 위의 Secret 명령을 다시 실행합니다.
+
+아래 주소는 샘플 도메인 `example.com`입니다. 실제 이름은 `k8s/base/platform/ingress.yaml`과 `ingress-tenant-web.yaml`의 `host`와 같습니다.
+
+아래 명령어는 `nslookup`으로 도메인 이름이 어떤 주소로 응답하는지 조회하는 작업입니다.
+
+```powershell
+nslookup user.example.com
+nslookup admin.example.com
+nslookup api.example.com
+```
+
+응답이 2장의 로드밸런서이면 브라우저에서 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`을 엽니다. 7장 뒤의 Sync로 이 클러스터에 Ingress와 파드가 올라가 있어야 페이지가 나옵니다.
+
+고객사 주소는 `https://<slug>.user.example.com`입니다. `<slug>`는 테넌트의 slug입니다. 고정 주소 인증서를 끝내면 `user`, `admin`, `api`의 HTTPS가 열리고, 고객사 인증서를 끝내면 고객사 주소의 HTTPS가 열립니다.
+
+구매한 도메인으로 맞출 파일은 문서 앞의 목록과 같습니다. 이름을 바꾼 뒤 이미지를 다시 빌드하고 Sync합니다.
+
