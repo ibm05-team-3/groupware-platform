@@ -71,6 +71,8 @@ spec:
                   fieldPath: status.podIP
             - name: SPRING_CONFIG_IMPORT
               value: configserver:http://config-server:8888/
+            - name: CONFIG_SERVER_URL
+              value: http://config-server:8888/
             - name: RABBITMQ_USERNAME
               valueFrom:
                 secretKeyRef:
