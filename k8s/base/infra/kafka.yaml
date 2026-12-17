@@ -9,6 +9,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   clusterIP: None
+  publishNotReadyAddresses: true
   selector:
     app.kubernetes.io/name: kafka
   ports:
@@ -84,8 +85,9 @@ spec:
               value: "1"
             - name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR
               value: "1"
+            # ext4 디스크 루트의 lost+found를 로그로 오인하지 않도록 하위 디렉터리를 쓴다.
             - name: KAFKA_LOG_DIRS
-              value: /var/lib/kafka/data
+              value: /var/lib/kafka/data/kafka-logs
             - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE
               value: "true"
           volumeMounts:
