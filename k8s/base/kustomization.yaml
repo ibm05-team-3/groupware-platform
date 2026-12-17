@@ -13,7 +13,6 @@ resources:
   - infra/redis.yaml
   - infra/rabbitmq.yaml
   - infra/kafka.yaml
-  - infra/elasticsearch.yaml
   - infra/prometheus.yaml
   - infra/grafana.yaml
   - platform/eureka-server.yaml

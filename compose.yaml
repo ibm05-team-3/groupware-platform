@@ -97,36 +97,6 @@ services:
     networks:
       - groupware
 
-  # Elasticsearch
-  elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.10
-    container_name: groupware-elasticsearch
-    restart: unless-stopped
-    environment:
-      - discovery.type=single-node
-      - xpack.security.enabled=false
-      - ES_JAVA_OPTS=-Xms512m -Xmx512m
-    ports:
-      - "9200:9200"
-    volumes:
-      - elasticsearch_data:/usr/share/elasticsearch/data
-    networks:
-      - groupware
-
-  # Kibana
-  kibana:
-    image: docker.elastic.co/kibana/kibana:9.4.10
-    container_name: groupware-kibana
-    restart: unless-stopped
-    depends_on:
-      - elasticsearch
-    environment:
-      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
-    ports:
-      - "5601:5601"
-    networks:
-      - groupware
-
   #prometheus
   prometheus:
     image: prom/prometheus:v3.5.3
@@ -255,7 +225,6 @@ volumes:
   redis_data:
   rabbitmq_data:
   kafka_data:
-  elasticsearch_data:
   grafana_data:
   garage_meta:
   garage_data:
