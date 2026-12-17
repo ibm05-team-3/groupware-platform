@@ -13,6 +13,7 @@ INSERT INTO roles (code, scope, permissions, created_at, updated_at) VALUES ('ap
     'approval:listForms','approval:getForm','approval:listTemplates','approval:importTemplates','approval:createForm','approval:updateForm','approval:changeStatus',
     'approval:listLines','approval:getLine','approval:createLine','approval:updateLine','approval:deleteLine',
     'hr:listEmployeeDirectory','hr:listDepartments','hr:getMyEmployee'
-], now(), now());
+], now(), now())
+ON CONFLICT (code) DO UPDATE SET permissions = (SELECT ARRAY(SELECT DISTINCT p FROM unnest(roles.permissions || EXCLUDED.permissions) AS p)), updated_at = now();
 INSERT INTO roles (code, scope, permissions, created_at, updated_at) VALUES ('approval_auditor', 'TENANT', ARRAY['approval:readAllDocuments','hr:listEmployeeDirectory','hr:listDepartments','hr:getMyEmployee'], now(), now())
 ON CONFLICT (code) DO UPDATE SET permissions = (SELECT ARRAY(SELECT DISTINCT p FROM unnest(roles.permissions || EXCLUDED.permissions) AS p)), updated_at = now();
