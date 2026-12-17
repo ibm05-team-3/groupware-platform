@@ -62,3 +62,18 @@ jobs:
           push: true
           tags: ${{ steps.login-ecr.outputs.registry }}/${{ matrix.name }}:latest
           build-args: ${{ matrix.build_args }}
+
+  restart:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-northeast-2
+      - uses: azure/setup-kubectl@v4
+      - name: Restart app deployments
+        run: |
+          aws eks update-kubeconfig --region ap-northeast-2 --name groupware
+          kubectl rollout restart deployment -n groupware eureka-server config-server api-gateway user-service hr-service attendance-service payroll-service approval-service ai-service tenant-web platform-web

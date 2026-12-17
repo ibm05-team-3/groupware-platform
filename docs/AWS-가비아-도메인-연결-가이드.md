@@ -360,10 +360,19 @@ foreach ($name in $names) {
         "ecr:BatchGetImage"
       ],
       "Resource": "arn:aws:ecr:ap-northeast-2:<계정ID>:repository/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["eks:DescribeCluster"],
+      "Resource": "arn:aws:eks:ap-northeast-2:<계정ID>:cluster/groupware"
     }
   ]
 }
 ```
+
+이 사용자는 이미지 job 뒤에 네임스페이스 `groupware`의 Deployment를 재시작합니다. 클러스터는 `groupware`입니다. `eks:DescribeCluster`로 kubeconfig를 만듭니다.
+
+EKS 콘솔에서 클러스터 `groupware`의 액세스 탭을 엽니다. IAM 액세스 항목을 만듭니다. IAM 보안 주체는 `groupware-ecr-push`이고 유형은 표준입니다. 액세스 정책은 `AmazonEKSEditPolicy`입니다. 액세스 범위는 네임스페이스 `groupware`입니다.
 
 이 사용자의 보안 자격 증명에서 액세스 키 만들기를 누릅니다. 화면은 액세스 키 모범 사례 및 대안입니다. 사용 사례는 `써드 파티 서비스`입니다. GitHub Actions가 이 키로 이미지를 ECR에 올립니다. 확인란을 켜고 다음을 누릅니다. 설명 태그는 비웁니다. 비밀 액세스 키는 이 화면에서만 보입니다.
 
