@@ -1,23 +1,19 @@
 # AWS 가비아 도메인 연결 가이드
 
-이 문서는 EKS 클러스터에 프로젝트를 올리고, 도메인 이름을 그 Ingress 로드밸런서로 연결하는 절차입니다. 설명에 적는 주소는 샘플 도메인 `example.com`입니다. Kubernetes는 EKS가 만듭니다. 집 PC에서 `kubectl`로 그 클러스터에 접속합니다.
+이 문서는 EKS 클러스터에 프로젝트를 올리고, 도메인 이름을 그 Ingress 로드밸런서로 연결하는 절차입니다. 주소는 `darkhanmarie.site`를 씁니다. 구매한 도메인이 다르면 이 문서의 `darkhanmarie.site`를 구매한 도메인으로 바꿉니다. Kubernetes는 EKS가 만듭니다. 집 PC에서 `kubectl`로 그 클러스터에 접속합니다.
 
-저장소에 설정된 도메인은 `darkhanmarie.site`입니다. 구매한 도메인이 다르면 그 이름으로 바꿉니다. 이 가이드의 `example.com`은 구매한 도메인 예시입니다. `darkhanmarie.site`를 `example.com`으로 바꾸듯이, 아래 파일의 같은 이름도 구매한 도메인으로 맞춥니다.
+저장소에 설정된 도메인은 `darkhanmarie.site`입니다. 아래 파일의 같은 이름도 구매한 도메인으로 바꿉니다.
 
 - `k8s/base/platform/ingress.yaml`의 호스트
 - `k8s/base/platform/ingress-tenant-web.yaml`의 `*.user` 호스트
 - `k8s/base/platform/config.yaml`의 `TENANT_WEB_BASE_URL`, `NAVER_REDIRECT_URI`, `GOOGLE_REDIRECT_URI`
 - `.github/workflows/images.yaml`의 `build_args`
 - `frontends/tenant-web/Dockerfile`과 `frontends/platform-web/Dockerfile`의 `VITE_` 기본값
-- `frontends/tenant-web/src/tenantHost.js`의 `PROD_APEX` (`user.example.com`)
+- `frontends/tenant-web/src/tenantHost.js`의 `PROD_APEX` (`user.darkhanmarie.site`)
 - `services/api-gateway/src/main/resources/application.yaml`의 허용 출처
 - `services/approval-service/src/main/resources/application.yaml`의 `app.messenger.allowed-origins`
 
 이름을 바꾼 뒤 이미지를 다시 빌드하고 Sync합니다. `PROD_APEX`는 화면 이미지에 들어가므로 tenant-web을 다시 빌드합니다. Route 53이 그 이름을 로드밸런서로 보내면, Ingress가 해당 서비스로 넘깁니다.
-
-화면은 두 개입니다. `user.example.com`과 `<slug>.user.example.com`은 tenant-web입니다. `admin.example.com`은 platform-web입니다. API는 `api.example.com`입니다.
-
-1장에서 EKS 클러스터를 만들고 집 PC kubeconfig를 맞춥니다. 2장에서 Ingress 컨트롤러를 설치합니다. 3장 Route 53을 먼저 만들어 이름 조회가 퍼집니다. 4장에서 S3를 만들고, 5장에서 RDS를 만든 뒤 `postgres-host`를 채웁니다. 6장에서 Argo CD를 설치하고 Secret을 적용합니다. Secret 값은 [배포 가이드](배포-가이드.md)를 따릅니다. 앱 이미지는 7장 ECR에 올립니다. Sync 명령은 7장 뒤에 있습니다. 그 다음 첫 관리자를 넣고, 8장에서 인증서를 발급합니다. 개발 PC의 Postgres는 `compose.yaml`의 `groupware-postgres` 컨테이너를 그대로 씁니다.
 
 ## 비용
 
@@ -453,11 +449,11 @@ INSERT INTO user_platform_roles (user_id, role, scope, created_at, updated_at)
 VALUES ('<방금 나온 id>', 'platform_admin', 'PLATFORM', NOW(), NOW());
 ```
 
-이 계정으로 `https://admin.<도메인>` 본사 화면에 로그인합니다. 고객사 화면은 `https://user.<도메인>`이고, 고객사 주소는 `https://<slug>.user.<도메인>`입니다.
+이 계정으로 `https://admin.darkhanmarie.site` 본사 화면에 로그인합니다. 고객사 화면은 `https://user.darkhanmarie.site`이고, 고객사 주소는 `https://<slug>.user.darkhanmarie.site`입니다.
 
-## 8. 인증서와 확인
+## 8. 인증서
 
-이 장은 `user`, `admin`, `api`, `eureka`, `grafana`, `prometheus`, `rabbitmq` 인증서를 발급합니다. 결과는 Secret `groupware-tls`입니다. 고객사 주소 `*.user.example.com`은 아래에서 인증서 한 장으로 발급합니다.
+이 장은 `user`, `admin`, `api`, `eureka`, `grafana`, `prometheus`, `rabbitmq` 인증서를 발급합니다. 결과는 Secret `groupware-tls`입니다. 고객사 주소 `*.user.darkhanmarie.site`은 아래에서 인증서 한 장으로 발급합니다.
 
 cert-manager가 이 클러스터에서 인증서를 발급합니다. `k8s/base/platform/ingress.yaml`에는 `cert-manager.io/cluster-issuer: letsencrypt-prod`와 Secret `groupware-tls`가 이미 있습니다. 그 파일에 같은 값을 다시 넣지 않습니다.
 
@@ -499,49 +495,51 @@ kubectl get certificate -n groupware
 kubectl describe certificate groupware-tls -n groupware
 ```
 
-ClusterIssuer가 생기면 cert-manager가 7장 뒤의 Sync로 올라간 Ingress `groupware`를 보고 `Certificate` `groupware-tls`를 만듭니다. `READY`가 `True`이면 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`이 열립니다. `wrong status code '404'`이면 챌린지 Ingress가 이 EKS 클러스터가 아닌 다른 클러스터에 있습니다. 1장의 kubeconfig가 `groupware`를 보는지 확인합니다.
+ClusterIssuer가 생기면 cert-manager가 7장 뒤의 Sync로 올라간 Ingress `groupware`를 보고 `Certificate` `groupware-tls`를 만듭니다. `READY`가 `True`이면 `https://user.darkhanmarie.site`, `https://admin.darkhanmarie.site`, `https://api.darkhanmarie.site`이 열립니다. `wrong status code '404'`이면 챌린지 Ingress가 이 EKS 클러스터가 아닌 다른 클러스터에 있습니다. 1장의 kubeconfig가 `groupware`를 보는지 확인합니다.
 
-`*.user.example.com` 인증서 한 장을 발급해 Secret `groupware-tenant-web-tls`에 넣습니다. `https://<slug>.user.example.com`은 이 인증서를 같이 씁니다. 고객사를 만들 때마다 다시 받지 않습니다.
+`*.user.darkhanmarie.site` 인증서 한 장을 발급해 Secret `groupware-tenant-web-tls`에 넣습니다. `https://<slug>.user.darkhanmarie.site`은 이 인증서를 같이 씁니다. 고객사를 만들 때마다 다시 받지 않습니다.
 
 3장의 `*.user` 별칭이 로드밸런서를 가리키고 있어야 합니다. 아래 명령을 치면 certbot이 TXT 값을 출력하고 Enter를 기다립니다. Enter는 누르지 않습니다. AWS 콘솔에서 Route 53으로 들어가 3장의 호스팅 영역 `darkhanmarie.site`를 엽니다. 레코드를 생성합니다. 레코드 유형은 TXT입니다. 레코드 이름은 `_acme-challenge.user`이고, 값은 방금 출력된 문자열입니다. 따옴표는 붙이지 않습니다. 가비아 DNS에는 이 레코드를 만들지 않습니다.
 
 아래 명령은 집 PC에서 Docker로 certbot을 실행합니다. `you@example.com`은 이 장 ClusterIssuer의 `email`과 같은 주소로 바꿉니다. 인증서 파일은 `keystore/secret/letsencrypt`에 쌓입니다. 이 폴더는 Git에 올리지 않습니다.
 
 ```powershell
-docker run --rm -it -v "${PWD}/keystore/secret/letsencrypt:/etc/letsencrypt" certbot/certbot certonly --manual --preferred-challenges dns --agree-tos --email you@example.com -d "*.user.example.com"
+docker run --rm -it -v "${PWD}/keystore/secret/letsencrypt:/etc/letsencrypt" certbot/certbot certonly --manual --preferred-challenges dns --agree-tos --email you@example.com -d "*.user.darkhanmarie.site"
 ```
 
 저장한 뒤 집 PC에서 확인합니다.
 
 ```powershell
-nslookup -type=TXT _acme-challenge.user.example.com 8.8.8.8
+nslookup -type=TXT _acme-challenge.user.darkhanmarie.site 8.8.8.8
 ```
 
-응답에 certbot이 출력한 문자열이 보이면 certbot 창에서 Enter를 누릅니다. 그 전에 누르면 발급이 실패합니다. 구매한 도메인이 다르면 `-d`와 아래 경로의 `user.example.com`도 그 이름으로 바꿉니다. `live`의 pem은 Windows에서 열리지 않는 연결이라 `archive`의 실제 파일을 씁니다. 갱신하면 파일 이름 번호가 올라갑니다.
+응답에 certbot이 출력한 문자열이 보이면 certbot 창에서 Enter를 누릅니다. 그 전에 누르면 발급이 실패합니다. 구매한 도메인이 다르면 `-d`와 아래 경로의 `user.darkhanmarie.site`도 그 이름으로 바꿉니다. `live`의 pem은 Windows에서 열리지 않는 연결이라 `archive`의 실제 파일을 씁니다. 갱신하면 파일 이름 번호가 올라갑니다.
 
 ```powershell
-kubectl create secret tls groupware-tenant-web-tls -n groupware --cert=keystore/secret/letsencrypt/archive/user.example.com/fullchain1.pem --key=keystore/secret/letsencrypt/archive/user.example.com/privkey1.pem --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret tls groupware-tenant-web-tls -n groupware --cert=keystore/secret/letsencrypt/archive/user.darkhanmarie.site/fullchain1.pem --key=keystore/secret/letsencrypt/archive/user.darkhanmarie.site/privkey1.pem --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 이 Secret은 Git에 올리지 않습니다. Ingress `groupware-tenant-web`이 이 Secret을 읽습니다. 발급이 끝나면 Route 53의 TXT 레코드는 지웁니다.
 
-브라우저에서 `https://acme.user.example.com`을 엽니다. 자물쇠가 보이면 인증서가 적용된 것입니다. 이 주소는 tenant-web으로 들어갑니다. 실제 고객사 주소는 `https://<slug>.user.example.com`입니다.
+브라우저에서 `https://acme.user.darkhanmarie.site`을 엽니다. 자물쇠가 보이면 인증서가 적용된 것입니다. 이 주소는 tenant-web으로 들어갑니다. 실제 고객사 주소는 `https://<slug>.user.darkhanmarie.site`입니다.
 
 인증서 유효 기간은 90일입니다. cert-manager는 이 Secret을 갱신하지 않습니다. 만료 전에 같은 certbot 명령을 다시 실행하고, TXT 레코드는 새로 출력된 값으로 다시 만듭니다. 발급이 끝나면 위의 Secret 명령을 다시 실행합니다.
 
-아래 주소는 샘플 도메인 `example.com`입니다. 실제 이름은 `k8s/base/platform/ingress.yaml`과 `ingress-tenant-web.yaml`의 `host`와 같습니다.
+## 8. 배포 확인
+
+아래 주소는 `darkhanmarie.site`입니다. 실제 이름은 `k8s/base/platform/ingress.yaml`과 `ingress-tenant-web.yaml`의 `host`와 같습니다.
 
 아래 명령어는 `nslookup`으로 도메인 이름이 어떤 주소로 응답하는지 조회하는 작업입니다.
 
 ```powershell
-nslookup user.example.com
-nslookup admin.example.com
-nslookup api.example.com
+nslookup user.darkhanmarie.site
+nslookup admin.darkhanmarie.site
+nslookup api.darkhanmarie.site
 ```
 
-응답이 2장의 로드밸런서이면 브라우저에서 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`을 엽니다. 7장 뒤의 Sync로 이 클러스터에 Ingress와 파드가 올라가 있어야 페이지가 나옵니다.
+응답이 2장의 로드밸런서이면 브라우저에서 `https://user.darkhanmarie.site`, `https://admin.darkhanmarie.site`, `https://api.darkhanmarie.site`을 엽니다. 7장 뒤의 Sync로 이 클러스터에 Ingress와 파드가 올라가 있어야 페이지가 나옵니다.
 
-고객사 주소는 `https://<slug>.user.example.com`입니다. `<slug>`는 테넌트의 slug입니다. 고정 주소 인증서를 끝내면 `user`, `admin`, `api`의 HTTPS가 열리고, 고객사 인증서를 끝내면 고객사 주소의 HTTPS가 열립니다.
+고객사 주소는 `https://<slug>.user.darkhanmarie.site`입니다. `<slug>`는 테넌트의 slug입니다. 고정 주소 인증서를 끝내면 `user`, `admin`, `api`의 HTTPS가 열리고, 고객사 인증서를 끝내면 고객사 주소의 HTTPS가 열립니다.
 
 구매한 도메인으로 맞출 파일은 문서 앞의 목록과 같습니다. 이름을 바꾼 뒤 이미지를 다시 빌드하고 Sync합니다.
 
