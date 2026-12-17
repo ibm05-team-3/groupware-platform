@@ -50,7 +50,7 @@ spec:
             - until nc -z eureka-server 8761 && nc -z "$POSTGRES_HOST" 5432 && nc -z kafka 9092; do sleep 2; done
       containers:
         - name: hr-service
-          image: ghcr.io/ibm05-team-3/hr-service:latest
+          image: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/hr-service:latest
           imagePullPolicy: Always
           ports:
             - name: http
