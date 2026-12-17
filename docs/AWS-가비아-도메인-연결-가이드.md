@@ -67,8 +67,11 @@ EKS 메뉴에서 클러스터 추가, 생성을 누릅니다. 구성 옵션은 �
 컴퓨팅 및 조정 구성 단계에서 인스턴스 유형은 `t3.xlarge`입니다. 디스크는 100GiB gp3입니다. 원하는 노드 수, 최소, 최대는 1입니다.
 네트워킹 지정 단계에는 보안 그룹 항목이 없습니다. 서브넷은 기본 VPC의 퍼블릭 서브넷을 유지합니다. EKS가 클러스터 보안 그룹을 노드에 붙입니다.
 
-- EBS 스킵함
-노드 그룹이 Active이면 EBS CSI 드라이버를 설치합니다. 1장의 100GiB는 노드 루트 디스크이고, 이 데이터 디스크와는 별도입니다. EKS 클러스터 `groupware`의 추가 기능에서 `Amazon EBS CSI Driver`를 추가합니다. IAM 역할은 `groupware-eks-ebs`를 고릅니다. Pod Identity Agent 추가 기능이 없으면 그 추가 기능도 추가합니다. 추가 기능 상태가 Active인 뒤에 4장 Sync를 합니다. Sync가 StorageClass `gp3`를 만듭니다.
+- EBS
+노드 그룹이 Active이면 EBS CSI 드라이버를 설치합니다. 1장의 100GiB는 노드 루트 디스크이고, 이 데이터 디스크와는 별도입니다.
+
+EKS 클러스터 `groupware`의 추가 기능에 `Amazon EBS CSI 드라이버`가 없다면 추가 기능 가져오기 버튼을 누르고 `AWS 추가 기능`섹션에 `Amazon EBS CSI 드라이버`를 체크하고 다음 버튼을 누릅니다.
+IAM 역할은 `groupware-eks-ebs`를 고릅니다. 추가 기능 엑세스에 EKS Pod Identity 버튼이 없으면 `Amazon EKS Pod Identity 에이전트` 추가 기능도 추가합니다. 추가 기능 상태가 Active인 뒤에 4장 Sync를 합니다. Sync가 StorageClass `gp3`를 만듭니다.
 
 노드 그룹이 Active이면 집 PC에서 이 클러스터를 봅니다. 아래 명령은 집 PC PowerShell에서, 저장소 폴더를 연 상태로 칩니다. `kubectl version --client`와 `helm version`이 버전을 출력하면 됩니다. Helm이 없으면 `winget install Helm.Helm`으로 설치한 뒤 새 PowerShell을 엽니다. AWS CLI가 없으면 `winget install Amazon.AWSCLI`로 설치한 뒤 새 PowerShell을 엽니다.
 
