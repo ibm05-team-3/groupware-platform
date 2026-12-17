@@ -43,10 +43,10 @@ Route 53 요금을 멈추려면 호스팅 영역 `darkhanmarie.site`의 레코�
 
 ## 1. EKS 클러스터
 
-- 1-1. 리전 설정
+#### 1-1. 리전 설정
 EKS가 Kubernetes 제어 평면을 만듭니다. EKS Auto Mode는 끄고, 이 절에서 만든 IAM 역할로 클러스터와 노드 그룹을 구성합니다. AWS 콘솔에 로그인한 뒤 오른쪽 위의 리전을 서울로 바꿉니다. 서울이 아닌 화면에서는 방금 만든 클러스터가 보이지 않습니다.
 
-- 1-2. EKS 사용자 역할 만들기
+#### 1-2. EKS 사용자 역할 만들기
 IAM에서 역할 세 개를 만든 뒤에 EKS 클러스터를 만듭니다. 클러스터 역할과 노드 역할은 서로 다른 역할입니다.
 
 클러스터 역할 이름은 `groupware-eks-cluster`입니다. 신뢰할 수 있는 엔터티는 AWS 서비스이고, 사용 사례는 EKS의 `EKS - Cluster`입니다. 권한 정책은 `AmazonEKSClusterPolicy`입니다. 사용 사례를 고르면 이 정책이 붙어 있습니다.
@@ -55,7 +55,7 @@ IAM에서 역할 세 개를 만든 뒤에 EKS 클러스터를 만듭니다. 클�
 
 EBS CSI 역할 이름은 `groupware-eks-ebs`입니다. 신뢰할 수 있는 엔터티는 AWS 서비스이고, 사용 사례는 EKS의 `EKS - Pod Identity`입니다. 권한 정책은 `AmazonEBSCSIDriverPolicy`입니다. Redis, RabbitMQ, Kafka, Grafana 디스크가 이 역할을 씁니다.
 
-- 1-3. EKS 클러스터 추가하기
+#### 1-3. EKS 클러스터 추가하기
 EKS 메뉴에서 `클러스터 생성하기`를 누릅니다. 구성 옵션은 `사용자 지정 구성`입니다. `EKS 자율 모드`는 끕니다. 이름은 `groupware`입니다. 클러스터 IAM 역할은 `groupware-eks-cluster`입니다.
 `Kubernetes 버전 설정`은 콘솔이 보여주는 기본 버전입니다. 지원 유형이 보이면 표준 지원을 고릅니다. `클러스터 액세스`에서는 `클러스터 관리자 액세스 허용`합니다. `클러스터 인증 모드`는 콘솔 기본값으로 둡니다.
 `다음` 버튼을 누릅니다.
@@ -68,13 +68,13 @@ EKS 메뉴에서 `클러스터 생성하기`를 누릅니다. 구성 옵션은 `
 선택한 추가 기능 설정 구성는 그대로 갑니다.
 검토 및 생성에서 생성 버튼을 누릅니다.
 
-- 1-4. 노드 그룹 만들기
+#### 1-4. 노드 그룹 만들기
 클러스터 상태가 Active가 되면 노드 그룹을 만듭니다. `컴퓨팅`에서 `노드 그룹 추가`를 누릅니다. 이름은 `groupware`입니다. 노드 IAM 역할은 `groupware-eks-node`입니다. `다음` 버튼을 누릅니다.
 `노드 그룹 컴퓨팅 구성`에서 `인스턴스 유형`은 `t3.xlarge`입니다. 디스크는 100GiB gp3입니다. 원하는 크기 1, 최소 크기 1, 최대 크기 2입니다. `다음` 버튼을 누릅니다.
 네트워킹 지정 단계에는 보안 그룹 항목이 없습니다. 서브넷은 기본 VPC의 퍼블릭 서브넷을 유지합니다.  `다음` 버튼을 누릅니다.
 EKS가 클러스터 보안 그룹을 노드에 붙입니다.
 
-- 1-5. EBS 드라이버 설정하기
+#### 1-5. EBS 드라이버 설정하기
 노드 그룹이 Active이면 EBS CSI 드라이버를 설치합니다. 1장의 100GiB는 노드 루트 디스크이고, 이 데이터 디스크와는 별도입니다.
 
 EKS 클러스터 `groupware`의 추가 기능에 `Amazon EBS CSI 드라이버`가 없다면 추가 기능 가져오기 버튼을 누르고 `AWS 추가 기능`섹션에 `Amazon EBS CSI 드라이버`를 체크하고 다음 버튼을 누릅니다.
@@ -82,7 +82,7 @@ IAM 역할은 `groupware-eks-ebs`를 고릅니다. 추가 기능 엑세스에 EK
 
 ## 2. Ingress 컨트롤러
 
-- 2-1. 집 PC AWS CLI 설정하기
+#### 2-1. 집 PC AWS CLI 설정하기
 노드 그룹이 Active이면 집 PC에서 이 클러스터를 봅니다. 아래 명령은 집 PC PowerShell에서, 저장소 폴더를 연 상태로 칩니다. `kubectl version --client`와 `helm version`이 버전을 출력하면 됩니다. Helm이 없으면 `winget install Helm.Helm`으로 설치한 뒤 새 PowerShell을 엽니다. AWS CLI가 없으면 `winget install Amazon.AWSCLI`로 설치한 뒤 새 PowerShell을 엽니다.
 
 집 PC의 AWS CLI는 콘솔에 로그인하는 IAM 사용자의 액세스 키를 씁니다. 루트 계정 키와 4장 사용자 `groupware-s3`의 키는 넣지 않습니다. IAM 사용자 페이지의 보안 자격 증명에서 액세스 키를 만듭니다. 사용 사례는 Command Line Interface (CLI)입니다. 비밀 액세스 키는 이 화면에서만 보입니다.
@@ -108,7 +108,7 @@ aws sts get-caller-identity
 
 `Arn`이 그 IAM 사용자이면 다음 명령을 실행합니다. 다른 계정이면 `aws configure`를 다시 실행합니다.
 
-- 2-2. PC의 kubeconfig를 EKS 클러스터 `groupware`로 맞추기
+#### 2-2. PC의 kubeconfig를 EKS 클러스터 `groupware`로 맞추기
 아래 명령은 집 PC의 kubeconfig를 EKS 클러스터 `groupware`로 맞춥니다.
 
 ```powershell
@@ -118,7 +118,7 @@ kubectl get nodes
 
 `STATUS`가 `Ready`이면 이후 `kubectl`과 Helm은 이 클러스터를 봅니다. 다른 클러스터의 kubeconfig가 남아 있으면 위 명령을 다시 실행합니다.
 
-- 2-3. NGINX Ingress Controller 를 EKS 클러스터에 두기
+#### 2-3. NGINX Ingress Controller 를 EKS 클러스터에 두기
 NGINX Ingress Controller를 EKS 클러스터에 둡니다. `ingress.yaml`은 nginx 설정을 사용합니다. 이 절의 명령은 집 PC PowerShell에서 칩니다.
 
 값 파일은 컨트롤러 Service를 로드밸런서로 만들고, AWS에 인터넷 네트워크 로드밸런서를 요청합니다.
@@ -220,7 +220,7 @@ IAM 사용자 이름은 `groupware-s3`입니다. 권한 정책 이름도 `groupw
 | `approval_service` |
 | `ai_service` |
 
-- 5-1. 데이터베이스 만들기
+#### 5-1. 데이터베이스 만들기
 RDS 콘솔에서 데이터베이스를 만듭니다.
 
 `데이터베이스 생성` 버튼에서 `전체 구성`을 선택합니다.
@@ -239,7 +239,7 @@ RDS 콘솔에서 데이터베이스를 만듭니다.
 
 인스턴스가 Available이 되면 엔드포인트 호스트 이름을 복사합니다. 포트는 5432입니다.
 
-- 5-2. groupware-infra.yaml 바꾸기
+#### 5-2. groupware-infra.yaml 바꾸기
 `groupware-infra.yaml`을 바꿉니다.
 
 ```yaml
@@ -255,7 +255,7 @@ postgres-sslmode: "require"
 
 로컬 `compose.yaml` 데이터는 RDS로 복사되지 않습니다. 배포 데이터베이스는 스키마 Job이 빈 상태로 만듭니다.
 
-- 5-3. 보안 그룹 수정하기
+#### 5-3. 보안 그룹 수정하기
 RDS 콘솔에서 방금 만든 데이터베이스를 엽니다. `연결 및 보안` 탭의 `VPC 보안 그룹`에서 `default`를 누릅니다.
 보안 그룹 화면의 해당 보안 그룹 ID를 누르고 `인바운드 규칙`에서 `인바운드 규칙 편집`을 누릅니다.
 
@@ -327,7 +327,7 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o go-template="{{.data
 
 ## 7. ECR
 
-- 7-1. ECR에 프라이빗 리포지토리 만들기
+#### 7-1. ECR에 프라이빗 리포지토리 만들기
 ECR에 프라이빗 리포지토리 11개를 만듭니다. 이름은 서비스 이름과 같습니다.
 
 `eureka-server`, `config-server`, `api-gateway`, `user-service`, `hr-service`, `attendance-service`, `payroll-service`, `approval-service`, `ai-service`, `tenant-web`, `platform-web`
@@ -345,7 +345,7 @@ foreach ($name in $names) {
 
 이미 있는 이름은 `RepositoryAlreadyExistsException`이 나고, 나머지 이름은 계속 만들어집니다.
 
-- 7-2. 이미지 올리는 IAM 사용자 만들기
+#### 7-2. 이미지 올리는 IAM 사용자 만들기
 이미지를 올리는 IAM 사용자는 `groupware-ecr-push`입니다. 집 PC `aws configure`의 키와 S3 키는 GitHub에 넣지 않습니다.
 
 권한 정책 이름은 `groupware-ecr-push`입니다. `계정ID`는 `aws sts get-caller-identity`의 `Account`입니다. `ecr:GetAuthorizationToken`은 리소스가 `*`입니다.
@@ -384,7 +384,7 @@ foreach ($name in $names) {
 | `AWS_ACCESS_KEY_ID` | 액세스 키 ID |
 | `AWS_SECRET_ACCESS_KEY` | 비밀 액세스 키 |
 
-- 7-3. 이미지를 만들어 ECR에 올리는 GitHub Actions 워크플로 만들기
+#### 7-3. 이미지를 만들어 ECR에 올리는 GitHub Actions 워크플로 만들기
 이미지를 만들어 ECR에 올리는 워크플로는 `.github/workflows/images.yaml`입니다. 이 파일이 `main`에 있으면 `services/**` 또는 `frontends/**` 변경을 GitHub Actions가 빌드하고 push합니다. 화면 이미지의 `VITE_` 값은 빌드할 때 박힙니다. 도메인을 바꾸면 그 워크플로의 `build_args`와 이 문서 앞의 파일 목록을 함께 바꿉니다. `matrix`와 `build_args`는 그대로 둡니다. `permissions`는 `contents: read`입니다.
 
 `.github/workflows/images.yaml`의 `aws-region`은 지금 `us-east-1`입니다. `ap-northeast-2`로 바꿉니다. 로그인과 태그는 아래입니다. 태그의 레지스트리는 로그인 결과라서 계정 ID를 워크플로 파일에 적지 않습니다.
@@ -425,7 +425,7 @@ Get-ChildItem -Recurse -File -Include *.yaml,*.yml,*.md |
 
 `<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com`으로 바꾼 `k8s/base/platform`과 `k8s/base/kustomization.yaml`, 그리고 `aws-region`을 `ap-northeast-2`로 바꾼 `.github/workflows/images.yaml`을 `main`에 푸시합니다. 이 푸시로 이미지 11개가 ECR에 올라갑니다. 앱 Deployment의 `image`와 `images.name`은 `<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/<서비스>:latest`입니다. Sync는 `main`에 있는 그 `image`를 클러스터에 넣습니다.
 
-- 7-4. ArgoCD에 Sync를 요청하기
+#### 7-4. ArgoCD에 Sync를 요청하기
 노드는 1장 역할 `groupware-eks-node`의 `AmazonEC2ContainerRegistryReadOnly`로 ECR에서 이미지를 받습니다.
 
 Actions가 성공하면 서울 리전 ECR 리포지토리에 `latest`가 있습니다.
@@ -461,7 +461,7 @@ kubectl get pods -n groupware
 kubectl logs -n groupware job/groupware-schema
 ```
 
-- 7-5. 첫 본사 관리자를 RDS에 넣기
+#### 7-5. 첫 본사 관리자를 RDS에 넣기
 7장 뒤의 Sync로 `user_service`와 `users`, `roles`, `user_platform_roles`가 생긴 뒤 첫 본사 관리자를 이 RDS에 넣습니다.
 
 운영 프로파일은 관리자 계정을 만들지 않습니다. 개발 프로파일의 `InitialDataLoader`만 `admin@naver.com`과 본사 역할 `platform_admin`을 넣습니다. 배포의 `SPRING_PROFILES_ACTIVE`는 `prod`입니다.
@@ -509,7 +509,7 @@ cert-manager가 이 클러스터에서 인증서를 발급합니다. `k8s/base/p
 
 발급 전에 7장 뒤의 Sync와 3장 DNS가 끝나 있어야 합니다. Let’s Encrypt는 `http://호스트/.well-known/acme-challenge/`로 2장 로드밸런서의 80번에 접속합니다.
 
-- 8-1. cert-manager 저장소 매니페스트에 설치하기
+#### 8-1. cert-manager 저장소 매니페스트에 설치하기
 cert-manager는 저장소 매니페스트에 없습니다. 아래 명령은 이 클러스터에 한 번 설치하는 작업입니다. 집 PC PowerShell에서 칩니다.
 
 ```powershell
@@ -517,7 +517,7 @@ kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/
 kubectl wait --namespace cert-manager --for=condition=Ready pod --all --timeout=180s
 ```
 
-- 8-2. 고정 주소 인증서 발급하기
+#### 8-2. 고정 주소 인증서 발급하기
 발급자는 ClusterIssuer입니다. `letsencrypt-prod.yaml`은 `k8s/base`에 넣지 않습니다. Kustomize가 네임스페이스 `groupware`를 붙입니다. 집 PC에서 아래 내용을 `keystore/secret/letsencrypt-prod.yaml`로 저장합니다. `email`은 만료 알림을 받을 주소로 바꿉니다.
 
 `keystore/secret/`은 `.gitignore`에 있습니다. `letsencrypt-prod.yaml`은 Git 저장소에 올리지 마세요.
@@ -549,7 +549,7 @@ kubectl describe certificate groupware-tls -n groupware
 
 ClusterIssuer가 생기면 cert-manager가 7장 뒤의 Sync로 올라간 Ingress `groupware`를 보고 `Certificate` `groupware-tls`를 만듭니다. `READY`가 `True`이면 `https://user.darkhanmarie.site`, `https://admin.darkhanmarie.site`, `https://api.darkhanmarie.site`이 열립니다. `wrong status code '404'`이면 챌린지 Ingress가 이 EKS 클러스터가 아닌 다른 클러스터에 있습니다. 2장의 kubeconfig가 `groupware`를 보는지 확인합니다.
 
-- 8-3. *.user.darkhanmarie.site 인증서 발급하기
+#### 8-3. *.user.darkhanmarie.site 인증서 발급하기
 `*.user.darkhanmarie.site` 인증서 한 장을 발급해 Secret `groupware-tenant-web-tls`에 넣습니다. `https://<slug>.user.darkhanmarie.site`은 이 인증서를 같이 씁니다. 고객사를 만들 때마다 다시 받지 않습니다.
 
 3장의 `*.user` 별칭이 로드밸런서를 가리키고 있어야 합니다. 아래 명령을 치면 certbot이 TXT 값을 출력하고 Enter를 기다립니다. Enter는 누르지 않습니다. AWS 콘솔에서 Route 53으로 들어가 3장의 호스팅 영역 `darkhanmarie.site`를 엽니다. 레코드를 생성합니다. 레코드 유형은 TXT입니다. 레코드 이름은 `_acme-challenge.user`이고, 값은 방금 출력된 문자열입니다. 따옴표는 붙이지 않습니다. 가비아 DNS에는 이 레코드를 만들지 않습니다.
