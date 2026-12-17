@@ -17,7 +17,6 @@ data:
   MAIL_ENABLED: "true"
   NAVER_REDIRECT_URI: https://api.darkhanmarie.site/user-service/user/oauth2/code/naver
   GOOGLE_REDIRECT_URI: https://api.darkhanmarie.site/user-service/user/oauth2/code/google
-  ELASTICSEARCH_URIS: http://elasticsearch:9200
   PROMETHEUS_URL: http://prometheus:9090
   EUREKA_URL: http://eureka-server:8761/eureka/
   EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/

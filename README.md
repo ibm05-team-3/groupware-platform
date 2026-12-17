@@ -25,7 +25,7 @@ IBM 5기 3팀 AI 에이전트 그룹웨어 SaaS 플랫폼
 | 캐시 | Redis 8 |
 | Frontend | React 19, Vite, React Router, Tailwind CSS 4 |
 | 컨테이너 실행 | Docker Compose |
-| 모니터링 및 대시보드 | Prometheus, Grafana, Elasticsearch 9, Kibana 9 |
+| 모니터링 및 대시보드 | Prometheus, Grafana |
 | 오브젝트 스토리지 | Garage |
 | AI 오케스트레이터 | MCP, Gemini RAG, Tool Calling, LangChain, LangGraph |
 | 외부 API | Google 로그인, 네이버 로그인, Gmail |
