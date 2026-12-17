@@ -503,13 +503,13 @@ ClusterIssuer가 생기면 cert-manager가 7장 뒤의 Sync로 올라간 Ingress
 
 `*.user.example.com` 인증서 한 장을 발급해 Secret `groupware-tenant-web-tls`에 넣습니다. `https://<slug>.user.example.com`은 이 인증서를 같이 씁니다. 고객사를 만들 때마다 다시 받지 않습니다.
 
-3장의 `*.user` 별칭이 로드밸런서를 가리키고 있어야 합니다. 아래 명령은 집 PC에서 Docker로 certbot을 실행합니다. `you@example.com`은 이 장 ClusterIssuer의 `email`과 같은 주소로 바꿉니다. 인증서 파일은 `keystore/secret/letsencrypt`에 쌓입니다. 이 폴더는 Git에 올리지 않습니다.
+3장의 `*.user` 별칭이 로드밸런서를 가리키고 있어야 합니다. 아래 명령을 치면 certbot이 TXT 값을 출력하고 Enter를 기다립니다. Enter는 누르지 않습니다. AWS 콘솔에서 Route 53으로 들어가 3장의 호스팅 영역 `darkhanmarie.site`를 엽니다. 레코드를 생성합니다. 레코드 유형은 TXT입니다. 레코드 이름은 `_acme-challenge.user`이고, 값은 방금 출력된 문자열입니다. 따옴표는 붙이지 않습니다. 가비아 DNS에는 이 레코드를 만들지 않습니다.
+
+아래 명령은 집 PC에서 Docker로 certbot을 실행합니다. `you@example.com`은 이 장 ClusterIssuer의 `email`과 같은 주소로 바꿉니다. 인증서 파일은 `keystore/secret/letsencrypt`에 쌓입니다. 이 폴더는 Git에 올리지 않습니다.
 
 ```powershell
 docker run --rm -it -v "${PWD}/keystore/secret/letsencrypt:/etc/letsencrypt" certbot/certbot certonly --manual --preferred-challenges dns --agree-tos --email you@example.com -d "*.user.example.com"
 ```
-
-certbot이 TXT 값을 출력하고 기다립니다. 3장 호스팅 영역에 TXT 레코드를 추가합니다. 레코드 이름은 `_acme-challenge.user`이고, 값은 certbot이 출력한 문자열입니다. 따옴표는 붙이지 않습니다.
 
 저장한 뒤 집 PC에서 확인합니다.
 
@@ -517,10 +517,10 @@ certbot이 TXT 값을 출력하고 기다립니다. 3장 호스팅 영역에 TXT
 nslookup -type=TXT _acme-challenge.user.example.com 8.8.8.8
 ```
 
-응답에 certbot이 출력한 문자열이 보이면 certbot 창에서 Enter를 누릅니다. 그 전에 누르면 발급이 실패합니다. 구매한 도메인이 다르면 `-d`와 아래 경로의 `user.example.com`도 그 이름으로 바꿉니다. certbot이 끝에 출력하는 저장 경로를 씁니다.
+응답에 certbot이 출력한 문자열이 보이면 certbot 창에서 Enter를 누릅니다. 그 전에 누르면 발급이 실패합니다. 구매한 도메인이 다르면 `-d`와 아래 경로의 `user.example.com`도 그 이름으로 바꿉니다. `live`의 pem은 Windows에서 열리지 않는 연결이라 `archive`의 실제 파일을 씁니다. 갱신하면 파일 이름 번호가 올라갑니다.
 
 ```powershell
-kubectl create secret tls groupware-tenant-web-tls -n groupware --cert=keystore/secret/letsencrypt/live/user.example.com/fullchain.pem --key=keystore/secret/letsencrypt/live/user.example.com/privkey.pem --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret tls groupware-tenant-web-tls -n groupware --cert=keystore/secret/letsencrypt/archive/user.example.com/fullchain1.pem --key=keystore/secret/letsencrypt/archive/user.example.com/privkey1.pem --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 이 Secret은 Git에 올리지 않습니다. Ingress `groupware-tenant-web`이 이 Secret을 읽습니다. 발급이 끝나면 Route 53의 TXT 레코드는 지웁니다.
