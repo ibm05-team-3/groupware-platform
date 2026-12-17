@@ -13,15 +13,15 @@
 - `services/api-gateway/src/main/resources/application.yaml`의 허용 출처
 - `services/approval-service/src/main/resources/application.yaml`의 `app.messenger.allowed-origins`
 
-이름을 바꾼 뒤 이미지를 다시 빌드하고 Sync합니다. Route 53이 그 이름을 로드밸런서로 보내면, Ingress가 해당 서비스로 넘깁니다.
+이름을 바꾼 뒤 이미지를 다시 빌드하고 Sync합니다. `PROD_APEX`는 화면 이미지에 들어가므로 tenant-web을 다시 빌드합니다. Route 53이 그 이름을 로드밸런서로 보내면, Ingress가 해당 서비스로 넘깁니다.
 
 화면은 두 개입니다. `user.example.com`과 `<slug>.user.example.com`은 tenant-web입니다. `admin.example.com`은 platform-web입니다. API는 `api.example.com`입니다.
 
-1장에서 EKS 클러스터를 만듭니다. 3장에서 집 PC kubeconfig를 맞춘 뒤, Secret 값과 이미지 빌드는 [배포 가이드](배포-가이드.md)를 따릅니다. 5장에서 이 클러스터에 Argo CD와 프로젝트를 올립니다. Sync 전에 10장 RDS를 만들고 `postgres-host`를 채웁니다. 9장은 S3, 11장은 ECR입니다. 개발 PC의 Postgres는 `compose.yaml`의 `groupware-postgres` 컨테이너를 그대로 씁니다.
+1장에서 EKS 클러스터를 만듭니다. 3장에서 집 PC kubeconfig를 맞춘 뒤, Secret 값은 [배포 가이드](배포-가이드.md)를 따릅니다. 앱 이미지는 11장 ECR에 올립니다. 4장에서 이 클러스터에 Argo CD와 프로젝트를 올립니다. Sync 전에 10장 RDS를 만들고 `postgres-host`를 채웁니다. 9장은 S3입니다. 개발 PC의 Postgres는 `compose.yaml`의 `groupware-postgres` 컨테이너를 그대로 씁니다.
 
 ## 비용
 
-이 절차에서는 EKS 제어 평면, 노드, 노드 디스크, 네트워크 로드밸런서, Route 53 호스팅 영역, 가비아 도메인 등록이 청구될 수 있습니다. 9장의 S3와 10장의 RDS는 따로 청구됩니다.
+이 절차에서는 EKS 제어 평면, 노드, 노드 디스크, 네트워크 로드밸런서, Route 53 호스팅 영역, 가비아 도메인 등록이 청구될 수 있습니다. 9장의 S3, 10장의 RDS, 11장의 ECR은 따로 청구됩니다.
 
 제어 평면은 클러스터를 켜 둔 동안 나옵니다. 노드는 `t3.xlarge` 한 대입니다. vCPU 4개, 메모리 16GiB입니다. Elasticsearch, Kafka와 서비스 파드가 이 메모리 안에서 같이 뜹니다. Postgres는 이 노드에 두지 않고 10장 RDS를 씁니다.
 
@@ -68,7 +68,7 @@ EKS 메뉴에서 클러스터 추가, 생성을 누릅니다. 구성 옵션은 �
 네트워킹 지정 단계에는 보안 그룹 항목이 없습니다. 서브넷은 기본 VPC의 퍼블릭 서브넷을 유지합니다. EKS가 클러스터 보안 그룹을 노드에 붙입니다.
 
 - EBS 스킵함
-노드 그룹이 Active이면 EBS CSI 드라이버를 설치합니다. 1장의 100GiB는 노드 루트 디스크이고, 이 데이터 디스크와는 별도입니다. EKS 클러스터 `groupware`의 추가 기능에서 `Amazon EBS CSI Driver`를 추가합니다. IAM 역할은 `groupware-eks-ebs`를 고릅니다. Pod Identity Agent 추가 기능이 없으면 그 추가 기능도 추가합니다. 추가 기능 상태가 Active인 뒤에 5장 Sync를 합니다. Sync가 StorageClass `gp3`를 만듭니다.
+노드 그룹이 Active이면 EBS CSI 드라이버를 설치합니다. 1장의 100GiB는 노드 루트 디스크이고, 이 데이터 디스크와는 별도입니다. EKS 클러스터 `groupware`의 추가 기능에서 `Amazon EBS CSI Driver`를 추가합니다. IAM 역할은 `groupware-eks-ebs`를 고릅니다. Pod Identity Agent 추가 기능이 없으면 그 추가 기능도 추가합니다. 추가 기능 상태가 Active인 뒤에 4장 Sync를 합니다. Sync가 StorageClass `gp3`를 만듭니다.
 
 노드 그룹이 Active이고 `kubectl get nodes`의 `STATUS`가 `Ready`이면 클러스터를 쓸 수 있습니다. 그 명령은 3장에 있습니다.
 
@@ -130,11 +130,9 @@ kubectl get svc -n ingress-nginx ingress-nginx-controller
 
 이 절의 명령은 집 PC PowerShell에서 칩니다. `kubectl`은 3장에서 맞춘 EKS kubeconfig를 봅니다.
 
-Secret 파일은 집 PC에서 만듭니다. `groupware-infra.yaml`과 `groupware-app.yaml`의 값은 `docs/배포-가이드.md` 1장대로 채웁니다. `repo-groupware-platform.yaml`은 같은 문서 3장대로 만듭니다. 앱 이미지는 같은 문서 4장대로 GHCR에 올라가 있어야 합니다.
+Secret 파일은 집 PC에서 만듭니다. `groupware-infra.yaml`과 `groupware-app.yaml`의 값은 `docs/배포-가이드.md` 1장대로 채웁니다. 앱 이미지는 11장대로 ECR에 올라가 있어야 합니다.
 
 `groupware-infra.yaml`과 `groupware-app.yaml`은 `.gitignore`에 있습니다. `git status`에 나오면 안 됩니다.
-
-`keystore/secret/`은 `.gitignore`에 있습니다. `repo-groupware-platform.yaml`은 Git 저장소에 올리지 마세요.
 
 Argo CD가 없으면 Application을 등록할 수 없습니다. 아래 명령은 이 클러스터에 Argo CD를 설치하는 작업입니다.
 
@@ -153,20 +151,16 @@ kubectl -n argocd rollout restart deploy/argocd-repo-server
 kubectl -n argocd rollout status deploy/argocd-repo-server
 ```
 
-저장소는 비공개입니다. 아래 명령은 저장소 Secret을 적용하는 작업입니다. 이 Secret이 없으면 Sync는 `Repository not found`로 끝납니다.
+Application `groupware-platform`은 `https://github.com/ibm05-team-3/groupware-platform.git`의 `main` 브랜치에서 `k8s/overlays/aws`를 읽습니다. 저장소는 공개입니다. Argo CD는 로그인 없이 `main`을 읽습니다. 이 overlay는 클러스터 안 Postgres를 만들지 않습니다. 자동 Sync는 없습니다.
 
-```powershell
-kubectl apply -f keystore\secret\repo-groupware-platform.yaml
-```
-
-아래 명령은 AppProject `groupware`와 Application `groupware-platform`을 등록하는 작업입니다. Application은 `main`의 `k8s/overlays/aws`를 이 클러스터에 올립니다. 이 overlay는 클러스터 안 Postgres를 만들지 않습니다. 자동 Sync는 없습니다.
+프로젝트와 Application을 등록합니다. Application 매니페스트에는 `kustomize.buildOptions`를 넣지 않습니다.
 
 ```powershell
 kubectl apply -f k8s\argocd\project.yaml
 kubectl apply -f k8s\argocd\application.yaml
 ```
 
-Secret `groupware-infra`와 `groupware-app`은 Git에 없습니다. Sync는 이 Secret을 만들지 않습니다. 아래 명령은 네임스페이스 `groupware`를 만들고 두 Secret을 적용하는 작업입니다. `postgres-host`는 10장에서 RDS 엔드포인트로 바꿉니다. 10장 전이면 샘플의 `postgres`는 클러스터 안에 데이터베이스가 없어서 스키마 Job이 실패합니다. RDS를 먼저 만들고 Secret을 채운 뒤 Sync합니다.
+Secret `groupware-infra`와 `groupware-app`은 Git에 없습니다. Sync는 이 Secret을 만들지 않습니다. 아래 명령은 네임스페이스 `groupware`를 만들고 두 Secret을 적용하는 작업입니다. Secret 매니페스트의 네임스페이스는 `groupware`입니다. `postgres-host`는 10장에서 RDS 엔드포인트로 바꿉니다. 10장 전이면 샘플의 `postgres`는 클러스터 안에 데이터베이스가 없어서 스키마 Job이 실패합니다. RDS를 먼저 만들고 Secret을 채운 뒤 Sync합니다.
 
 ```powershell
 kubectl create namespace groupware --dry-run=client -o yaml | kubectl apply -f -
@@ -174,18 +168,27 @@ kubectl apply -f k8s\base\platform\groupware-infra.yaml
 kubectl apply -f k8s\base\platform\groupware-app.yaml
 ```
 
-GHCR 패키지가 비공개이면 파드는 `ImagePullBackOff`가 됩니다. `docs/배포-가이드.md` 4장대로 패키지를 Public으로 바꾸거나, pull Secret을 이 클러스터에 만듭니다.
+값을 바꾼 뒤에는 같은 명령을 다시 실행합니다. 그 다음 해당 값을 읽는 파드를 재시작합니다. 이미 떠 있는 프로세스는 Secret 변경을 다시 읽지 않습니다.
 
-config-server는 [groupware-platform-config](https://github.com/ibm05-team-3/groupware-platform-config)의 `main`을 clone합니다. 그 저장소를 이 클러스터에서 읽을 수 있어야 합니다.
+이미지가 ECR에 없거나 노드 역할에 `AmazonEC2ContainerRegistryReadOnly`가 없으면 파드는 `ImagePullBackOff`가 됩니다. 이미지 올리기는 11장입니다.
 
-아래 명령은 Application `groupware-platform`에 Sync를 요청하는 작업입니다. 패치는 `operation.sync`만 넣고, Argo CD는 그 필드를 Sync 한 번으로 처리합니다.
+config-server는 기동할 때 [groupware-platform-config](https://github.com/ibm05-team-3/groupware-platform-config)의 `main`을 clone합니다. 그 브랜치를 클러스터에서 읽을 수 있어야 합니다. 비공개이면 config-server가 설정을 받지 못하고, `fail-fast`인 서비스는 뜨지 않습니다.
+
+아래 명령은 Application `groupware-platform`에 Sync를 요청하는 작업입니다. 자동 Sync는 없으므로 이 명령을 실행합니다. 패치는 `operation.sync`만 넣고, Argo CD는 그 필드를 Sync 한 번으로 처리합니다. 11장에서 이미지를 ECR에 올린 뒤, 10장 RDS 엔드포인트를 `postgres-host`에 넣은 뒤에 합니다.
 
 ```powershell
 '{"operation":{"sync":{}}}' | Set-Content -Encoding ascii $env:TEMP\groupware-sync.json
 kubectl patch application groupware-platform -n argocd --type merge --patch-file $env:TEMP\groupware-sync.json
 ```
 
-Sync가 끝나면 Ingress `groupware`, Ingress `groupware-tenant-web`, 앱 파드가 생깁니다. 이미지가 GHCR에 없거나 이름이 다르면 파드는 `ImagePullBackOff`입니다. 스키마 Job이 실패하면 서비스 파드는 테이블이 없어 준비 상태가 되지 않습니다.
+Sync 중 Job `groupware-schema`가 서비스 데이터베이스와 테이블을 만듭니다. 테이블이 이미 있으면 생성 SQL은 다시 실행하지 않습니다.
+
+Sync가 끝나면 Ingress `groupware`, Ingress `groupware-tenant-web`, 앱 파드가 생깁니다. 스키마 Job이 실패하면 서비스 파드는 테이블이 없어 준비 상태가 되지 않습니다.
+
+다음과 같은 문제가 있으면 파드는 `ImagePullBackOff`가 됩니다.
+- ECR에 해당 이미지가 업로드되지 않은 경우
+- 이미지 이름이나 태그가 계정 ID, 리전, 서비스 이름과 다른 경우
+- 노드 역할에 `AmazonEC2ContainerRegistryReadOnly`가 없는 경우
 
 ```powershell
 kubectl get pods -n groupware
@@ -354,7 +357,7 @@ IAM 사용자를 만들고 액세스 키를 발급합니다. 권한은 그 버�
 | `S3_ACCESS_KEY` | 액세스 키 |
 | `S3_SECRET_KEY` | 시크릿 키 |
 
-배포 가이드 2장대로 Secret을 다시 적용하고, `hr-service`와 `approval-service` 파드를 지웁니다. `S3_BUCKET`이 비어 있으면 hr-service는 사진을 파드 디스크에 저장합니다. 파드를 다시 만들면 그 파일은 사라집니다.
+4장대로 Secret을 다시 적용하고, `hr-service`와 `approval-service` 파드를 지웁니다. `S3_BUCKET`이 비어 있으면 hr-service는 사진을 파드 디스크에 저장합니다. 파드를 다시 만들면 그 파일은 사라집니다.
 
 ## 10. RDS
 
@@ -396,22 +399,140 @@ Secret을 다시 적용합니다.
 kubectl apply -f k8s\base\platform\groupware-infra.yaml
 ```
 
-Application `path`는 `k8s/overlays/aws`입니다. 이 overlay는 클러스터 안 Postgres를 만들지 않습니다. 접속은 위의 `postgres-host`만 봅니다. Secret을 적용한 뒤 5장대로 Sync합니다. Sync의 Job `groupware-schema`가 RDS에 데이터베이스와 테이블을 만듭니다.
+Application `path`는 `k8s/overlays/aws`입니다. 이 overlay는 클러스터 안 Postgres를 만들지 않습니다. 접속은 위의 `postgres-host`만 봅니다. Secret을 적용한 뒤 4장 Sync를 다시 요청합니다. Sync의 Job `groupware-schema`가 RDS에 데이터베이스와 테이블을 만듭니다.
 
 `vector` 생성이 권한 오류로 실패하면, 파라미터 그룹의 `shared_preload_libraries`에 `vector`를 넣고 RDS를 재시작한 뒤 Sync합니다.
 
 로컬 `compose.yaml` 데이터는 RDS로 복사되지 않습니다. 배포 데이터베이스는 스키마 Job이 빈 상태로 만듭니다.
 
-Sync로 `user_service`와 `users`, `roles`, `user_platform_roles`가 생긴 뒤 [배포 가이드](배포-가이드.md) 6장 첫 본사 관리자를 진행합니다. 운영 프로파일은 관리자 계정을 만들지 않습니다. 6장이 이 RDS의 `user_service`에 첫 관리자를 넣습니다.
+Sync로 `user_service`와 `users`, `roles`, `user_platform_roles`가 생긴 뒤 첫 본사 관리자를 이 RDS에 넣습니다.
+
+운영 프로파일은 관리자 계정을 만들지 않습니다. 개발 프로파일의 `InitialDataLoader`만 `admin@naver.com`과 본사 역할 `platform_admin`을 넣습니다. 배포의 `SPRING_PROFILES_ACTIVE`는 `prod`입니다.
+
+첫 관리자 한 명은 `user_service` 데이터베이스에 직접 넣습니다. 4장 Sync로 `users`, `roles`, `user_platform_roles`가 생긴 뒤에 합니다. 같은 이메일이 이미 있으면 다시 넣지 않습니다. `platform_admin` 행은 스키마 Job의 `roles-invitation.sql`이 만듭니다. 그 행이 없으면 역할 INSERT가 실패합니다.
+
+비밀번호는 평문으로 넣지 않습니다. `users.password`는 `{bcrypt}`로 시작하는 해시입니다. 이 SQL과 평문 비밀번호는 Git에 올리지 않습니다.
+
+해시를 만듭니다. `admin:` 뒤를 복사하고 앞에 `{bcrypt}`를 붙입니다. `$2y$`는 그대로 둡니다.
+
+```powershell
+docker run --rm httpd:2.4-alpine htpasswd -nbB admin "여기에-비밀번호"
+```
+
+이메일은 소문자로 넣습니다. 이 RDS의 `user_service`에 접속합니다. `엔드포인트호스트`는 위 RDS 엔드포인트이고, 암호는 프롬프트에 입력합니다.
+
+```powershell
+kubectl run psql --rm -it --restart=Never -n groupware --image=postgres:17.11-alpine -- psql "host=엔드포인트호스트 port=5432 dbname=user_service user=postgres sslmode=require"
+```
+
+`<이메일>`과 `<해시>`만 바꾼 뒤 실행합니다. `<해시>`에는 `{bcrypt}$2y$...` 전체를 넣습니다.
+
+```sql
+INSERT INTO users (email, password, enabled, account_non_locked, created_at, updated_at)
+VALUES ('<이메일>', '<해시>', TRUE, TRUE, NOW(), NOW())
+RETURNING id;
+
+INSERT INTO user_platform_roles (user_id, role, scope, created_at, updated_at)
+VALUES ('<방금 나온 id>', 'platform_admin', 'PLATFORM', NOW(), NOW());
+```
+
+이 계정으로 `https://admin.<도메인>` 본사 화면에 로그인합니다. 고객사 화면은 `https://user.<도메인>`이고, 고객사 주소는 `https://<slug>.user.<도메인>`입니다.
 
 ## 11. ECR
 
-저장소의 기본 이미지 주소는 `ghcr.io/ibm05-team-3/<서비스>:latest`입니다. GHCR를 계속 써도 배포는 됩니다. ECR로 바꿀 때 이 절을 따릅니다.
+앱 Deployment는 `<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/<서비스>:latest`를 받습니다. 리전은 서울입니다. 계정 ID는 집 PC에서 확인합니다.
 
-ECR에 리포지토리 11개를 만듭니다. 리전은 서울이고, 이름은 서비스 이름과 같습니다.
+```powershell
+aws sts get-caller-identity
+```
+
+`Account`가 계정 ID입니다.
+
+ECR에 프라이빗 리포지토리 11개를 만듭니다. 이름은 서비스 이름과 같습니다.
 
 `eureka-server`, `config-server`, `api-gateway`, `user-service`, `hr-service`, `attendance-service`, `payroll-service`, `approval-service`, `ai-service`, `tenant-web`, `platform-web`
 
-`k8s/base/kustomization.yaml`의 `images.name`과 `.github/workflows/images.yaml`의 레지스트리를 `ghcr.io/ibm05-team-3`에서 `<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com`으로 바꿉니다. 화면 이미지의 `VITE_` build-args는 그대로 둡니다.
+```powershell
+$names = @(
+  "eureka-server", "config-server", "api-gateway", "user-service", "hr-service",
+  "attendance-service", "payroll-service", "approval-service", "ai-service",
+  "tenant-web", "platform-web"
+)
+foreach ($name in $names) {
+  aws ecr create-repository --region ap-northeast-2 --repository-name $name
+}
+```
 
-1장 노드 역할 `groupware-eks-node`의 `AmazonEC2ContainerRegistryReadOnly`로 노드가 ECR에서 이미지를 받습니다.
+이미 있는 이름은 `RepositoryAlreadyExistsException`이 나고, 나머지 이름은 계속 만들어집니다.
+
+이미지를 올리는 IAM 사용자는 `groupware-ecr-push`입니다. 액세스 키는 이 사용자로 새로 만듭니다. 집 PC `aws configure`의 키와 S3 키는 GitHub에 넣지 않습니다.
+
+권한 정책 이름은 `groupware-ecr-push`입니다. `계정ID`는 위에서 확인한 값입니다. `ecr:GetAuthorizationToken`은 리소스가 `*`입니다.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["ecr:GetAuthorizationToken"],
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:InitiateLayerUpload",
+        "ecr:UploadLayerPart",
+        "ecr:CompleteLayerUpload",
+        "ecr:PutImage",
+        "ecr:BatchGetImage"
+      ],
+      "Resource": "arn:aws:ecr:ap-northeast-2:계정ID:repository/*"
+    }
+  ]
+}
+```
+
+만든 액세스 키를 GitHub 저장소 Settings → Secrets and variables → Actions에 넣습니다. 비밀 액세스 키는 이 화면에서만 보입니다. Git 저장소에 올리지 않습니다.
+
+| Secret | 값 |
+|---|---|
+| `AWS_ACCESS_KEY_ID` | 액세스 키 ID |
+| `AWS_SECRET_ACCESS_KEY` | 비밀 액세스 키 |
+
+이미지를 만들어 ECR에 올리는 워크플로는 `.github/workflows/images.yaml`입니다. 이 파일이 `main`에 있으면 `services/**` 또는 `frontends/**` 변경을 GitHub Actions가 빌드하고 push합니다. 화면 이미지의 `VITE_` 값은 빌드할 때 박힙니다. 도메인을 바꾸면 그 워크플로의 `build_args`와 이 문서 앞의 파일 목록을 함께 바꿉니다. `matrix`와 `build_args`는 그대로 둡니다. `permissions`는 `contents: read`입니다.
+
+`.github/workflows/images.yaml`의 로그인과 태그를 아래로 바꿉니다. 태그의 레지스트리는 로그인 결과라서 계정 ID를 워크플로 파일에 적지 않습니다.
+
+```yaml
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-northeast-2
+      - id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ${{ steps.login-ecr.outputs.registry }}/${{ matrix.name }}:latest
+          build-args: ${{ matrix.build_args }}
+```
+
+`k8s/base/platform` 앱 Deployment의 `image`와 `k8s/base/kustomization.yaml`의 `images.name`에 `<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/<서비스>`를 넣습니다. 태그는 `latest`입니다.
+
+노드는 1장 역할 `groupware-eks-node`의 `AmazonEC2ContainerRegistryReadOnly`로 ECR에서 이미지를 받습니다.
+
+Actions가 성공하면 서울 리전 ECR 리포지토리에 `latest`가 있습니다.
+
+```powershell
+aws ecr describe-images --region ap-northeast-2 --repository-name user-service
+```
+
+`imagePullPolicy`가 `Always`이므로 이미 떠 있는 파드는 새 `latest`를 스스로 받지 않습니다. CI가 끝난 뒤 해당 파드를 지웁니다.
+
+```powershell
+kubectl delete pod -n groupware -l app.kubernetes.io/name=user-service
+```
