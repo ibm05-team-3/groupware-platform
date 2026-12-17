@@ -17,31 +17,31 @@
 
 화면은 두 개입니다. `user.example.com`과 `<slug>.user.example.com`은 tenant-web입니다. `admin.example.com`은 platform-web입니다. API는 `api.example.com`입니다.
 
-1장에서 EKS 클러스터를 만듭니다. 3장에서 집 PC kubeconfig를 맞춘 뒤, Secret 값은 [배포 가이드](배포-가이드.md)를 따릅니다. 앱 이미지는 11장 ECR에 올립니다. 4장에서 이 클러스터에 Argo CD와 프로젝트를 올립니다. Sync 전에 10장 RDS를 만들고 `postgres-host`를 채웁니다. 9장은 S3입니다. 개발 PC의 Postgres는 `compose.yaml`의 `groupware-postgres` 컨테이너를 그대로 씁니다.
+1장에서 EKS 클러스터를 만들고 집 PC kubeconfig를 맞춥니다. 2장에서 Ingress 컨트롤러를 설치합니다. 3장 Route 53을 먼저 만들어 이름 조회가 퍼지는 동안 4장에서 Argo CD와 프로젝트를 올립니다. Secret 값은 [배포 가이드](배포-가이드.md)를 따릅니다. 앱 이미지는 8장 ECR에 올립니다. Sync 전에 7장 RDS를 만들고 `postgres-host`를 채웁니다. 6장은 S3입니다. 개발 PC의 Postgres는 `compose.yaml`의 `groupware-postgres` 컨테이너를 그대로 씁니다.
 
 ## 비용
 
-이 절차에서는 EKS 제어 평면, 노드, 노드 디스크, 네트워크 로드밸런서, Route 53 호스팅 영역, 가비아 도메인 등록이 청구될 수 있습니다. 9장의 S3, 10장의 RDS, 11장의 ECR은 따로 청구됩니다.
+이 절차에서는 EKS 제어 평면, 노드, 노드 디스크, 네트워크 로드밸런서, Route 53 호스팅 영역, 가비아 도메인 등록이 청구될 수 있습니다. 6장의 S3, 7장의 RDS, 8장의 ECR은 따로 청구됩니다.
 
-제어 평면은 클러스터를 켜 둔 동안 나옵니다. 노드는 `t3.xlarge` 한 대입니다. vCPU 4개, 메모리 16GiB입니다. Kafka와 서비스 파드가 이 메모리 안에서 같이 뜹니다. Postgres는 이 노드에 두지 않고 10장 RDS를 씁니다.
+제어 평면은 클러스터를 켜 둔 동안 나옵니다. 노드는 `t3.xlarge` 한 대입니다. vCPU 4개, 메모리 16GiB입니다. Kafka와 서비스 파드가 이 메모리 안에서 같이 뜹니다. Postgres는 이 노드에 두지 않고 7장 RDS를 씁니다.
 
 디스크는 노드의 100GiB gp3입니다. 노드를 지워도 볼륨이 남으면 용량만큼 나옵니다.
 
-로드밸런서는 3장 Ingress 컨트롤러가 만드는 네트워크 로드밸런서입니다. Route 53은 호스팅 영역 요금이 나옵니다. 도메인은 가비아 등록 비용이고, 등록을 유지하면 갱신 기간마다 갱신 비용이 나옵니다.
+로드밸런서는 2장 Ingress 컨트롤러가 만드는 네트워크 로드밸런서입니다. Route 53은 호스팅 영역 요금이 나옵니다. 도메인은 가비아 등록 비용이고, 등록을 유지하면 갱신 기간마다 갱신 비용이 나옵니다.
 
 ## 요금을 멈출 때
 
 이 절의 화면은 리전이 서울일 때 보입니다.
 
-노드 요금을 멈추려면 EKS 노드 그룹 `groupware`를 삭제합니다. 제어 평면 요금을 멈추려면 클러스터 `groupware`를 삭제합니다. 클러스터를 지우기 전에 3장 컨트롤러를 지우면 네트워크 로드밸런서도 같이 지워집니다. 클러스터만 지운 뒤 로드밸런서가 남아 있으면 EC2 로드밸런서 목록에서 그 네트워크 로드밸런서를 삭제합니다.
+노드 요금을 멈추려면 EKS 노드 그룹 `groupware`를 삭제합니다. 제어 평면 요금을 멈추려면 클러스터 `groupware`를 삭제합니다. 클러스터를 지우기 전에 2장 컨트롤러를 지우면 네트워크 로드밸런서도 같이 지워집니다. 클러스터만 지운 뒤 로드밸런서가 남아 있으면 EC2 로드밸런서 목록에서 그 네트워크 로드밸런서를 삭제합니다.
 
 노드 디스크가 남아 있으면 EC2 볼륨에서 그 gp3 볼륨을 삭제합니다. 볼륨을 지우면 그 안의 데이터도 사라집니다.
 
 Route 53 요금을 멈추려면 호스팅 영역 `darkhanmarie.site`를 삭제합니다. 도메인 유지 요금을 멈추려면 가비아에서 등록한 도메인의 기간 연장을 하지 않습니다. 만기 뒤에는 이 도메인을 쓸 수 없습니다.
 
-9장 S3 요금을 멈추려면 버킷을 비운 뒤 삭제합니다. S3 콘솔에서 버킷의 비우기를 실행하고, 비우기가 끝나면 버킷을 삭제합니다. 버킷을 지우면 직원 사진과 결재 첨부도 사라집니다.
+6장 S3 요금을 멈추려면 버킷을 비운 뒤 삭제합니다. S3 콘솔에서 버킷의 비우기를 실행하고, 비우기가 끝나면 버킷을 삭제합니다. 버킷을 지우면 직원 사진과 결재 첨부도 사라집니다.
 
-10장 RDS 요금을 멈추려면 DB 인스턴스를 삭제합니다. 삭제 화면에서 최종 스냅샷 만들기를 끕니다. 자동 백업이 남아 있으면 RDS 자동 백업 목록에서 그 백업도 삭제합니다. 인스턴스를 지우면 데이터베이스 6개의 데이터도 사라집니다.
+7장 RDS 요금을 멈추려면 DB 인스턴스를 삭제합니다. 삭제 화면에서 최종 스냅샷 만들기를 끕니다. 자동 백업이 남아 있으면 RDS 자동 백업 목록에서 그 백업도 삭제합니다. 인스턴스를 지우면 데이터베이스 6개의 데이터도 사라집니다.
 
 ## 1. EKS 클러스터
 
@@ -70,13 +70,9 @@ EKS 메뉴에서 클러스터 추가, 생성을 누릅니다. 구성 옵션은 �
 - EBS 스킵함
 노드 그룹이 Active이면 EBS CSI 드라이버를 설치합니다. 1장의 100GiB는 노드 루트 디스크이고, 이 데이터 디스크와는 별도입니다. EKS 클러스터 `groupware`의 추가 기능에서 `Amazon EBS CSI Driver`를 추가합니다. IAM 역할은 `groupware-eks-ebs`를 고릅니다. Pod Identity Agent 추가 기능이 없으면 그 추가 기능도 추가합니다. 추가 기능 상태가 Active인 뒤에 4장 Sync를 합니다. Sync가 StorageClass `gp3`를 만듭니다.
 
-노드 그룹이 Active이고 `kubectl get nodes`의 `STATUS`가 `Ready`이면 클러스터를 쓸 수 있습니다. 그 명령은 3장에 있습니다.
+노드 그룹이 Active이면 집 PC에서 이 클러스터를 봅니다. 아래 명령은 집 PC PowerShell에서, 저장소 폴더를 연 상태로 칩니다. `kubectl version --client`와 `helm version`이 버전을 출력하면 됩니다. Helm이 없으면 `winget install Helm.Helm`으로 설치한 뒤 새 PowerShell을 엽니다. AWS CLI가 없으면 `winget install Amazon.AWSCLI`로 설치한 뒤 새 PowerShell을 엽니다.
 
-## 2. 집 PC에서 클러스터 보기
-
-이 절의 명령은 집 PC PowerShell에서, 저장소 폴더를 연 상태로 칩니다. `kubectl version --client`와 `helm version`이 버전을 출력하면 됩니다. Helm이 없으면 `winget install Helm.Helm`으로 설치한 뒤 새 PowerShell을 엽니다. AWS CLI가 없으면 `winget install Amazon.AWSCLI`로 설치한 뒤 새 PowerShell을 엽니다.
-
-집 PC의 AWS CLI는 콘솔에 로그인하는 IAM 사용자의 액세스 키를 씁니다. 루트 계정 키와 9장 S3 사용자의 키는 넣지 않습니다. IAM 사용자 페이지의 보안 자격 증명에서 액세스 키를 만듭니다. 사용 사례는 Command Line Interface (CLI)입니다. 비밀 액세스 키는 이 화면에서만 보입니다.
+집 PC의 AWS CLI는 콘솔에 로그인하는 IAM 사용자의 액세스 키를 씁니다. 루트 계정 키와 6장 S3 사용자의 키는 넣지 않습니다. IAM 사용자 페이지의 보안 자격 증명에서 액세스 키를 만듭니다. 사용 사례는 Command Line Interface (CLI)입니다. 비밀 액세스 키는 이 화면에서만 보입니다.
 
 ```powershell
 aws configure
@@ -108,9 +104,9 @@ kubectl get nodes
 
 `STATUS`가 `Ready`이면 이후 `kubectl`과 Helm은 이 클러스터를 봅니다. 다른 클러스터의 kubeconfig가 남아 있으면 위 명령을 다시 실행합니다.
 
-## 3. Ingress 컨트롤러
+## 2. Ingress 컨트롤러
 
-NGINX Ingress Controller를 3장의 클러스터에 둡니다. `ingress.yaml`은 nginx 설정을 사용합니다. 이 절의 명령은 집 PC PowerShell에서 칩니다.
+NGINX Ingress Controller를 1장의 클러스터에 둡니다. `ingress.yaml`은 nginx 설정을 사용합니다. 이 절의 명령은 집 PC PowerShell에서 칩니다.
 
 값 파일은 컨트롤러 Service를 로드밸런서로 만들고, AWS에 인터넷 네트워크 로드밸런서를 요청합니다.
 
@@ -120,17 +116,46 @@ kubectl get pods -n ingress-nginx
 kubectl get svc -n ingress-nginx ingress-nginx-controller
 ```
 
-파드가 Running이고 `EXTERNAL-IP`에 `elb.ap-northeast-2.amazonaws.com` 호스트가 보이면 로드밸런서가 만들어진 것입니다. 5장 Route 53 별칭의 대상은 이 로드밸런서입니다.
+파드가 Running이고 `EXTERNAL-IP`에 `elb.ap-northeast-2.amazonaws.com` 호스트가 보이면 로드밸런서가 만들어진 것입니다. 3장 Route 53 별칭의 대상은 이 로드밸런서입니다.
 
 `EXTERNAL-IP`가 `<pending>`이면 노드 역할과 퍼블릭 서브넷을 확인한 뒤 서비스를 다시 봅니다.
+
+## 3. Route 53
+
+이름 조회가 퍼지려면 시간이 걸립니다. 2장 로드밸런서의 `EXTERNAL-IP`가 보이면 4장보다 먼저 이 장을 합니다.
+
+퍼블릭 호스팅 영역을 만듭니다. 도메인 이름은 `darkhanmarie.site`입니다. 구매한 도메인이 다르면 그 이름으로 바꿉니다. 영역이 만들어지면 `NS` 레코드에 네임서버 4개가 있습니다. 가비아 도메인의 네임서버를 이 4개로 바꿉니다. 바꾼 뒤부터 조회가 Route 53으로 옵니다.
+
+아래 표는 이 호스팅 영역에 만들 A 레코드입니다. Route 53에서 호스팅 영역 `darkhanmarie.site`를 연 다음 레코드를 생성합니다. 레코드 이름에는 표의 왼쪽 칸만 넣습니다. 오른쪽 칸은 그 레코드로 열리는 주소라서, 입력란에 넣지 않습니다. 가비아 DNS에는 이 레코드를 만들지 않습니다.
+
+레코드 유형은 A, 별칭은 켜고, 라우팅은 단순입니다. 별칭을 켜면 엔드포인트 칸이 나옵니다. 엔드포인트는 `Network Load Balancer에 대한 별칭`을 고릅니다. 리전은 서울입니다. 로드밸런서는 2장 Ingress 컨트롤러가 만든 네트워크 로드밸런서입니다. 목록에서 `kubectl get svc -n ingress-nginx ingress-nginx-controller`의 `EXTERNAL-IP`와 같은 `elb.ap-northeast-2.amazonaws.com` 호스트를 고릅니다. 로드밸런서 주소가 바뀌어도 별칭은 따라갑니다. 표의 이름마다 레코드를 하나씩 만듭니다.
+
+| 레코드 이름 | 접속 주소 |
+|---|---|
+| `user` | `user.darkhanmarie.site` |
+| `*.user` | `<슬러그>.user.darkhanmarie.site` |
+| `admin` | `admin.darkhanmarie.site` |
+| `api` | `api.darkhanmarie.site` |
+| `eureka` | `eureka.darkhanmarie.site` |
+| `grafana` | `grafana.darkhanmarie.site` |
+| `prometheus` | `prometheus.darkhanmarie.site` |
+| `rabbitmq` | `rabbitmq.darkhanmarie.site` |
+
+루트 `darkhanmarie.site` 레코드는 만들지 않습니다. 고객사 주소는 `*.user` 하나면 됩니다. 호스트에 `acme`를 가진 테넌트는 `acme.user.darkhanmarie.site`로 tenant-web에 들어갑니다.
+
+확인은 집 PC에서 합니다. 응답이 로드밸런서이면 됩니다.
+
+```powershell
+nslookup user.darkhanmarie.site 8.8.8.8
+```
 
 ## 4. 클러스터에 프로젝트 올리기
 
 이 절은 EKS에 프로젝트를 올리고, Argo CD로 Sync할 수 있게 합니다. 공개 주소로 사이트가 열리려면 Ingress와 파드가 이 클러스터에 있어야 합니다.
 
-이 절의 명령은 집 PC PowerShell에서 칩니다. `kubectl`은 3장에서 맞춘 EKS kubeconfig를 봅니다.
+이 절의 명령은 집 PC PowerShell에서 칩니다. `kubectl`은 1장에서 맞춘 EKS kubeconfig를 봅니다.
 
-Secret 파일은 집 PC에서 만듭니다. `groupware-infra.yaml`과 `groupware-app.yaml`의 값은 `docs/배포-가이드.md` 1장대로 채웁니다. 앱 이미지는 11장대로 ECR에 올라가 있어야 합니다.
+Secret 파일은 집 PC에서 만듭니다. `groupware-infra.yaml`과 `groupware-app.yaml`의 값은 `docs/배포-가이드.md` 1장대로 채웁니다. 앱 이미지는 8장대로 ECR에 올라가 있어야 합니다.
 
 `groupware-infra.yaml`과 `groupware-app.yaml`은 `.gitignore`에 있습니다. `git status`에 나오면 안 됩니다.
 
@@ -160,7 +185,7 @@ kubectl apply -f k8s\argocd\project.yaml
 kubectl apply -f k8s\argocd\application.yaml
 ```
 
-Secret `groupware-infra`와 `groupware-app`은 Git에 없습니다. Sync는 이 Secret을 만들지 않습니다. 아래 명령은 네임스페이스 `groupware`를 만들고 두 Secret을 적용하는 작업입니다. Secret 매니페스트의 네임스페이스는 `groupware`입니다. `postgres-host`는 10장에서 RDS 엔드포인트로 바꿉니다. 10장 전이면 샘플의 `postgres`는 클러스터 안에 데이터베이스가 없어서 스키마 Job이 실패합니다. RDS를 먼저 만들고 Secret을 채운 뒤 Sync합니다.
+Secret `groupware-infra`와 `groupware-app`은 Git에 없습니다. Sync는 이 Secret을 만들지 않습니다. 아래 명령은 네임스페이스 `groupware`를 만들고 두 Secret을 적용하는 작업입니다. Secret 매니페스트의 네임스페이스는 `groupware`입니다. `postgres-host`는 7장에서 RDS 엔드포인트로 바꿉니다. 7장 전이면 샘플의 `postgres`는 클러스터 안에 데이터베이스가 없어서 스키마 Job이 실패합니다. RDS를 먼저 만들고 Secret을 채운 뒤 Sync합니다.
 
 ```powershell
 kubectl create namespace groupware --dry-run=client -o yaml | kubectl apply -f -
@@ -170,11 +195,11 @@ kubectl apply -f k8s\base\platform\groupware-app.yaml
 
 값을 바꾼 뒤에는 같은 명령을 다시 실행합니다. 그 다음 해당 값을 읽는 파드를 재시작합니다. 이미 떠 있는 프로세스는 Secret 변경을 다시 읽지 않습니다.
 
-이미지가 ECR에 없거나 노드 역할에 `AmazonEC2ContainerRegistryReadOnly`가 없으면 파드는 `ImagePullBackOff`가 됩니다. 이미지 올리기는 11장입니다.
+이미지가 ECR에 없거나 노드 역할에 `AmazonEC2ContainerRegistryReadOnly`가 없으면 파드는 `ImagePullBackOff`가 됩니다. 이미지 올리기는 8장입니다.
 
 config-server는 기동할 때 [groupware-platform-config](https://github.com/ibm05-team-3/groupware-platform-config)의 `main`을 clone합니다. 그 브랜치를 클러스터에서 읽을 수 있어야 합니다. 비공개이면 config-server가 설정을 받지 못하고, `fail-fast`인 서비스는 뜨지 않습니다.
 
-아래 명령은 Application `groupware-platform`에 Sync를 요청하는 작업입니다. 자동 Sync는 없으므로 이 명령을 실행합니다. 패치는 `operation.sync`만 넣고, Argo CD는 그 필드를 Sync 한 번으로 처리합니다. 11장에서 이미지를 ECR에 올린 뒤, 10장 RDS 엔드포인트를 `postgres-host`에 넣은 뒤에 합니다.
+아래 명령은 Application `groupware-platform`에 Sync를 요청하는 작업입니다. 자동 Sync는 없으므로 이 명령을 실행합니다. 패치는 `operation.sync`만 넣고, Argo CD는 그 필드를 Sync 한 번으로 처리합니다. 8장에서 이미지를 ECR에 올린 뒤, 7장 RDS 엔드포인트를 `postgres-host`에 넣은 뒤에 합니다.
 
 ```powershell
 '{"operation":{"sync":{}}}' | Set-Content -Encoding ascii $env:TEMP\groupware-sync.json
@@ -195,40 +220,13 @@ kubectl get pods -n groupware
 kubectl logs -n groupware job/groupware-schema
 ```
 
-## 5. Route 53
+## 5. 인증서와 확인
 
-퍼블릭 호스팅 영역을 만듭니다. 도메인 이름은 `darkhanmarie.site`입니다. 구매한 도메인이 다르면 그 이름으로 바꿉니다. 영역이 만들어지면 `NS` 레코드에 네임서버 4개가 있습니다. 가비아 도메인의 네임서버를 이 4개로 바꿉니다. 바꾼 뒤부터 조회가 Route 53으로 옵니다.
-
-아래 표는 이 호스팅 영역에 만들 A 레코드입니다. Route 53에서 호스팅 영역 `darkhanmarie.site`를 연 다음 레코드를 생성합니다. 레코드 이름에는 표의 왼쪽 칸만 넣습니다. 오른쪽 칸은 그 레코드로 열리는 주소라서, 입력란에 넣지 않습니다. 가비아 DNS에는 이 레코드를 만들지 않습니다.
-
-레코드 유형은 A, 별칭은 켜고, 라우팅은 단순입니다. 별칭을 켜면 엔드포인트 칸이 나옵니다. 엔드포인트는 `Network Load Balancer에 대한 별칭`을 고릅니다. 리전은 서울입니다. 로드밸런서는 3장 Ingress 컨트롤러가 만든 네트워크 로드밸런서입니다. 목록에서 `kubectl get svc -n ingress-nginx ingress-nginx-controller`의 `EXTERNAL-IP`와 같은 `elb.ap-northeast-2.amazonaws.com` 호스트를 고릅니다. 로드밸런서 주소가 바뀌어도 별칭은 따라갑니다. 표의 이름마다 레코드를 하나씩 만듭니다.
-
-| 레코드 이름 | 접속 주소 |
-|---|---|
-| `user` | `user.darkhanmarie.site` |
-| `*.user` | `<슬러그>.user.darkhanmarie.site` |
-| `admin` | `admin.darkhanmarie.site` |
-| `api` | `api.darkhanmarie.site` |
-| `eureka` | `eureka.darkhanmarie.site` |
-| `grafana` | `grafana.darkhanmarie.site` |
-| `prometheus` | `prometheus.darkhanmarie.site` |
-| `rabbitmq` | `rabbitmq.darkhanmarie.site` |
-
-루트 `darkhanmarie.site` 레코드는 만들지 않습니다. 고객사 주소는 `*.user` 하나면 됩니다. 호스트에 `acme`를 가진 테넌트는 `acme.user.darkhanmarie.site`로 tenant-web에 들어갑니다.
-
-확인은 집 PC에서 합니다. 응답이 로드밸런서이면 됩니다.
-
-```powershell
-nslookup user.darkhanmarie.site 8.8.8.8
-```
-
-## 6. 고정 주소 인증서
-
-이 장은 `user`, `admin`, `api`, `eureka`, `grafana`, `prometheus`, `rabbitmq` 인증서를 발급합니다. 결과는 Secret `groupware-tls`입니다. 고객사 주소 `*.user.example.com`은 9장에서 인증서 한 장으로 발급합니다.
+이 장은 `user`, `admin`, `api`, `eureka`, `grafana`, `prometheus`, `rabbitmq` 인증서를 발급합니다. 결과는 Secret `groupware-tls`입니다. 고객사 주소 `*.user.example.com`은 아래에서 인증서 한 장으로 발급합니다.
 
 cert-manager가 이 클러스터에서 인증서를 발급합니다. `k8s/base/platform/ingress.yaml`에는 `cert-manager.io/cluster-issuer: letsencrypt-prod`와 Secret `groupware-tls`가 이미 있습니다. 그 파일에 같은 값을 다시 넣지 않습니다.
 
-발급 전에 4장 Sync와 5장 DNS가 끝나 있어야 합니다. Let’s Encrypt는 `http://호스트/.well-known/acme-challenge/`로 3장 로드밸런서의 80번에 접속합니다.
+발급 전에 4장 Sync와 3장 DNS가 끝나 있어야 합니다. Let’s Encrypt는 `http://호스트/.well-known/acme-challenge/`로 2장 로드밸런서의 80번에 접속합니다.
 
 cert-manager는 저장소 매니페스트에 없습니다. 아래 명령은 이 클러스터에 한 번 설치하는 작업입니다. 집 PC PowerShell에서 칩니다.
 
@@ -266,19 +264,17 @@ kubectl get certificate -n groupware
 kubectl describe certificate groupware-tls -n groupware
 ```
 
-ClusterIssuer가 생기면 cert-manager가 5장에서 올라간 Ingress `groupware`를 보고 `Certificate` `groupware-tls`를 만듭니다. `READY`가 `True`이면 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`이 열립니다. `wrong status code '404'`이면 챌린지 Ingress가 이 EKS 클러스터가 아닌 다른 클러스터에 있습니다. 3장의 kubeconfig가 `groupware`를 보는지 확인합니다.
+ClusterIssuer가 생기면 cert-manager가 4장에서 올라간 Ingress `groupware`를 보고 `Certificate` `groupware-tls`를 만듭니다. `READY`가 `True`이면 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`이 열립니다. `wrong status code '404'`이면 챌린지 Ingress가 이 EKS 클러스터가 아닌 다른 클러스터에 있습니다. 1장의 kubeconfig가 `groupware`를 보는지 확인합니다.
 
-## 7. 고객사 주소 인증서
+`*.user.example.com` 인증서 한 장을 발급해 Secret `groupware-tenant-web-tls`에 넣습니다. `https://<slug>.user.example.com`은 이 인증서를 같이 씁니다. 고객사를 만들 때마다 다시 받지 않습니다.
 
-이 장은 `*.user.example.com` 인증서 한 장을 발급해 Secret `groupware-tenant-web-tls`에 넣습니다. `https://<slug>.user.example.com`은 이 인증서를 같이 씁니다. 고객사를 만들 때마다 다시 받지 않습니다.
-
-5장의 `*.user` 별칭이 로드밸런서를 가리키고 있어야 합니다. 아래 명령은 집 PC에서 Docker로 certbot을 실행합니다. `you@example.com`은 8장 ClusterIssuer의 `email`과 같은 주소로 바꿉니다. 인증서 파일은 `keystore/secret/letsencrypt`에 쌓입니다. 이 폴더는 Git에 올리지 않습니다.
+3장의 `*.user` 별칭이 로드밸런서를 가리키고 있어야 합니다. 아래 명령은 집 PC에서 Docker로 certbot을 실행합니다. `you@example.com`은 5장 ClusterIssuer의 `email`과 같은 주소로 바꿉니다. 인증서 파일은 `keystore/secret/letsencrypt`에 쌓입니다. 이 폴더는 Git에 올리지 않습니다.
 
 ```powershell
 docker run --rm -it -v "${PWD}/keystore/secret/letsencrypt:/etc/letsencrypt" certbot/certbot certonly --manual --preferred-challenges dns --agree-tos --email you@example.com -d "*.user.example.com"
 ```
 
-certbot이 TXT 값을 출력하고 기다립니다. 5장 호스팅 영역에 TXT 레코드를 추가합니다. 레코드 이름은 `_acme-challenge.user`이고, 값은 certbot이 출력한 문자열입니다. 따옴표는 붙이지 않습니다.
+certbot이 TXT 값을 출력하고 기다립니다. 3장 호스팅 영역에 TXT 레코드를 추가합니다. 레코드 이름은 `_acme-challenge.user`이고, 값은 certbot이 출력한 문자열입니다. 따옴표는 붙이지 않습니다.
 
 저장한 뒤 집 PC에서 확인합니다.
 
@@ -298,8 +294,6 @@ kubectl create secret tls groupware-tenant-web-tls -n groupware --cert=keystore/
 
 인증서 유효 기간은 90일입니다. cert-manager는 이 Secret을 갱신하지 않습니다. 만료 전에 같은 certbot 명령을 다시 실행하고, TXT 레코드는 새로 출력된 값으로 다시 만듭니다. 발급이 끝나면 위의 Secret 명령을 다시 실행합니다.
 
-## 8. 확인
-
 아래 주소는 샘플 도메인 `example.com`입니다. 실제 이름은 `k8s/base/platform/ingress.yaml`과 `ingress-tenant-web.yaml`의 `host`와 같습니다.
 
 아래 명령어는 `nslookup`으로 도메인 이름이 어떤 주소로 응답하는지 조회하는 작업입니다.
@@ -310,13 +304,13 @@ nslookup admin.example.com
 nslookup api.example.com
 ```
 
-응답이 3장의 로드밸런서이면 브라우저에서 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`을 엽니다. 4장 Sync로 이 클러스터에 Ingress와 파드가 올라가 있어야 페이지가 나옵니다.
+응답이 2장의 로드밸런서이면 브라우저에서 `https://user.example.com`, `https://admin.example.com`, `https://api.example.com`을 엽니다. 4장 Sync로 이 클러스터에 Ingress와 파드가 올라가 있어야 페이지가 나옵니다.
 
-고객사 주소는 `https://<slug>.user.example.com`입니다. `<slug>`는 테넌트의 slug입니다. 8장을 끝내면 `user`, `admin`, `api`의 HTTPS가 열리고, 9장을 끝내면 고객사 주소의 HTTPS가 열립니다.
+고객사 주소는 `https://<slug>.user.example.com`입니다. `<slug>`는 테넌트의 slug입니다. 고정 주소 인증서를 끝내면 `user`, `admin`, `api`의 HTTPS가 열리고, 고객사 인증서를 끝내면 고객사 주소의 HTTPS가 열립니다.
 
 구매한 도메인으로 맞출 파일은 문서 앞의 목록과 같습니다. 이름을 바꾼 뒤 이미지를 다시 빌드하고 Sync합니다.
 
-## 9. S3
+## 6. S3
 
 직원 사진과 결재 첨부는 버킷 하나를 같이 씁니다. 객체 키는 서버가 만듭니다.
 
@@ -359,7 +353,7 @@ IAM 사용자를 만들고 액세스 키를 발급합니다. 권한은 그 버�
 
 4장대로 Secret을 다시 적용하고, `hr-service`와 `approval-service` 파드를 지웁니다. `S3_BUCKET`이 비어 있으면 hr-service는 사진을 파드 디스크에 저장합니다. 파드를 다시 만들면 그 파일은 사라집니다.
 
-## 10. RDS
+## 7. RDS
 
 배포 데이터베이스는 RDS PostgreSQL 17 인스턴스 하나입니다. 그 안에 데이터베이스 6개를 둡니다. 스키마 Job이 데이터베이스와 테이블, `ai_service`의 `vector` 확장을 만듭니다. 콘솔에서 데이터베이스 6개를 미리 만들 필요는 없습니다.
 
@@ -438,7 +432,7 @@ VALUES ('<방금 나온 id>', 'platform_admin', 'PLATFORM', NOW(), NOW());
 
 이 계정으로 `https://admin.<도메인>` 본사 화면에 로그인합니다. 고객사 화면은 `https://user.<도메인>`이고, 고객사 주소는 `https://<slug>.user.<도메인>`입니다.
 
-## 11. ECR
+## 8. ECR
 
 앱 Deployment는 `<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/<서비스>:latest`를 받습니다. 리전은 서울입니다. 계정 ID는 집 PC에서 확인합니다.
 
