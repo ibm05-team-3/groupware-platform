@@ -442,6 +442,25 @@ aws sts get-caller-identity
 
 `Account`가 계정 ID입니다.
 
+레지스트리 풀네임은 `계정ID.dkr.ecr.ap-northeast-2.amazonaws.com`입니다. 파일마다 계정 번호만 고치지 않습니다. 저장소 전체에서 `<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com`을 그 풀네임으로 한 번에 바꿉니다. 대상은 `k8s/base/platform` 앱 Deployment의 `image`, `k8s/base/kustomization.yaml`의 `images.name`, 이 문서의 이미지 주소입니다. `.github/workflows/images.yaml`에는 이 문자열이 없습니다. 남은 `<계정ID>`는 IAM 정책 ARN 한 곳입니다. 같은 계정 번호로 바꿉니다.
+
+`123456789012`만 위에서 확인한 `Account`로 바꿉니다.
+
+```powershell
+$account = "123456789012"
+$from = "<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com"
+$to = "$account.dkr.ecr.ap-northeast-2.amazonaws.com"
+Get-ChildItem -Recurse -File -Include *.yaml,*.yml,*.md |
+  Where-Object { $_.FullName -notmatch '\\.git\\' } |
+  ForEach-Object {
+    $text = [IO.File]::ReadAllText($_.FullName)
+    if ($text.Contains($from) -or $text.Contains("<계정ID>")) {
+      $text = $text.Replace($from, $to).Replace("<계정ID>", $account)
+      [IO.File]::WriteAllText($_.FullName, $text)
+    }
+  }
+```
+
 ECR에 프라이빗 리포지토리 11개를 만듭니다. 이름은 서비스 이름과 같습니다.
 
 `eureka-server`, `config-server`, `api-gateway`, `user-service`, `hr-service`, `attendance-service`, `payroll-service`, `approval-service`, `ai-service`, `tenant-web`, `platform-web`
@@ -482,7 +501,7 @@ foreach ($name in $names) {
         "ecr:PutImage",
         "ecr:BatchGetImage"
       ],
-      "Resource": "arn:aws:ecr:ap-northeast-2:계정ID:repository/*"
+      "Resource": "arn:aws:ecr:ap-northeast-2:<계정ID>:repository/*"
     }
   ]
 }
@@ -497,7 +516,7 @@ foreach ($name in $names) {
 
 이미지를 만들어 ECR에 올리는 워크플로는 `.github/workflows/images.yaml`입니다. 이 파일이 `main`에 있으면 `services/**` 또는 `frontends/**` 변경을 GitHub Actions가 빌드하고 push합니다. 화면 이미지의 `VITE_` 값은 빌드할 때 박힙니다. 도메인을 바꾸면 그 워크플로의 `build_args`와 이 문서 앞의 파일 목록을 함께 바꿉니다. `matrix`와 `build_args`는 그대로 둡니다. `permissions`는 `contents: read`입니다.
 
-`.github/workflows/images.yaml`의 로그인과 태그를 아래로 바꿉니다. 태그의 레지스트리는 로그인 결과라서 계정 ID를 워크플로 파일에 적지 않습니다.
+`.github/workflows/images.yaml`의 로그인과 태그는 아래입니다. 태그의 레지스트리는 로그인 결과라서 계정 ID를 워크플로 파일에 적지 않습니다.
 
 ```yaml
       - uses: aws-actions/configure-aws-credentials@v4
@@ -515,7 +534,7 @@ foreach ($name in $names) {
           build-args: ${{ matrix.build_args }}
 ```
 
-`k8s/base/platform` 앱 Deployment의 `image`와 `k8s/base/kustomization.yaml`의 `images.name`에 `<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/<서비스>`를 넣습니다. 태그는 `latest`입니다.
+`k8s/base/platform` 앱 Deployment의 `image`와 `k8s/base/kustomization.yaml`의 `images.name`은 위에서 바꾼 레지스트리 풀네임에 `/<서비스>`를 붙인 값입니다. 태그는 `latest`입니다.
 
 노드는 1장 역할 `groupware-eks-node`의 `AmazonEC2ContainerRegistryReadOnly`로 ECR에서 이미지를 받습니다.
 

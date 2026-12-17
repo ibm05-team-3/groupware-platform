@@ -30,27 +30,27 @@ resources:
   - platform/ingress-tenant-web.yaml
   - infra/schema-job.yaml
 images:
-  - name: ghcr.io/ibm05-team-3/eureka-server
+  - name: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/eureka-server
     newTag: latest
-  - name: ghcr.io/ibm05-team-3/config-server
+  - name: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/config-server
     newTag: latest
-  - name: ghcr.io/ibm05-team-3/api-gateway
+  - name: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/api-gateway
     newTag: latest
-  - name: ghcr.io/ibm05-team-3/user-service
+  - name: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/user-service
     newTag: latest
-  - name: ghcr.io/ibm05-team-3/hr-service
+  - name: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/hr-service
     newTag: latest
-  - name: ghcr.io/ibm05-team-3/attendance-service
+  - name: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/attendance-service
     newTag: latest
-  - name: ghcr.io/ibm05-team-3/payroll-service
+  - name: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/payroll-service
     newTag: latest
-  - name: ghcr.io/ibm05-team-3/approval-service
+  - name: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/approval-service
     newTag: latest
-  - name: ghcr.io/ibm05-team-3/ai-service
+  - name: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/ai-service
     newTag: latest
-  - name: ghcr.io/ibm05-team-3/tenant-web
+  - name: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/tenant-web
     newTag: latest
-  - name: ghcr.io/ibm05-team-3/platform-web
+  - name: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/platform-web
     newTag: latest
 configMapGenerator:
   - name: groupware-schema
