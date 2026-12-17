@@ -45,7 +45,7 @@ spec:
           command: ["sh", "-c", "until nc -z eureka-server 8761; do sleep 2; done"]
       containers:
         - name: api-gateway
-          image: ghcr.io/ibm05-team-3/api-gateway:latest
+          image: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/api-gateway:latest
           imagePullPolicy: Always
           ports:
             - name: http

@@ -50,7 +50,7 @@ spec:
             - until nc -z config-server 8888 && nc -z eureka-server 8761 && nc -z "$POSTGRES_HOST" 5432; do sleep 2; done
       containers:
         - name: approval-service
-          image: ghcr.io/ibm05-team-3/approval-service:latest
+          image: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/approval-service:latest
           imagePullPolicy: Always
           ports:
             - name: http

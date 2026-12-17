@@ -37,7 +37,7 @@ spec:
     spec:
       containers:
         - name: eureka-server
-          image: ghcr.io/ibm05-team-3/eureka-server:latest
+          image: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/eureka-server:latest
           imagePullPolicy: Always
           ports:
             - name: http
