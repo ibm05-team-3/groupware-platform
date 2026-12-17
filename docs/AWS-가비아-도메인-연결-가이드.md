@@ -23,7 +23,7 @@
 
 이 절차에서는 EKS 제어 평면, 노드, 노드 디스크, 네트워크 로드밸런서, Route 53 호스팅 영역, 가비아 도메인 등록이 청구될 수 있습니다. 9장의 S3, 10장의 RDS, 11장의 ECR은 따로 청구됩니다.
 
-제어 평면은 클러스터를 켜 둔 동안 나옵니다. 노드는 `t3.xlarge` 한 대입니다. vCPU 4개, 메모리 16GiB입니다. Elasticsearch, Kafka와 서비스 파드가 이 메모리 안에서 같이 뜹니다. Postgres는 이 노드에 두지 않고 10장 RDS를 씁니다.
+제어 평면은 클러스터를 켜 둔 동안 나옵니다. 노드는 `t3.xlarge` 한 대입니다. vCPU 4개, 메모리 16GiB입니다. Kafka와 서비스 파드가 이 메모리 안에서 같이 뜹니다. Postgres는 이 노드에 두지 않고 10장 RDS를 씁니다.
 
 디스크는 노드의 100GiB gp3입니다. 노드를 지워도 볼륨이 남으면 용량만큼 나옵니다.
 
@@ -53,7 +53,7 @@ IAM에서 역할 세 개를 만든 뒤에 EKS 클러스터를 만듭니다. 클�
 
 노드 역할 이름은 `groupware-eks-node`입니다. 신뢰할 수 있는 엔터티는 AWS 서비스이고, 사용 사례는 `EC2`입니다. 권한 정책 세 개를 붙입니다. `AmazonEKSWorkerNodePolicy`, `AmazonEKS_CNI_Policy`, `AmazonEC2ContainerRegistryReadOnly`입니다.
 
-EBS CSI 역할 이름은 `groupware-eks-ebs`입니다. 신뢰할 수 있는 엔터티는 AWS 서비스이고, 사용 사례는 EKS의 `EKS - Pod Identity`입니다. 권한 정책은 `AmazonEBSCSIDriverPolicy`입니다. Redis, RabbitMQ, Kafka, Elasticsearch, Grafana 디스크가 이 역할을 씁니다.
+EBS CSI 역할 이름은 `groupware-eks-ebs`입니다. 신뢰할 수 있는 엔터티는 AWS 서비스이고, 사용 사례는 EKS의 `EKS - Pod Identity`입니다. 권한 정책은 `AmazonEBSCSIDriverPolicy`입니다. Redis, RabbitMQ, Kafka, Grafana 디스크가 이 역할을 씁니다.
 
 EKS 메뉴에서 클러스터 추가, 생성을 누릅니다. 구성 옵션은 사용자 지정 구성입니다. `Use EKS Auto Mode`는 끕니다. 이름은 `groupware`입니다. 클러스터 IAM 역할은 `groupware-eks-cluster`입니다. 화면에 권장 역할 만들기가 있으면 그 단추를 누르지 않고 방금 만든 역할을 고릅니다. 역할 관리자가 켜져 있어서 사용자 지정만 보이면 사용자 지정을 누르고 이 역할을 고릅니다. Kubernetes 버전은 콘솔이 보여주는 기본 버전입니다. 지원 유형이 보이면 표준 지원을 고릅니다. 클러스터 액세스에서는 클러스터 생성자에게 관리자 액세스를 허용합니다. 인증 모드는 콘솔 기본값으로 둡니다.
 
@@ -214,7 +214,7 @@ kubectl logs -n groupware job/groupware-schema
 | `prometheus` | `prometheus.darkhanmarie.site` |
 | `rabbitmq` | `rabbitmq.darkhanmarie.site` |
 
-Kibana는 이 표에 없습니다. Ingress에 넣지 않아서 인터넷 주소를 만들지 않습니다. 루트 `darkhanmarie.site` 레코드는 만들지 않습니다. 고객사 주소는 `*.user` 하나면 됩니다. 호스트에 `acme`를 가진 테넌트는 `acme.user.darkhanmarie.site`로 tenant-web에 들어갑니다.
+루트 `darkhanmarie.site` 레코드는 만들지 않습니다. 고객사 주소는 `*.user` 하나면 됩니다. 호스트에 `acme`를 가진 테넌트는 `acme.user.darkhanmarie.site`로 tenant-web에 들어갑니다.
 
 확인은 집 PC에서 합니다. 응답이 로드밸런서이면 됩니다.
 
@@ -224,7 +224,7 @@ nslookup user.darkhanmarie.site 8.8.8.8
 
 ## 6. 고정 주소 인증서
 
-이 장은 `user`, `admin`, `api`, `eureka`, `grafana`, `prometheus`, `rabbitmq` 인증서를 발급합니다. Kibana는 Ingress에 넣지 않습니다. 클러스터 안에서만 열려 있고, 인터넷 주소는 만들지 않습니다. 결과는 Secret `groupware-tls`입니다. 고객사 주소 `*.user.example.com`은 9장에서 인증서 한 장으로 발급합니다.
+이 장은 `user`, `admin`, `api`, `eureka`, `grafana`, `prometheus`, `rabbitmq` 인증서를 발급합니다. 결과는 Secret `groupware-tls`입니다. 고객사 주소 `*.user.example.com`은 9장에서 인증서 한 장으로 발급합니다.
 
 cert-manager가 이 클러스터에서 인증서를 발급합니다. `k8s/base/platform/ingress.yaml`에는 `cert-manager.io/cluster-issuer: letsencrypt-prod`와 Secret `groupware-tls`가 이미 있습니다. 그 파일에 같은 값을 다시 넣지 않습니다.
 
