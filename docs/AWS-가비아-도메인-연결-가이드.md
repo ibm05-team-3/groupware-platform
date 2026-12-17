@@ -184,7 +184,7 @@ IAM 사용자 이름은 `groupware-s3`입니다. 권한 정책 이름도 `groupw
 }
 ```
 
-정책을 붙인 뒤 이 사용자의 보안 자격 증명에서 액세스 키 만들기를 누릅니다. 화면은 액세스 키 모범 사례 및 대안입니다. 사용 사례는 `AWS 컴퓨팅 서비스에서 실행되는 애플리케이션`입니다. hr-service와 approval-service가 EKS에서 이 키를 읽습니다. 확인란을 켜고 다음을 누릅니다. 설명 태그는 비웁니다. 비밀 액세스 키는 이 화면에서만 보입니다.
+이 사용자의 보안 자격 증명에서 액세스 키 만들기를 누릅니다. 화면은 액세스 키 모범 사례 및 대안입니다. 사용 사례는 `AWS 컴퓨팅 서비스에서 실행되는 애플리케이션`입니다. hr-service와 approval-service가 EKS에서 이 키를 읽습니다. 확인란을 켜고 다음을 누릅니다. 설명 태그는 비웁니다. 비밀 액세스 키는 이 화면에서만 보입니다.
 
 `groupware-app.yaml`에 넣습니다. AWS S3이면 `S3_ENDPOINT`는 비웁니다.
 
@@ -336,7 +336,7 @@ foreach ($name in $names) {
 
 이미 있는 이름은 `RepositoryAlreadyExistsException`이 나고, 나머지 이름은 계속 만들어집니다.
 
-이미지를 올리는 IAM 사용자는 `groupware-ecr-push`입니다. 액세스 키는 이 사용자로 새로 만듭니다. 집 PC `aws configure`의 키와 S3 키는 GitHub에 넣지 않습니다.
+이미지를 올리는 IAM 사용자는 `groupware-ecr-push`입니다. 집 PC `aws configure`의 키와 S3 키는 GitHub에 넣지 않습니다.
 
 권한 정책 이름은 `groupware-ecr-push`입니다. `계정ID`는 위에서 확인한 값입니다. `ecr:GetAuthorizationToken`은 리소스가 `*`입니다.
 
@@ -365,7 +365,9 @@ foreach ($name in $names) {
 }
 ```
 
-만든 액세스 키를 GitHub 저장소 Settings → Secrets and variables → Actions에 넣습니다. 비밀 액세스 키는 이 화면에서만 보입니다. Git 저장소에 올리지 않습니다.
+이 사용자의 보안 자격 증명에서 액세스 키 만들기를 누릅니다. 화면은 액세스 키 모범 사례 및 대안입니다. 사용 사례는 `써드 파티 서비스`입니다. GitHub Actions가 이 키로 이미지를 ECR에 올립니다. 확인란을 켜고 다음을 누릅니다. 설명 태그는 비웁니다. 비밀 액세스 키는 이 화면에서만 보입니다.
+
+만든 액세스 키를 GitHub 저장소 Settings → Secrets and variables → Actions에서 Repository secrets에 넣습니다. Git 저장소에 올리지 않습니다.
 
 | Secret | 값 |
 |---|---|
@@ -374,7 +376,7 @@ foreach ($name in $names) {
 
 이미지를 만들어 ECR에 올리는 워크플로는 `.github/workflows/images.yaml`입니다. 이 파일이 `main`에 있으면 `services/**` 또는 `frontends/**` 변경을 GitHub Actions가 빌드하고 push합니다. 화면 이미지의 `VITE_` 값은 빌드할 때 박힙니다. 도메인을 바꾸면 그 워크플로의 `build_args`와 이 문서 앞의 파일 목록을 함께 바꿉니다. `matrix`와 `build_args`는 그대로 둡니다. `permissions`는 `contents: read`입니다.
 
-`.github/workflows/images.yaml`의 로그인과 태그는 아래입니다. 태그의 레지스트리는 로그인 결과라서 계정 ID를 워크플로 파일에 적지 않습니다.
+`.github/workflows/images.yaml`의 `aws-region`은 지금 `us-east-1`입니다. `ap-northeast-2`로 바꿔 main 브런치에 적용합니다. 로그인과 태그는 아래입니다. 태그의 레지스트리는 로그인 결과라서 계정 ID를 워크플로 파일에 적지 않습니다.
 
 ```yaml
       - uses: aws-actions/configure-aws-credentials@v4
