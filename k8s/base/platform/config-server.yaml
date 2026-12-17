@@ -41,7 +41,7 @@ spec:
           command: ["sh", "-c", "until nc -z rabbitmq 5672; do sleep 2; done"]
       containers:
         - name: config-server
-          image: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/config-server:latest
+          image: 269498260397.dkr.ecr.us-east-1.amazonaws.com/config-server:latest
           imagePullPolicy: Always
           ports:
             - name: http
