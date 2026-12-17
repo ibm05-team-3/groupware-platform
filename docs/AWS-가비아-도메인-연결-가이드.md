@@ -17,11 +17,11 @@
 
 ## 비용
 
-이 절차에서는 EKS 제어 평면, 노드, 노드 디스크, 네트워크 로드밸런서, Route 53 호스팅 영역, 가비아 도메인 등록이 청구될 수 있습니다. 4장의 S3, 5장의 RDS, 7장의 ECR은 따로 청구됩니다.
+이 절차에서는 EKS 제어 평면, 노드, 노드 디스크, Redis·RabbitMQ·Kafka·Grafana 디스크, 네트워크 로드밸런서, Route 53 호스팅 영역, 가비아 도메인 등록이 청구될 수 있습니다. 4장의 S3, 5장의 RDS, 7장의 ECR은 따로 청구됩니다.
 
 제어 평면은 클러스터를 켜 둔 동안 나옵니다. 노드는 `t3.xlarge` 한 대입니다. vCPU 4개, 메모리 16GiB입니다. Kafka와 서비스 파드가 이 메모리 안에서 같이 뜹니다. Postgres는 이 노드에 두지 않고 5장 RDS를 씁니다.
 
-디스크는 노드의 100GiB gp3입니다. 노드를 지워도 볼륨이 남으면 용량만큼 나옵니다.
+디스크는 노드의 100GiB gp3입니다. Sync 뒤에 Redis 1Gi, RabbitMQ 1Gi, Kafka 5Gi, Grafana 1Gi gp3도 생깁니다. 노드를 지워도 볼륨이 남으면 용량만큼 나옵니다.
 
 로드밸런서는 2장 Ingress 컨트롤러가 만드는 네트워크 로드밸런서입니다. Route 53은 호스팅 영역 요금이 나옵니다. 도메인은 가비아 등록 비용이고, 등록을 유지하면 갱신 기간마다 갱신 비용이 나옵니다.
 
@@ -82,7 +82,7 @@ IAM 역할은 `groupware-eks-ebs`를 고릅니다. 추가 기능 엑세스에 EK
 
 ## 2. Ingress 컨트롤러
 
-- 2-1. 집 PC의 AWS CLI는 콘솔에 로그인하기
+- 2-1. 집 PC AWS CLI 설정하기
 노드 그룹이 Active이면 집 PC에서 이 클러스터를 봅니다. 아래 명령은 집 PC PowerShell에서, 저장소 폴더를 연 상태로 칩니다. `kubectl version --client`와 `helm version`이 버전을 출력하면 됩니다. Helm이 없으면 `winget install Helm.Helm`으로 설치한 뒤 새 PowerShell을 엽니다. AWS CLI가 없으면 `winget install Amazon.AWSCLI`로 설치한 뒤 새 PowerShell을 엽니다.
 
 집 PC의 AWS CLI는 콘솔에 로그인하는 IAM 사용자의 액세스 키를 씁니다. 루트 계정 키와 4장 사용자 `groupware-s3`의 키는 넣지 않습니다. IAM 사용자 페이지의 보안 자격 증명에서 액세스 키를 만듭니다. 사용 사례는 Command Line Interface (CLI)입니다. 비밀 액세스 키는 이 화면에서만 보입니다.
@@ -228,6 +228,7 @@ RDS 콘솔에서 데이터베이스를 만듭니다.
 - 엔진은 PostgreSQL 17.12-R1입니다.
 - 마스터 사용자 이름은 `groupware-infra.yaml`의 `postgres-user`와 같게 둡니다. 배포 가이드의 기본값은 `postgres`입니다.
 - 마스터 암호는 `postgres-password`와 같게 둡니다.
+- 기본 설정은 자동 백업이 활성화됩니다.
 
 - `인스턴스 구성`에서 서비스 6개가 커넥션 풀을 열므로 `인스턴스 유형`은 `db.t3.small` 이상으로 잡습니다.
 
