@@ -473,14 +473,16 @@ kubectl logs -n groupware job/groupware-schema
 해시를 만듭니다. `admin:` 뒤를 복사하고 앞에 `{bcrypt}`를 붙입니다. `$2y$`는 그대로 둡니다.
 
 ```powershell
-docker run --rm httpd:2.4-alpine htpasswd -nbB admin "여기에-비밀번호"
+docker run --rm httpd:2.4-alpine htpasswd -nbB admin '여기에-비밀번호'
 ```
 
-이메일은 소문자로 넣습니다. 이 RDS의 `user_service`에 접속합니다. `엔드포인트호스트`는 5장에서 복사한 RDS 엔드포인트이고, 암호는 프롬프트에 입력합니다.
+이메일은 소문자로 넣습니다. 이 RDS의 `user_service`에 접속합니다. `엔드포인트호스트`는 5장에서 복사한 RDS 엔드포인트입니다.
 
 ```powershell
 kubectl run psql --rm -it --restart=Never -n groupware --image=postgres:17.11-alpine -- psql "host=엔드포인트호스트 port=5432 dbname=user_service user=postgres sslmode=require"
 ```
+
+`If you don't see a command prompt, try pressing enter.`가 나오면 `groupware-infra.yaml`의 `postgres-password`를 입력하고 Enter를 누릅니다. 입력한 글자는 화면에 보이지 않습니다. `user_service=>`가 보이면 아래 SQL을 실행합니다.
 
 `<이메일>`과 `<해시>`만 바꾼 뒤 실행합니다. `<해시>`에는 `{bcrypt}$2y$...` 전체를 넣습니다.
 
