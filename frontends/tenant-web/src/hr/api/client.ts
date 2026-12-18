@@ -29,6 +29,7 @@ async function request<T>(method: string, url: string, body?: unknown, query?: Q
   const isForm = body instanceof FormData
   const response = await fetch(url + toQueryString(query), {
     method,
+    credentials: 'include',
     headers: body === undefined || isForm ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   })

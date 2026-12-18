@@ -1,7 +1,7 @@
 import type { ColDef, GridApi } from 'ag-grid-community'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { showError } from '../api/client'
-import { hrApi } from '../api/hrApi'
+import { HR_API_BASE, hrApi } from '../api/hrApi'
 import type {
   Department,
   EmployeeAppointment,
@@ -242,7 +242,7 @@ export default function EmployeeInfoPage() {
   const toCardRow = (d: EmployeeDetail) =>
     ({
       employeeId: d.id,
-      photoUrl: d.profileImageKey ? `/hr-service/hr/employees/${d.id}/profile-image?v=${encodeURIComponent(d.profileImageKey)}` : '',
+      photoUrl: d.profileImageKey ? `${HR_API_BASE}/employees/${d.id}/profile-image?v=${encodeURIComponent(d.profileImageKey)}` : '',
       empNo: d.empNo,
       name: d.name,
       recruitTypeNm: codes.name(GROUPS.RECRUIT_TYPE, d.recruitTypeCode),
@@ -467,7 +467,7 @@ export default function EmployeeInfoPage() {
               {detail?.profileImageKey && detail.profileImageKey !== brokenPhotoKey ? (
                 // ?v=키: 사진을 바꾸면 키가 바뀌어 브라우저가 새로 받는다
                 <img
-                  src={`/hr-service/hr/employees/${detail.id}/profile-image?v=${encodeURIComponent(detail.profileImageKey)}`}
+                  src={`${HR_API_BASE}/employees/${detail.id}/profile-image?v=${encodeURIComponent(detail.profileImageKey)}`}
                   alt={`${detail.name} 사진`}
                   className="h-full w-full object-cover"
                   onError={() => setBrokenPhotoKey(detail.profileImageKey)}
