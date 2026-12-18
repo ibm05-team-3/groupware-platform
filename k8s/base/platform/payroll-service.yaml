@@ -50,7 +50,7 @@ spec:
             - until nc -z config-server 8888 && nc -z eureka-server 8761 && nc -z "$POSTGRES_HOST" 5432; do sleep 2; done
       containers:
         - name: payroll-service
-          image: 269498260397.dkr.ecr.us-east-1.amazonaws.com/payroll-service:latest
+          image: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/payroll-service:latest
           imagePullPolicy: Always
           ports:
             - name: http
