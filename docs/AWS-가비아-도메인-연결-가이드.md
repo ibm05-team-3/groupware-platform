@@ -176,9 +176,9 @@ nslookup user.darkhanmarie.site 8.8.8.8
 | 직원 사진 | `{테넌트 UUID}/profile/{UUID}.{확장자}` |
 | 결재 첨부 | `{테넌트 UUID}/approvals/{문서 ID}/{UUID}{확장자}` |
 
-S3 콘솔에서 버킷을 만듭니다. 이름은 `groupware-darkhanmarie`입니다. 리전은 서울이고, 퍼블릭 액세스는 모두 차단합니다. 나머지는 기본으로 생성합니다.
+S3 콘솔에서 버킷을 만듭니다. 버킷 네임스페이스는 `계정 리전 네임스페이스(권장)`입니다. 리전은 서울 `ap-northeast-2`입니다. 이름 접두사는 `groupware`입니다. 콘솔이 `269498260397`와 `ap-northeast-2`, `-an`을 붙여 버킷 이름은 `groupware-269498260397-ap-northeast-2-an`이 됩니다. 퍼블릭 액세스는 모두 차단합니다. 나머지는 기본으로 생성합니다.
 
-이 이름을 `groupware-app.yaml`의 `S3_BUCKET`에 넣습니다.
+이 전체 이름을 `groupware-app.yaml`의 `S3_BUCKET`에 넣습니다.
 
 IAM 사용자 이름은 `groupware-s3`입니다. 권한 정책 이름도 `groupware-s3`입니다.
 
@@ -189,12 +189,12 @@ IAM 사용자 이름은 `groupware-s3`입니다. 권한 정책 이름도 `groupw
     {
       "Effect": "Allow",
       "Action": ["s3:ListBucket"],
-      "Resource": "arn:aws:s3:::groupware-darkhanmarie"
+      "Resource": "arn:aws:s3:::groupware-269498260397-ap-northeast-2-an"
     },
     {
       "Effect": "Allow",
       "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-      "Resource": "arn:aws:s3:::groupware-darkhanmarie/*"
+      "Resource": "arn:aws:s3:::groupware-269498260397-ap-northeast-2-an/*"
     }
   ]
 }
@@ -206,7 +206,7 @@ IAM 사용자 이름은 `groupware-s3`입니다. 권한 정책 이름도 `groupw
 
 | 키 | 값 |
 |---|---|
-| `S3_BUCKET` | `groupware-darkhanmarie` |
+| `S3_BUCKET` | `groupware-269498260397-ap-northeast-2-an` |
 | `S3_REGION` | `ap-northeast-2` |
 | `S3_ENDPOINT` | 빈 문자열 |
 | `S3_ACCESS_KEY` | 사용자 `groupware-s3`의 액세스 키 |
