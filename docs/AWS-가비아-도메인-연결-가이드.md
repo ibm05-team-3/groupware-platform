@@ -59,7 +59,9 @@ EBS CSI 역할 이름은 `groupware-eks-ebs`입니다. 신뢰할 수 있는 엔�
 EKS 메뉴에서 `클러스터 생성하기`를 누릅니다. 구성 옵션은 `사용자 지정 구성`입니다. `EKS 자율 모드`는 끕니다. 이름은 `groupware`입니다. 클러스터 IAM 역할은 `groupware-eks-cluster`입니다.
 `Kubernetes 버전 설정`은 콘솔이 보여주는 기본 버전입니다. 지원 유형이 보이면 표준 지원을 고릅니다. `클러스터 액세스`에서는 `클러스터 관리자 액세스 허용`합니다. `클러스터 인증 모드`는 콘솔 기본값으로 둡니다.
 `다음` 버튼을 누릅니다.
+
 `네트워킹 지정`에서 VPC는 `기본값`입니다. `서브넷`은 기본 VPC의 서브넷 가운데 두 개 이상을 고릅니다. `클러스터 엔드포인트 액세스`는 `퍼블릭 및 프라이빗`으로 둡니다. (집 PC의 `kubectl`이 이 주소로 접속합니다.) `다음` 버튼을 누릅니다.
+
 `관찰성 구성` 화면의 `지표`와 `컨트롤 플레인 로그`는 끈 채로 둡니다. `다음` 버튼을 누릅니다.
 추가 기능은 이미 선택된 Amazon VPC CNI, CoreDNS, kube-proxy를 유지합니다. `다음` 버튼을 누릅니다.
 버전도 유지합니다.  `다음` 버튼을 누릅니다.
@@ -70,14 +72,18 @@ EKS 메뉴에서 `클러스터 생성하기`를 누릅니다. 구성 옵션은 `
 
 #### 1-4. 노드 그룹 만들기
 클러스터 상태가 Active가 되면 노드 그룹을 만듭니다. `컴퓨팅`에서 `노드 그룹 추가`를 누릅니다. 이름은 `groupware`입니다. 노드 IAM 역할은 `groupware-eks-node`입니다. `다음` 버튼을 누릅니다.
+
 `노드 그룹 컴퓨팅 구성`에서 `인스턴스 유형`은 `t3.xlarge`입니다. 디스크는 100GiB gp3입니다. 원하는 크기 1, 최소 크기 1, 최대 크기 2입니다. `다음` 버튼을 누릅니다.
+
 네트워킹 지정 단계에는 보안 그룹 항목이 없습니다. 서브넷은 기본 VPC의 퍼블릭 서브넷을 유지합니다.  `다음` 버튼을 누릅니다.
+
 EKS가 클러스터 보안 그룹을 노드에 붙입니다.
 
 #### 1-5. EBS 드라이버 설정하기
 노드 그룹이 Active이면 EBS CSI 드라이버를 설치합니다. 1장의 100GiB는 노드 루트 디스크이고, 이 데이터 디스크와는 별도입니다.
 
 EKS 클러스터 `groupware`의 추가 기능에 `Amazon EBS CSI 드라이버`가 없다면 추가 기능 가져오기 버튼을 누르고 `AWS 추가 기능`섹션에 `Amazon EBS CSI 드라이버`를 체크하고 다음 버튼을 누릅니다.
+
 IAM 역할은 `groupware-eks-ebs`를 고릅니다. 추가 기능 엑세스에 EKS Pod Identity 버튼이 없으면 `Amazon EKS Pod Identity 에이전트` 추가 기능도 추가합니다. 추가 기능 상태가 Active인 뒤에 7장 뒤의 Sync를 합니다. Sync가 StorageClass `gp3`를 만듭니다.
 
 ## 2. Ingress 컨트롤러
@@ -141,16 +147,16 @@ kubectl get svc -n ingress-nginx ingress-nginx-controller
 
 레코드 유형은 A, 별칭은 켜고, 라우팅은 단순입니다. 별칭을 켜면 엔드포인트 칸이 나옵니다. 엔드포인트는 `Network Load Balancer에 대한 별칭`을 고릅니다. 리전은 서울입니다. 로드밸런서는 2장 Ingress 컨트롤러가 만든 네트워크 로드밸런서입니다. 목록에서 `kubectl get svc -n ingress-nginx ingress-nginx-controller`의 `EXTERNAL-IP`와 같은 `elb.ap-northeast-2.amazonaws.com` 호스트를 고릅니다. 로드밸런서 주소가 바뀌어도 별칭은 따라갑니다. 표의 이름마다 레코드를 하나씩 만듭니다.
 
-| 레코드 이름 | 접속 주소 |
-|---|---|
-| `user` | `user.darkhanmarie.site` |
-| `*.user` | `<슬러그>.user.darkhanmarie.site` |
-| `admin` | `admin.darkhanmarie.site` |
-| `api` | `api.darkhanmarie.site` |
-| `eureka` | `eureka.darkhanmarie.site` |
-| `grafana` | `grafana.darkhanmarie.site` |
-| `prometheus` | `prometheus.darkhanmarie.site` |
-| `rabbitmq` | `rabbitmq.darkhanmarie.site` |
+| 레코드 유형 | 레코드 이름 | 접속 주소 |
+|---|---|---|
+| A | `user` | `user.darkhanmarie.site` |
+| A | `*.user` | `<슬러그>.user.darkhanmarie.site` |
+| A | `admin` | `admin.darkhanmarie.site` |
+| A | `api` | `api.darkhanmarie.site` |
+| A | `eureka` | `eureka.darkhanmarie.site` |
+| A | `grafana` | `grafana.darkhanmarie.site` |
+| A | `prometheus` | `prometheus.darkhanmarie.site` |
+| A | `rabbitmq` | `rabbitmq.darkhanmarie.site` |
 
 루트 `darkhanmarie.site` 레코드는 만들지 않습니다. 고객사 주소는 `*.user` 하나면 됩니다. 호스트에 `acme`를 가진 테넌트는 `acme.user.darkhanmarie.site`로 tenant-web에 들어갑니다.
 
@@ -171,6 +177,7 @@ nslookup user.darkhanmarie.site 8.8.8.8
 | 결재 첨부 | `{테넌트 UUID}/approvals/{문서 ID}/{UUID}{확장자}` |
 
 S3 콘솔에서 버킷을 만듭니다. 이름은 `groupware-darkhanmarie`입니다. 리전은 서울이고, 퍼블릭 액세스는 모두 차단합니다. 나머지는 기본으로 생성합니다.
+
 이 이름을 `groupware-app.yaml`의 `S3_BUCKET`에 넣습니다.
 
 IAM 사용자 이름은 `groupware-s3`입니다. 권한 정책 이름도 `groupware-s3`입니다.
