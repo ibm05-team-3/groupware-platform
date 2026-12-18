@@ -37,7 +37,7 @@ spec:
     spec:
       containers:
         - name: platform-web
-          image: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/platform-web:latest
+          image: 269498260397.dkr.ecr.us-east-1.amazonaws.com/platform-web:latest
           imagePullPolicy: Always
           ports:
             - name: http

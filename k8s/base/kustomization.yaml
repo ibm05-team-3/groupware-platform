@@ -30,27 +30,27 @@ resources:
   - platform/ingress-tenant-web.yaml
   - infra/schema-job.yaml
 images:
-  - name: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/eureka-server
+  - name: 269498260397.dkr.ecr.us-east-1.amazonaws.com/eureka-server
     newTag: latest
-  - name: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/config-server
+  - name: 269498260397.dkr.ecr.us-east-1.amazonaws.com/config-server
     newTag: latest
-  - name: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/api-gateway
+  - name: 269498260397.dkr.ecr.us-east-1.amazonaws.com/api-gateway
     newTag: latest
-  - name: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/user-service
+  - name: 269498260397.dkr.ecr.us-east-1.amazonaws.com/user-service
     newTag: latest
-  - name: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/hr-service
+  - name: 269498260397.dkr.ecr.us-east-1.amazonaws.com/hr-service
     newTag: latest
-  - name: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/attendance-service
+  - name: 269498260397.dkr.ecr.us-east-1.amazonaws.com/attendance-service
     newTag: latest
-  - name: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/payroll-service
+  - name: 269498260397.dkr.ecr.us-east-1.amazonaws.com/payroll-service
     newTag: latest
-  - name: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/approval-service
+  - name: 269498260397.dkr.ecr.us-east-1.amazonaws.com/approval-service
     newTag: latest
-  - name: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/ai-service
+  - name: 269498260397.dkr.ecr.us-east-1.amazonaws.com/ai-service
     newTag: latest
-  - name: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/tenant-web
+  - name: 269498260397.dkr.ecr.us-east-1.amazonaws.com/tenant-web
     newTag: latest
-  - name: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/platform-web
+  - name: 269498260397.dkr.ecr.us-east-1.amazonaws.com/platform-web
     newTag: latest
 configMapGenerator:
   - name: groupware-schema
