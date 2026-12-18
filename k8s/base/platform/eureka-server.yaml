@@ -37,7 +37,7 @@ spec:
     spec:
       containers:
         - name: eureka-server
-          image: 269498260397.dkr.ecr.us-east-1.amazonaws.com/eureka-server:latest
+          image: 269498260397.dkr.ecr.ap-northeast-2.amazonaws.com/eureka-server:latest
           imagePullPolicy: Always
           ports:
             - name: http

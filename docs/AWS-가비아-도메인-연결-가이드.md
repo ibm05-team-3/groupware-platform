@@ -232,6 +232,7 @@ RDS 콘솔에서 데이터베이스를 만듭니다.
 
 `데이터베이스 생성` 버튼에서 `전체 구성`을 선택합니다.
 - 템플릿은 개발/테스트로 시작해도 됩니다.
+- 가용성 및 내구성: 단일 AZ DB 인스턴스 배포(인스턴스 1개)
 - 엔진은 PostgreSQL 17.12-R1입니다.
 - 마스터 사용자 이름은 `groupware-infra.yaml`의 `postgres-user`와 같게 둡니다. 배포 가이드의 기본값은 `postgres`입니다.
 - 마스터 암호는 `postgres-password`와 같게 둡니다.
@@ -418,7 +419,7 @@ foreach ($name in $names) {
 
 ```powershell
 $from = "269498260397.dkr.ecr.us-east-1.amazonaws.com"
-$to = "<계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com"
+$to = "269498260397.dkr.ecr.ap-northeast-2.amazonaws.com"
 Get-ChildItem -Recurse -File -Include *.yaml,*.yml,*.md |
   Where-Object { $_.FullName -notmatch '\\.git\\' } |
   ForEach-Object {
