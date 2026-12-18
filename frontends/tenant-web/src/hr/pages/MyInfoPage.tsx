@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError, showError } from '../api/client'
-import { hrApi } from '../api/hrApi'
+import { HR_API_BASE, hrApi } from '../api/hrApi'
 import type { EmployeeDetail } from '../api/types'
 import { Cell, Label, ReadOnly } from '../components/form'
 import Icon from '../components/Icon'
@@ -44,7 +44,7 @@ export default function MyInfoPage() {
             <div className="flex h-44 items-center justify-center overflow-hidden rounded border-t border-ink/70 bg-slate-100 text-slate-300">
               {d.profileImageKey && !brokenPhoto ? (
                 <img
-                  src={`/hr-service/hr/employees/me/profile-image?v=${encodeURIComponent(d.profileImageKey)}`}
+                  src={`${HR_API_BASE}/employees/me/profile-image?v=${encodeURIComponent(d.profileImageKey)}`}
                   alt={`${d.name} 사진`}
                   className="h-full w-full object-cover"
                   onError={() => setBrokenPhoto(true)}

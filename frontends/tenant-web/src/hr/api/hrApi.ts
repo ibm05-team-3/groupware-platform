@@ -28,9 +28,12 @@ import type {
 
 /**
  * hr-service 엔드포인트 모음. 조회·저장 모두 /hr-service/hr/** (관리자 기능은 경로가 아니라 권한으로 가른다).
- * 앞 /hr-service 는 게이트웨이(로컬은 Vite)가 hr 서버로 보낼 때 떼고, 서버는 /hr/** 로 받는다 (팀 URL 규칙)
+ * 앞 /hr-service 는 게이트웨이(로컬은 Vite)가 hr 서버로 보낼 때 떼고, 서버는 /hr/** 로 받는다 (팀 URL 규칙).
+ * 배포 화면은 테넌트 호스트이고 API 는 다른 호스트다. 상대 경로로 부르면 nginx 가 index.html 을 돌려 JSON 파싱이 실패한다.
  */
-const BASE = '/hr-service/hr'
+const gateway = (import.meta.env.VITE_BACKEND_API_BASE_URL || '').replace(/\/+$/, '')
+export const HR_API_BASE = `${gateway}/hr-service/hr`
+const BASE = HR_API_BASE
 
 type Row = Record<string, unknown>
 
