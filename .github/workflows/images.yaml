@@ -1,3 +1,6 @@
+# main의 services, frontends, 이 파일이 바뀌면 이미지를 ECR에 올리고 Deployment를 다시 띄운다.
+# main의 k8s가 바뀌면 Argo CD Application groupware-platform 을 Sync 한다.
+# 클러스터 권한은 docs/배포-자동화.md 이다.
 name: images
 
 on:
@@ -6,14 +9,44 @@ on:
     paths:
       - "services/**"
       - "frontends/**"
+      - "k8s/**"
       - ".github/workflows/images.yaml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  AWS_REGION: us-east-1
+  EKS_CLUSTER: groupware-dev
+  APP_NAMESPACE: groupware
+  ARGO_NAMESPACE: argocd
+  ARGO_APP: groupware-platform
+
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+      manifests: ${{ steps.filter.outputs.manifests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            app:
+              - 'services/**'
+              - 'frontends/**'
+              - '.github/workflows/images.yaml'
+            manifests:
+              - 'k8s/**'
+
   image:
+    needs: changes
+    if: needs.changes.outputs.app == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -53,7 +86,7 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
+          aws-region: ${{ env.AWS_REGION }}
       - id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
       - uses: docker/build-push-action@v6
@@ -62,3 +95,102 @@ jobs:
           push: true
           tags: ${{ steps.login-ecr.outputs.registry }}/${{ matrix.name }}:latest
           build-args: ${{ matrix.build_args }}
+
+  deploy:
+    needs: [changes, image]
+    if: |
+      always() &&
+      needs.changes.result == 'success' &&
+      (needs.image.result == 'success' || needs.image.result == 'skipped') &&
+      (needs.changes.outputs.app == 'true' || needs.changes.outputs.manifests == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: deploy-groupware-dev
+      cancel-in-progress: false
+    steps:
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.32.3
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Kubeconfig
+        run: aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER"
+
+      - name: Sync manifests
+        if: needs.changes.outputs.manifests == 'true' || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          if ! kubectl get application "$ARGO_APP" -n "$ARGO_NAMESPACE" >/dev/null; then
+            echo "Application ${ARGO_APP} 이 네임스페이스 ${ARGO_NAMESPACE} 에 없습니다." >&2
+            exit 1
+          fi
+          phase=""
+          for i in $(seq 1 60); do
+            phase=$(kubectl get application "$ARGO_APP" -n "$ARGO_NAMESPACE" -o jsonpath='{.status.operationState.phase}')
+            if [ "$phase" != "Running" ]; then
+              break
+            fi
+            echo "진행 중인 Sync를 기다립니다 ($i/60)"
+            sleep 10
+          done
+          if [ "$phase" = "Running" ]; then
+            echo "다른 Sync가 10분 안에 끝나지 않았습니다." >&2
+            exit 1
+          fi
+          before=$(kubectl get application "$ARGO_APP" -n "$ARGO_NAMESPACE" -o jsonpath='{.status.operationState.startedAt}')
+          kubectl patch application "$ARGO_APP" -n "$ARGO_NAMESPACE" --type merge \
+            -p "{\"operation\":{\"sync\":{\"prune\":true,\"revision\":\"${GITHUB_SHA}\"}}}"
+          phase=""
+          started="$before"
+          for i in $(seq 1 90); do
+            phase=$(kubectl get application "$ARGO_APP" -n "$ARGO_NAMESPACE" -o jsonpath='{.status.operationState.phase}')
+            started=$(kubectl get application "$ARGO_APP" -n "$ARGO_NAMESPACE" -o jsonpath='{.status.operationState.startedAt}')
+            echo "Sync ${phase} ($i/90)"
+            if [ "$started" != "$before" ]; then
+              if [ "$phase" = "Succeeded" ]; then
+                break
+              fi
+              if [ "$phase" = "Failed" ] || [ "$phase" = "Error" ]; then
+                kubectl get application "$ARGO_APP" -n "$ARGO_NAMESPACE" -o jsonpath='{.status.operationState.message}{"\n"}'
+                exit 1
+              fi
+            fi
+            sleep 10
+          done
+          if [ "$phase" != "Succeeded" ] || [ "$started" = "$before" ]; then
+            echo "Sync가 15분 안에 끝나지 않았습니다." >&2
+            exit 1
+          fi
+
+      - name: Restart deployments
+        if: needs.changes.outputs.app == 'true' || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          names=(
+            eureka-server
+            config-server
+            api-gateway
+            user-service
+            hr-service
+            attendance-service
+            payroll-service
+            approval-service
+            ai-service
+            tenant-web
+            platform-web
+          )
+          kubectl rollout restart deployment -n "$APP_NAMESPACE" "${names[@]}"
+          pids=()
+          for name in "${names[@]}"; do
+            kubectl rollout status "deployment/${name}" -n "$APP_NAMESPACE" --timeout=300s &
+            pids+=("$!")
+          done
+          fail=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || fail=1
+          done
+          exit "$fail"

@@ -1,0 +1,25 @@
+# 배포 워크플로가 Application groupware-platform 을 읽고 Sync 패치를 보낸다.
+# Argo CD Application 경로에 포함하지 않는다. 한 번만 적용한다. docs/배포-자동화.md
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: groupware-deploy
+  namespace: argocd
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    verbs: ["get", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: groupware-deploy
+  namespace: argocd
+subjects:
+  - kind: User
+    name: arn:aws:iam::269498260397:user/groupware-ecr-push
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: groupware-deploy
+  apiGroup: rbac.authorization.k8s.io
