@@ -28,7 +28,7 @@ IBM 5기 3팀 AI 에이전트 그룹웨어 SaaS 플랫폼
 | 모니터링 및 대시보드 | Prometheus, Grafana |
 | 오브젝트 스토리지 | Garage |
 | AI 오케스트레이터 | MCP, Gemini RAG, Tool Calling, LangChain, LangGraph |
-| 외부 API | Google 로그인, 네이버 로그인, Gmail |
+| 외부 API | Google 로그인, 네이버 로그인, Gmail SMTP |
 
 ## 배포
 
